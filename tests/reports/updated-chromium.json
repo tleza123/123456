@@ -8,31 +8,31 @@
   "measurements": [
     {
       "file": "index.html",
-      "coldLoadMs": 403,
+      "coldLoadMs": 408,
       "cls": 0,
-      "lcp": 220,
+      "lcp": 228,
       "longTasks": []
     },
     {
       "file": "index.html",
       "navigationPairMaxMs": 0.19999998807907104,
-      "navigationPairMeanMs": 0.054999999701976776
+      "navigationPairMeanMs": 0.04500000029802322
     },
     {
       "file": "index.html",
-      "slowNetworkLoadMs": 1814,
+      "slowNetworkLoadMs": 2132,
       "slowNetworkMetrics": {
-        "cls": 0,
-        "lcp": 892,
+        "cls": 0.00013929117071805356,
+        "lcp": 1020,
         "longTasks": []
       }
     },
     {
       "file": "index.html",
       "scrollFrameP95Ms": 7,
-      "scrollFrameMaxMs": 7.099999999999909,
-      "traceTaskMaxMs": 7.012,
-      "traceFunctionMaxMs": 0.182
+      "scrollFrameMaxMs": 14.5,
+      "traceTaskMaxMs": 8.634,
+      "traceFunctionMaxMs": 0.143
     },
     {
       "file": "index.html",
@@ -44,9 +44,9 @@
     },
     {
       "file": "admin.html",
-      "coldLoadMs": 404,
+      "coldLoadMs": 400,
       "cls": 0,
-      "lcp": 48,
+      "lcp": 44,
       "longTasks": []
     },
     {
@@ -56,29 +56,29 @@
     {
       "file": "admin.html",
       "navigationPairMaxMs": 0.10000002384185791,
-      "navigationPairMeanMs": 0.020000000298023225
+      "navigationPairMeanMs": 0.015000000596046448
     },
     {
       "file": "admin.html",
-      "slowNetworkLoadMs": 2701,
+      "slowNetworkLoadMs": 2821,
       "slowNetworkMetrics": {
-        "cls": 0,
-        "lcp": 836,
+        "cls": 0.0009726539305277429,
+        "lcp": 924,
         "longTasks": []
       }
     },
     {
       "file": "admin.html",
       "scrollFrameP95Ms": 7,
-      "scrollFrameMaxMs": 7.099999999999909,
-      "traceTaskMaxMs": 7.023,
-      "traceFunctionMaxMs": 0.452
+      "scrollFrameMaxMs": 9,
+      "traceTaskMaxMs": 9.002,
+      "traceFunctionMaxMs": 0.568
     },
     {
       "file": "admin.html",
       "warm": {
-        "cls": 0.13069489382063434,
-        "lcp": 56,
+        "cls": 0.13931826467371491,
+        "lcp": 48,
         "longTasks": []
       }
     }
