@@ -101,15 +101,24 @@ function createBaseFixture() {
   };
 }
 
-function mockEnvironment({ data, studentId, studentName }) {
+function mockEnvironment({ data, studentId, studentName, deniedCollections }) {
   window.mockData = data;
   window.mockReads = [];
   window.mockWrites = [];
   window.mockDeletes = [];
   window.mockDelay = 0;
+  window.mockDeniedCollections = new Set(deniedCollections || []);
   window.mockListeners = new Set();
   window.unhandledErrors = [];
   addEventListener('unhandledrejection', event => window.unhandledErrors.push(String(event.reason)));
+
+  function checkPermission(collectionName) {
+    if (window.mockDeniedCollections && window.mockDeniedCollections.has(collectionName)) {
+      const err = new Error('Missing or insufficient permissions.');
+      err.code = 'permission-denied';
+      throw err;
+    }
+  }
 
   window.mockGeoState = {
     mode: 'success',
@@ -154,6 +163,7 @@ function mockEnvironment({ data, studentId, studentName }) {
       async get() {
         window.mockReads.push(name);
         if (window.mockDelay) await new Promise(r => setTimeout(r, window.mockDelay));
+        checkPermission(name);
         let entries = Object.entries(window.mockData[name] || {}).filter(([, row]) =>
           filters.every(([key, val]) => row[key] === val)
         );
@@ -174,15 +184,18 @@ function mockEnvironment({ data, studentId, studentName }) {
           async get() {
             window.mockReads.push(name + '/' + id);
             if (window.mockDelay) await new Promise(r => setTimeout(r, window.mockDelay));
+            checkPermission(name);
             const row = window.mockData[name] && window.mockData[name][id];
             return { exists: !!row, data: () => structuredClone(row), id };
           },
           async set(row, opts) {
+            checkPermission(name);
             window.mockWrites.push({ name, id, row: structuredClone(row) });
             window.mockData[name] = window.mockData[name] || {};
             window.mockData[name][id] = opts && opts.merge ? Object.assign({}, window.mockData[name][id], row) : structuredClone(row);
           },
           async delete() {
+            checkPermission(name);
             window.mockDeletes.push({ name, id });
             if (window.mockData[name]) delete window.mockData[name][id];
           }
@@ -705,7 +718,186 @@ async function setupPage(browser, baseUrl, initPayload) {
     assert.deepEqual(await adminPage.evaluate(() => window.unhandledErrors), [], 'Admin unhandled rejections');
     await adminPage.close();
 
-    console.log('Check-in browser suite: student ontime/late/outside/low-accuracy/duplicate/device-lock/windows/2Mbps-skeleton, admin create/parse/geo/summary/lazy-photo/manual/cancel/CSV, and 8 responsive widths passed.');
+    // =========================================================================
+    // PART 3: PERMISSION-DENIED FALLBACK TO dynamic_submissions
+    // =========================================================================
+    const deniedList = ['checkins', 'checkin_photos', 'checkin_devices'];
+    const fbFixture = createBaseFixture();
+    fbFixture.dynamic_submissions = {
+      'form-real-1': {
+        activityId: 'form-1',
+        activityTitle: 'แบบสอบถามทั่วไป',
+        studentId: '66000001',
+        formData: { 'หัวข้อ': 'คำตอบจริง' },
+        timestamp: { seconds: 1796950000 }
+      }
+    };
+
+    const { page: fbStudent, errors: fbStudentErrors } = await setupPage(browser, baseUrl, {
+      data: fbFixture,
+      studentId: '66000001',
+      studentName: 'สมชาย ใจดี',
+      deniedCollections: deniedList
+    });
+
+    await fbStudent.goto(baseUrl + '/index.html');
+    await fbStudent.waitForFunction(() => Array.isArray(allTasks) && allTasks.length === 4 && currentStudentId === '66000001');
+
+    // Open check-in section under permission-denied -> must load cleanly with zero false network error
+    await fbStudent.locator('.task-card').filter({ hasText: 'เช็คชื่อเข้าเรียนสัปดาห์ที่ 5' }).locator('button').click();
+    await fbStudent.waitForSelector('#checkin-loc-btn-checkin-ontime');
+    const fbBoxText = await fbStudent.locator('#checkin-box-checkin-ontime').innerText();
+    assert(!fbBoxText.includes('ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต'), 'Must not show false network error on permission-denied');
+
+    // Check in -> writes atomically to dynamic_submissions
+    await fbStudent.locator('#checkin-loc-btn-checkin-ontime').click();
+    await fbStudent.waitForFunction(() => document.getElementById('checkin-loc-status-checkin-ontime').textContent.includes('อยู่ในพื้นที่เช็คชื่อแล้ว'));
+    await fbStudent.locator('#checkin-file-checkin-ontime').setInputFiles(SAMPLE_IMAGE_PATH);
+    await fbStudent.waitForFunction(() => !document.getElementById('btn-checkin-submit-checkin-ontime').disabled);
+    await fbStudent.locator('#btn-checkin-submit-checkin-ontime').click();
+    await fbStudent.waitForFunction(() => document.getElementById('checkin-box-checkin-ontime').textContent.includes('เช็คชื่อเรียบร้อยแล้ว'));
+
+    const fbSaved = await fbStudent.evaluate(() => {
+      const devId = DE06.storage.getItem('de06_device_id');
+      return {
+        devId,
+        rec: mockData.dynamic_submissions['checkin-ontime_66000001'],
+        photo: mockData.dynamic_submissions['checkin_photo_checkin-ontime_66000001'],
+        dev: mockData.dynamic_submissions['checkin_device_checkin-ontime_' + devId],
+        primaryCount: Object.keys(mockData.checkins || {}).length
+      };
+    });
+    assert.equal(fbSaved.primaryCount, 0, 'Primary checkins collection must remain empty when denied');
+    assert.equal(fbSaved.rec.formType, 'checkin');
+    assert.equal(fbSaved.rec.status, 'ontime');
+    assert.equal(fbSaved.photo.formType, 'checkin_photo');
+    assert.equal(fbSaved.photo.ownerId, '66000001');
+    assert.equal('studentId' in fbSaved.photo, false, 'Fallback photo doc must NOT include studentId');
+    assert.equal(fbSaved.dev.formType, 'checkin_device');
+    assert.equal(fbSaved.dev.ownerId, '66000001');
+    assert.equal('studentId' in fbSaved.dev, false, 'Fallback device doc must NOT include studentId');
+
+    // Verify duplicate check-in rejected via dynamic_submissions
+    await fbStudent.evaluate(() => { switchSection('home-section'); switchSection('dynamic-checkin-ontime'); });
+    await fbStudent.waitForFunction(() => document.getElementById('checkin-box-checkin-ontime').textContent.includes('เช็คชื่อเรียบร้อยแล้ว'));
+    const fbWritesBeforeDup = await fbStudent.evaluate(() => mockWrites.length);
+    await fbStudent.evaluate(async () => {
+      checkinState['checkin-ontime'] = {
+        studentId: '66000001',
+        location: { lat: 13.756331, lng: 100.501765, accuracy: 15, distance: 5, fetchedAt: Date.now() },
+        photo: { dataUrl: 'data:image/jpeg;base64,AAAA', width: 100, height: 100 },
+        locating: false,
+        submitting: false
+      };
+      await submitCheckin('checkin-ontime');
+    });
+    assert.equal(await fbStudent.evaluate(() => mockWrites.length), fbWritesBeforeDup, 'Duplicate fallback submit must not write');
+
+    // Verify readUsageHistory ignores checkin / checkin_photo / checkin_device fallback docs
+    await fbStudent.evaluate(async () => { await loadUsageHistory(); });
+    const historyCheck = await fbStudent.evaluate(() => ({
+      count: usageHistory.rows.length,
+      titles: usageHistory.rows.map(r => r.title)
+    }));
+    assert.equal(historyCheck.count, 1, 'Usage history must ignore checkin fallback docs, got: ' + JSON.stringify(historyCheck));
+    assert(historyCheck.titles[0].includes('แบบสอบถามทั่วไป'), 'Expected form title in usage history, got: ' + historyCheck.titles[0]);
+
+    // Verify second student on same device rejected by fallback transaction (even if localStorage per-act key cleared)
+    const fbWritesBeforeDev = await fbStudent.evaluate(() => mockWrites.length);
+    await fbStudent.evaluate(() => {
+      logout();
+      DE06.storage.removeItem('de06_checkin_checkin-ontime');
+      currentStudentId = '66000002';
+      currentStudentName = 'สมหญิง รักเรียน';
+      renderHomeTasks();
+      renderDynamicSections();
+      switchSection('dynamic-checkin-ontime');
+    });
+    await fbStudent.waitForSelector('#checkin-loc-btn-checkin-ontime');
+    await fbStudent.locator('#checkin-loc-btn-checkin-ontime').click();
+    await fbStudent.waitForFunction(() => document.getElementById('checkin-loc-status-checkin-ontime').textContent.includes('อยู่ในพื้นที่เช็คชื่อแล้ว'));
+    await fbStudent.locator('#checkin-file-checkin-ontime').setInputFiles(SAMPLE_IMAGE_PATH);
+    await fbStudent.waitForFunction(() => !document.getElementById('btn-checkin-submit-checkin-ontime').disabled);
+    await fbStudent.locator('#btn-checkin-submit-checkin-ontime').click();
+    await fbStudent.waitForFunction(() => document.getElementById('checkin-box-checkin-ontime').textContent.includes('อุปกรณ์นี้ถูกใช้เช็คชื่อรอบนี้แล้ว'));
+    assert.equal(await fbStudent.evaluate(() => mockWrites.length), fbWritesBeforeDev, 'Fallback device lock must block writes');
+    assert.equal(await fbStudent.evaluate(() => !!mockData.dynamic_submissions['checkin-ontime_66000002']), false);
+
+    // Verify distinct permission error message (NOT network error) when even fallback is denied
+    await fbStudent.evaluate(async () => {
+      window.mockDeniedCollections.add('dynamic_submissions');
+      await initCheckinSection(allTasks.find(t => t.id === 'checkin-ontime'));
+      window.mockDeniedCollections.delete('dynamic_submissions');
+    });
+    const bothDeniedText = await fbStudent.locator('#checkin-box-checkin-ontime').innerText();
+    assert(bothDeniedText.includes('ไม่มีสิทธิ์เข้าถึงข้อมูลเช็คชื่อ'), 'Total permission-denied must show distinct permission message');
+    assert(!bothDeniedText.includes('ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต'), 'Total permission-denied must never falsely blame internet');
+
+    const sharedFallbackDb = await fbStudent.evaluate(() => mockData);
+    assert.deepEqual(fbStudentErrors, [], 'Fallback student errors: ' + fbStudentErrors.join('\n'));
+    assert.deepEqual(await fbStudent.evaluate(() => window.unhandledErrors), [], 'Fallback student unhandled rejections');
+    await fbStudent.close();
+
+    // Admin responses under permission-denied reading/writing dynamic_submissions
+    const { page: fbAdmin, errors: fbAdminErrors } = await setupPage(browser, baseUrl, {
+      data: sharedFallbackDb,
+      studentId: '',
+      deniedCollections: deniedList
+    });
+    await fbAdmin.goto(baseUrl + '/admin.html');
+    await fbAdmin.locator('#adminLoginInput').fill('fixture-master');
+    await fbAdmin.locator('#adminLoginInput').press('Enter');
+    await fbAdmin.waitForFunction(() => isAdminAuthenticated && appActivities.length === 4);
+    await fbAdmin.evaluate(() => switchTab('tab-responses'));
+    await fbAdmin.locator('#responseActivitySelect').selectOption('checkin-ontime');
+    await fbAdmin.waitForSelector('.checkin-summary-grid');
+
+    // Must show 1 ontime (66000001), 0 late, 3 absent, 4 total (ignoring checkin_photo & checkin_device)
+    const fbSummary = await fbAdmin.evaluate(() => ({
+      ontime: document.querySelector('.checkin-summary-card.is-ontime .checkin-summary-value').textContent.trim(),
+      late: document.querySelector('.checkin-summary-card.is-late .checkin-summary-value').textContent.trim(),
+      absent: document.querySelector('.checkin-summary-card.is-absent .checkin-summary-value').textContent.trim(),
+      total: document.querySelector('.checkin-summary-card.is-total .checkin-summary-value').textContent.trim()
+    }));
+    assert(fbSummary.ontime.startsWith('1'), 'Fallback admin ontime expected 1, got ' + fbSummary.ontime);
+    assert(fbSummary.late.startsWith('0'), 'Fallback admin late expected 0, got ' + fbSummary.late);
+    assert(fbSummary.absent.startsWith('3'), 'Fallback admin absent expected 3, got ' + fbSummary.absent);
+    assert(fbSummary.total.startsWith('4'), 'Fallback admin total expected 4, got ' + fbSummary.total);
+
+    // Open photo from dynamic_submissions/checkin_photo_*
+    await fbAdmin.locator('#checkinCheckedContainer tr', { hasText: '66000001' }).getByRole('button', { name: 'ดูรูป', exact: true }).click();
+    await fbAdmin.waitForFunction(() => {
+      const modal = document.getElementById('imagePreviewModal');
+      return modal && getComputedStyle(modal).display !== 'none' && modal.querySelector('img');
+    });
+    assert.equal(await fbAdmin.locator('#imageModalBody img').count(), 1);
+    await fbAdmin.evaluate(() => closeImageModal());
+
+    // Manual check-in (late) under permission-denied -> writes to dynamic_submissions
+    await fbAdmin.locator('#checkinAbsentContainer tr', { hasText: '66000003' }).getByRole('button', { name: 'เช็คชื่อ มาสาย', exact: true }).click();
+    await fbAdmin.waitForFunction(() => document.querySelector('.checkin-summary-card.is-late .checkin-summary-value').textContent.trim().startsWith('1'));
+    const fbManual = await fbAdmin.evaluate(() => mockData.dynamic_submissions['checkin-ontime_66000003']);
+    assert.equal(fbManual.isManual, true);
+    assert.equal(fbManual.status, 'late');
+    assert.equal(fbManual.formType, 'checkin');
+
+    // Cancel check-in for 66000001 under permission-denied -> deletes record + photo + device from dynamic_submissions
+    await fbAdmin.locator('#checkinCheckedContainer tr', { hasText: '66000001' }).getByRole('button', { name: 'ยกเลิก', exact: true }).click();
+    await fbAdmin.waitForFunction(() => document.querySelector('.checkin-summary-card.is-ontime .checkin-summary-value').textContent.trim().startsWith('0'));
+    const fbAfterCancel = await fbAdmin.evaluate(devId => ({
+      rec: !!mockData.dynamic_submissions['checkin-ontime_66000001'],
+      photo: !!mockData.dynamic_submissions['checkin_photo_checkin-ontime_66000001'],
+      dev: !!mockData.dynamic_submissions['checkin_device_checkin-ontime_' + devId]
+    }), fbSaved.devId);
+    assert.equal(fbAfterCancel.rec, false);
+    assert.equal(fbAfterCancel.photo, false);
+    assert.equal(fbAfterCancel.dev, false);
+
+    assert.deepEqual(fbAdminErrors, [], 'Fallback admin errors: ' + fbAdminErrors.join('\n'));
+    assert.deepEqual(await fbAdmin.evaluate(() => window.unhandledErrors), [], 'Fallback admin unhandled rejections');
+    await fbAdmin.close();
+
+    console.log('Check-in browser suite: student ontime/late/outside/low-accuracy/duplicate/device-lock/windows/2Mbps-skeleton, admin create/parse/geo/summary/lazy-photo/manual/cancel/CSV, permission-denied dynamic_submissions fallback, and 8 responsive widths passed.');
   } finally {
     await browser.close();
     server.close();

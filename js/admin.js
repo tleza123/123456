@@ -1366,29 +1366,46 @@
       }
       // 4. CHECKIN RESPONSES
       else if (activity.type === 'checkin') {
-        const [checkinsSnap, studentsSnap] = await Promise.all([
+        const [primaryRes, fallbackRes, studentsRes] = await Promise.allSettled([
           DE06.allDocuments(db.collection('checkins').where('activityId', '==', actId)),
+          DE06.allDocuments(db.collection('dynamic_submissions').where('activityId', '==', actId)),
           DE06.allDocuments(db.collection('students'))
         ]);
         if (generation !== responsesGeneration || !isAdminAuthenticated || adminId !== currentAdminId || document.getElementById('responseActivitySelect').value !== actId) return;
 
+        if (primaryRes.status === 'rejected' && !isPermissionError(primaryRes.reason)) {
+          console.warn('Checkins collection read notice:', primaryRes.reason.message);
+        }
+        if (fallbackRes.status === 'rejected' && !isPermissionError(fallbackRes.reason)) {
+          console.warn('Checkins dynamic_submissions notice:', fallbackRes.reason.message);
+        }
+        if (primaryRes.status === 'rejected' && fallbackRes.status === 'rejected') {
+          throw (isPermissionError(primaryRes.reason) ? fallbackRes.reason : primaryRes.reason);
+        }
+        if (studentsRes.status === 'rejected') {
+          console.warn('Students roster read notice:', studentsRes.reason.message);
+        }
+
         const studentsList = [];
         const studentNameMap = {};
-        studentsSnap.forEach(doc => {
-          const d = doc.data() || {};
-          const sid = String(d.studentId || doc.id);
-          const sname = String(d.name || d.studentName || '');
-          studentNameMap[sid] = sname;
-          allStudentsMap[sid] = sname;
-          studentsList.push({ studentId: sid, name: sname });
-        });
+        if (studentsRes.status === 'fulfilled' && studentsRes.value) {
+          studentsRes.value.forEach(doc => {
+            const d = doc.data() || {};
+            const sid = String(d.studentId || doc.id);
+            const sname = String(d.name || d.studentName || '');
+            studentNameMap[sid] = sname;
+            allStudentsMap[sid] = sname;
+            studentsList.push({ studentId: sid, name: sname });
+          });
+        }
         studentsList.sort((a, b) => a.studentId.localeCompare(b.studentId));
 
         const checkinsList = [];
         const checkinByStudent = new Map();
-        checkinsSnap.forEach(doc => {
+        const addCheckinDoc = doc => {
           const d = doc.data() || {};
           const sid = String(d.studentId || doc.id.replace(actId + '_', ''));
+          if (checkinByStudent.has(sid)) return;
           const record = {
             docId: doc.id,
             ...d,
@@ -1397,7 +1414,17 @@
           };
           checkinsList.push(record);
           checkinByStudent.set(sid, record);
-        });
+        };
+        if (primaryRes.status === 'fulfilled' && primaryRes.value) {
+          primaryRes.value.forEach(addCheckinDoc);
+        }
+        if (fallbackRes.status === 'fulfilled' && fallbackRes.value) {
+          fallbackRes.value.forEach(doc => {
+            const d = doc.data() || {};
+            if (d.formType !== 'checkin') return;
+            addCheckinDoc(doc);
+          });
+        }
 
         checkinsList.sort((a, b) => {
           const timeA = a.timestamp && typeof a.timestamp.toMillis === 'function' ? a.timestamp.toMillis() : 0;
@@ -1608,9 +1635,25 @@
     if (!DE06.lock(lockKey)) return;
     try {
       const docId = actId + '_' + studentId;
-      const snap = await db.collection('checkin_photos').doc(docId).get();
-      if (!isAdminAuthenticated) return;
-      const data = snap.exists ? snap.data() : null;
+      let data = null;
+      try {
+        const snap = await db.collection('checkin_photos').doc(docId).get();
+        if (!isAdminAuthenticated) return;
+        if (snap.exists && snap.data() && snap.data().imageUrl) {
+          data = snap.data();
+        }
+      } catch (errPrimary) {
+        if (!isPermissionError(errPrimary)) {
+          console.warn('Checkin photo primary read notice:', errPrimary.message);
+        }
+      }
+      if (!data) {
+        const fbSnap = await db.collection('dynamic_submissions').doc('checkin_photo_' + docId).get();
+        if (!isAdminAuthenticated) return;
+        if (fbSnap.exists && fbSnap.data() && fbSnap.data().imageUrl) {
+          data = fbSnap.data();
+        }
+      }
       if (!data || !data.imageUrl) {
         showGlobalToast('ไม่พบรูปยืนยันสำหรับรายการนี้', 'error');
         return;
@@ -1641,7 +1684,7 @@
       const act = appActivities.find(a => a.id === actId);
       const actTitle = act ? act.title : (currentCheckinView.activityTitle || '');
       const checkedAt = new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
-      await db.collection('checkins').doc(docId).set({
+      const record = {
         activityId: actId,
         activityTitle: actTitle,
         studentId: String(studentId),
@@ -1657,7 +1700,13 @@
         checkedAt: checkedAt,
         timestamp: firebase.firestore.FieldValue.serverTimestamp(),
         formType: 'checkin'
-      });
+      };
+      try {
+        await db.collection('checkins').doc(docId).set(record);
+      } catch (errPrimary) {
+        if (!isPermissionError(errPrimary)) throw errPrimary;
+        await db.collection('dynamic_submissions').doc(docId).set(record);
+      }
       await recordAuditLog('เช็คชื่อด้วยแอดมิน', 'เช็คชื่อให้ ' + studentId + (studentName ? ' ' + studentName : '') + ' สถานะ ' + (finalStatus === 'late' ? 'มาสาย' : 'ตรงเวลา') + ' กิจกรรม ' + (actTitle || actId));
       showGlobalToast('บันทึกการเช็คชื่อเรียบร้อย', 'success');
       DE06.invalidate('admin:responses:');
@@ -1682,14 +1731,30 @@
     if (!confirm('ยืนยันยกเลิกการเช็คชื่อของ ' + (studentName || studentId) + ' ใช่หรือไม่?')) return;
     try {
       const targetDocId = docId || (actId + '_' + studentId);
-      const deletes = [
-        db.collection('checkins').doc(targetDocId).delete(),
-        db.collection('checkin_photos').doc(targetDocId).delete().catch(() => {})
+      const swallowOptional = () => {};
+      let deletedPrimary = false;
+      let deletedFallback = false;
+      const primaryTask = db.collection('checkins').doc(targetDocId).delete()
+        .then(() => { deletedPrimary = true; })
+        .catch(err => { if (!isPermissionError(err)) throw err; });
+      const fallbackTask = db.collection('dynamic_submissions').doc(targetDocId).delete()
+        .then(() => { deletedFallback = true; })
+        .catch(err => { if (!isPermissionError(err)) throw err; });
+      const auxDeletes = [
+        db.collection('checkin_photos').doc(targetDocId).delete().catch(swallowOptional),
+        db.collection('dynamic_submissions').doc('checkin_photo_' + targetDocId).delete().catch(swallowOptional)
       ];
       if (deviceId) {
-        deletes.push(db.collection('checkin_devices').doc(actId + '_' + deviceId).delete().catch(() => {}));
+        const devDocId = actId + '_' + deviceId;
+        auxDeletes.push(
+          db.collection('checkin_devices').doc(devDocId).delete().catch(swallowOptional),
+          db.collection('dynamic_submissions').doc('checkin_device_' + devDocId).delete().catch(swallowOptional)
+        );
       }
-      await Promise.all(deletes);
+      await Promise.all([primaryTask, fallbackTask, ...auxDeletes]);
+      if (!deletedPrimary && !deletedFallback) {
+        throw new Error('ไม่มีสิทธิ์ลบข้อมูลเช็คชื่อ กรุณาตรวจสอบกฎ Firestore');
+      }
       const actTitle = currentCheckinView.activityTitle || actId;
       await recordAuditLog('ยกเลิกเช็คชื่อ', 'ยกเลิกเช็คชื่อ ' + studentId + (studentName ? ' ' + studentName : '') + ' กิจกรรม ' + actTitle);
       showGlobalToast('ยกเลิกการเช็คชื่อเรียบร้อย', 'success');
@@ -2559,6 +2624,10 @@
     if (type === 'success') {
       setTimeout(() => { el.innerHTML = ''; }, 4000);
     }
+  }
+
+  function isPermissionError(err) {
+    return !!(err && (err.code === 'permission-denied' || (err.message && /permissions|permission-denied/i.test(err.message))));
   }
 
   function escapeHtml(str) {

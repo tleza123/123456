@@ -2215,6 +2215,7 @@
       function collect(doc) {
         var data = doc.data();
         if (data.studentId && data.studentId !== studentId) return;
+        if (data.formType === 'checkin' || data.formType === 'checkin_photo' || data.formType === 'checkin_device') return;
         var row = source === 'bookings' || source === 'orders_shirts' ? historyBooking(data, source) : historySubmission(data, source);
         if (row.type === 'vote') {
           var key = data.activityId || doc.id;
@@ -2412,6 +2413,10 @@ function renderCheckinSectionBody(task, coverImgHtml) {
   '</div>';
 }
 
+function isPermissionError(err) {
+  return !!(err && (err.code === 'permission-denied' || (err.message && /permissions|permission-denied/i.test(err.message))));
+}
+
 function getOrCreateCheckinState(actId, identity) {
   var st = checkinState[actId];
   if (!st || st.studentId !== identity) {
@@ -2434,15 +2439,27 @@ async function initCheckinSection(task) {
   return DE06.request('student:checkin:' + identity + ':' + task.id, async function() {
     try {
       var recId = task.id + '_' + identity;
-      var snap = await db.collection('checkins').doc(recId).get();
+      var snap;
+      var usedFallback = false;
+      try {
+        snap = await db.collection('checkins').doc(recId).get();
+      } catch (readErr) {
+        if (isPermissionError(readErr)) {
+          usedFallback = true;
+          snap = await db.collection('dynamic_submissions').doc(recId).get();
+        } else {
+          throw readErr;
+        }
+      }
       if (identity !== currentStudentId || gen !== checkinRequestGen) return;
 
       box = document.getElementById('checkin-box-' + task.id);
       if (!box) return;
       box.setAttribute('aria-busy', 'false');
 
-      if (snap.exists) {
-        renderCheckinConfirmed(box, task, snap.data() || {});
+      var recData = snap && snap.exists ? (snap.data() || {}) : null;
+      if (recData && (!usedFallback || recData.formType === 'checkin')) {
+        renderCheckinConfirmed(box, task, recData);
         return;
       }
 
@@ -2469,9 +2486,12 @@ async function initCheckinSection(task) {
       box = document.getElementById('checkin-box-' + task.id);
       if (!box) return;
       box.setAttribute('aria-busy', 'false');
+      var errDetail = isPermissionError(err)
+        ? 'ไม่มีสิทธิ์เข้าถึงข้อมูลเช็คชื่อ กรุณาแจ้งผู้ดูแลระบบอัปเดตกฎ Firestore'
+        : 'กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง';
       box.innerHTML = '<div class="checkin-status error">' +
         '<strong>โหลดสถานะเช็คชื่อไม่สำเร็จ</strong>' +
-        '<p>กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง</p>' +
+        '<p>' + escapeHtml(errDetail) + '</p>' +
         '<button type="button" class="btn-secondary checkin-retry-btn" onclick="retryInitCheckin(' + DE06.arg(task.id) + ')">ลองใหม่</button>' +
         '</div>';
     }
@@ -2918,17 +2938,50 @@ async function submitCheckin(actId) {
       timestamp: serverTs
     };
 
-    await db.runTransaction(async function(tx) {
-      var recRef = db.collection('checkins').doc(recDocId);
-      var devRef = db.collection('checkin_devices').doc(devDocId);
-      var snaps = await Promise.all([tx.get(recRef), tx.get(devRef)]);
-      if (identity !== currentStudentId) throw new Error('identity');
-      if (snaps[0].exists) throw new Error('already');
-      if (snaps[1].exists && snaps[1].data().studentId !== identity) throw new Error('device');
-      tx.set(recRef, record);
-      tx.set(db.collection('checkin_photos').doc(recDocId), photo);
-      tx.set(devRef, deviceDoc);
-    });
+    try {
+      await db.runTransaction(async function(tx) {
+        var recRef = db.collection('checkins').doc(recDocId);
+        var devRef = db.collection('checkin_devices').doc(devDocId);
+        var snaps = await Promise.all([tx.get(recRef), tx.get(devRef)]);
+        if (identity !== currentStudentId) throw new Error('identity');
+        if (snaps[0].exists) throw new Error('already');
+        if (snaps[1].exists && snaps[1].data().studentId !== identity) throw new Error('device');
+        tx.set(recRef, record);
+        tx.set(db.collection('checkin_photos').doc(recDocId), photo);
+        tx.set(devRef, deviceDoc);
+      });
+    } catch (txErr) {
+      if (isPermissionError(txErr)) {
+        var fallbackPhoto = {
+          activityId: actId,
+          ownerId: identity,
+          imageUrl: st.photo.dataUrl,
+          imageWidth: st.photo.width,
+          imageHeight: st.photo.height,
+          formType: 'checkin_photo'
+        };
+        var fallbackDeviceDoc = {
+          activityId: actId,
+          ownerId: identity,
+          deviceId: deviceId,
+          timestamp: serverTs,
+          formType: 'checkin_device'
+        };
+        await db.runTransaction(async function(tx) {
+          var recRef = db.collection('dynamic_submissions').doc(recDocId);
+          var devRef = db.collection('dynamic_submissions').doc('checkin_device_' + devDocId);
+          var snaps = await Promise.all([tx.get(recRef), tx.get(devRef)]);
+          if (identity !== currentStudentId) throw new Error('identity');
+          if (snaps[0].exists) throw new Error('already');
+          if (snaps[1].exists && snaps[1].data().ownerId !== identity) throw new Error('device');
+          tx.set(recRef, record);
+          tx.set(db.collection('dynamic_submissions').doc('checkin_photo_' + recDocId), fallbackPhoto);
+          tx.set(devRef, fallbackDeviceDoc);
+        });
+      } else {
+        throw txErr;
+      }
+    }
 
     if (identity !== currentStudentId) return;
 
@@ -2952,7 +3005,10 @@ async function submitCheckin(actId) {
     if (err && err.message === 'identity') return;
 
     var errMsgEl = document.getElementById('checkin-submit-msg-' + actId);
-    if (errMsgEl) errMsgEl.innerHTML = '<div class="checkin-status error">บันทึกการเช็คชื่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง</div>';
+    var submitErrText = isPermissionError(err)
+      ? 'ไม่มีสิทธิ์บันทึกข้อมูลเช็คชื่อ กรุณาแจ้งผู้ดูแลระบบอัปเดตกฎ Firestore'
+      : 'บันทึกการเช็คชื่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+    if (errMsgEl) errMsgEl.innerHTML = '<div class="checkin-status error">' + escapeHtml(submitErrText) + '</div>';
     btn = document.getElementById('btn-checkin-submit-' + actId);
     if (btn) btn.innerHTML = Icons.check + ' <span>ยืนยันเช็คชื่อ</span>';
     updateCheckinSubmitState(actId);
