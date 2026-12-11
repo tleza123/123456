@@ -8,45 +8,45 @@
   "measurements": [
     {
       "file": "index.html",
-      "coldLoadMs": 406,
+      "coldLoadMs": 403,
       "cls": 0,
-      "lcp": 212,
+      "lcp": 220,
       "longTasks": []
     },
     {
       "file": "index.html",
-      "navigationPairMaxMs": 1,
-      "navigationPairMeanMs": 0.11500000059604645
+      "navigationPairMaxMs": 0.19999998807907104,
+      "navigationPairMeanMs": 0.054999999701976776
     },
     {
       "file": "index.html",
-      "slowNetworkLoadMs": 1764,
+      "slowNetworkLoadMs": 1814,
       "slowNetworkMetrics": {
         "cls": 0,
-        "lcp": 896,
+        "lcp": 892,
         "longTasks": []
       }
     },
     {
       "file": "index.html",
-      "scrollFrameP95Ms": 7.000000000000227,
+      "scrollFrameP95Ms": 7,
       "scrollFrameMaxMs": 7.099999999999909,
-      "traceTaskMaxMs": 7.02,
-      "traceFunctionMaxMs": 0.151
+      "traceTaskMaxMs": 7.012,
+      "traceFunctionMaxMs": 0.182
     },
     {
       "file": "index.html",
       "warm": {
         "cls": 0,
-        "lcp": 72,
+        "lcp": 76,
         "longTasks": []
       }
     },
     {
       "file": "admin.html",
-      "coldLoadMs": 401,
+      "coldLoadMs": 404,
       "cls": 0,
-      "lcp": 44,
+      "lcp": 48,
       "longTasks": []
     },
     {
@@ -56,29 +56,29 @@
     {
       "file": "admin.html",
       "navigationPairMaxMs": 0.10000002384185791,
-      "navigationPairMeanMs": 0.025
+      "navigationPairMeanMs": 0.020000000298023225
     },
     {
       "file": "admin.html",
-      "slowNetworkLoadMs": 2724,
+      "slowNetworkLoadMs": 2701,
       "slowNetworkMetrics": {
         "cls": 0,
-        "lcp": 844,
+        "lcp": 836,
         "longTasks": []
       }
     },
     {
       "file": "admin.html",
       "scrollFrameP95Ms": 7,
-      "scrollFrameMaxMs": 7,
-      "traceTaskMaxMs": 6.998,
-      "traceFunctionMaxMs": 0.542
+      "scrollFrameMaxMs": 7.099999999999909,
+      "traceTaskMaxMs": 7.023,
+      "traceFunctionMaxMs": 0.452
     },
     {
       "file": "admin.html",
       "warm": {
         "cls": 0.13069489382063434,
-        "lcp": 44,
+        "lcp": 56,
         "longTasks": []
       }
     }
