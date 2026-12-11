@@ -229,7 +229,7 @@ function mockEnvironment({ data, studentId, studentName, deniedCollections }) {
   firestore.FieldPath = { documentId: () => '__name__' };
   window.firebase = { initializeApp() {}, firestore };
 
-  if (studentId) {
+  if (studentId && !localStorage.getItem('de06_current_session')) {
     localStorage.setItem('de06_current_session', JSON.stringify({
       studentId,
       name: studentName || 'นักศึกษาทดสอบ',
@@ -468,11 +468,56 @@ async function setupPage(browser, baseUrl, initPayload) {
     assert((await studentPage.locator('#checkin-box-checkin-late').innerText()).includes('มาสาย'), 'Late check-in must display มาสาย');
     assert.equal(await studentPage.evaluate(() => mockData.checkins['checkin-late_66000001'].status), 'late');
 
-    // 1F. Time windows: before & closed
+    // 1F. Time windows: before (must include retry button) & closed, plus half-missing coords guard
     await studentPage.evaluate(() => switchSection('dynamic-checkin-before'));
     await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-before').textContent.includes('ยังไม่ถึงเวลาเปิดรับเช็คชื่อ'));
+    assert.equal(await studentPage.locator('#checkin-box-checkin-before').getByRole('button', { name: 'ตรวจสอบเวลาอีกครั้ง', exact: true }).count(), 1, 'Before-window notice must show ตรวจสอบเวลาอีกครั้ง retry button');
     await studentPage.evaluate(() => switchSection('dynamic-checkin-closed'));
     await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-closed').textContent.includes('ปิดรับเช็คชื่อแล้ว'));
+
+    // Half-missing coordinates (checkinLat: "", checkinLng: 100.5) must be treated as invalid (not coerced to 0)
+    const halfCoordMsg = await studentPage.evaluate(async () => {
+      const box = document.getElementById('checkin-box-checkin-closed');
+      await initCheckinSection({
+        id: 'checkin-closed',
+        title: 'พิกัดไม่ครบ',
+        type: 'checkin',
+        active: true,
+        checkinLat: '',
+        checkinLng: 100.501765,
+        checkinRadius: 100,
+        endDate: '2099-12-31T23:59'
+      });
+      return box ? box.textContent : '';
+    });
+    assert(halfCoordMsg.includes('ยังไม่ได้ตั้งค่าพิกัดจุดเช็คชื่อ'), 'Half-missing coords must be rejected, got: ' + halfCoordMsg);
+
+    // Photo edge cases: empty file.type === '' with .jpg filename succeeds; corrupt JPEG shows clear recovery error
+    await studentPage.evaluate(() => switchSection('dynamic-checkin-late'));
+    await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-late').textContent.includes('เช็คชื่อเรียบร้อยแล้ว'));
+    await studentPage.evaluate(() => {
+      delete mockData.checkins['checkin-late_66000001'];
+      DE06.storage.removeItem('de06_checkin_checkin-late');
+      return initCheckinSection(allTasks.find(t => t.id === 'checkin-late'));
+    });
+    await studentPage.waitForSelector('#checkin-file-checkin-late');
+    const photoEdgeRes = await studentPage.evaluate(async b64 => {
+      const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const emptyMimeJpg = new File([bin], 'camera_photo.jpg', { type: '' });
+      const fakeInput1 = { files: [emptyMimeJpg], value: 'C:\\fakepath\\camera_photo.jpg' };
+      await handleCheckinPhotoSelect('checkin-late', fakeInput1);
+      const emptyMimeOk = !!(checkinState['checkin-late'] && checkinState['checkin-late'].photo && checkinState['checkin-late'].photo.dataUrl.startsWith('data:image/jpeg;base64,'));
+
+      const corruptJpg = new File([new TextEncoder().encode('corrupt-bytes')], 'broken.jpg', { type: 'image/jpeg' });
+      const fakeInput2 = { files: [corruptJpg], value: 'C:\\fakepath\\broken.jpg' };
+      await handleCheckinPhotoSelect('checkin-late', fakeInput2);
+      const corruptMsg = document.getElementById('checkin-photo-msg-checkin-late').textContent || '';
+      const corruptCleared = !(checkinState['checkin-late'] && checkinState['checkin-late'].photo);
+      return { emptyMimeOk, corruptMsg, corruptCleared };
+    }, SAMPLE_DATA_URL.replace(/^data:image\/jpeg;base64,/, ''));
+    assert.equal(photoEdgeRes.emptyMimeOk, true, 'Empty file.type with .jpg extension must succeed');
+    assert(photoEdgeRes.corruptMsg.includes('ไม่สามารถอ่านไฟล์ภาพ'), 'Corrupt image must show clear recovery error, got: ' + photoEdgeRes.corruptMsg);
+    assert.equal(photoEdgeRes.corruptCleared, true, 'Corrupt image must clear st.photo state');
 
     // 1G. Second student on same device -> rejected (both localStorage device lock AND Firestore transaction lock)
     const deviceIdBeforeLogout = await studentPage.evaluate(() => DE06.storage.getItem('de06_device_id'));
@@ -503,6 +548,16 @@ async function setupPage(browser, baseUrl, initPayload) {
     assert.equal(await studentPage.evaluate(() => mockWrites.length), writesBeforeDevLock, 'Device-locked second student must not write to Firestore');
     assert.equal(await studentPage.evaluate(() => !!mockData.checkins['checkin-ontime_66000002']), false);
 
+    // Simulate admin cancelling Student A (deleting checkin_devices in Firestore) while stale localStorage still has '66000001'
+    // -> Student B must NOT stay permanently locked; stale localStorage key must clear automatically
+    await studentPage.evaluate(async () => {
+      DE06.storage.setItem('de06_checkin_checkin-ontime', '66000001');
+      mockData.checkin_devices = {};
+      await initCheckinSection(allTasks.find(t => t.id === 'checkin-ontime'));
+    });
+    await studentPage.waitForSelector('#checkin-loc-btn-checkin-ontime');
+    assert.equal(await studentPage.evaluate(() => DE06.storage.getItem('de06_checkin_checkin-ontime')), null, 'Stale localStorage device lock must clear when Firestore device doc is gone');
+
     // 1H. 2 Mbps simulated throttling showing skeleton & aria-busy transition
     const cdp = await studentPage.context().newCDPSession(studentPage);
     await cdp.send('Network.enable');
@@ -522,6 +577,21 @@ async function setupPage(browser, baseUrl, initPayload) {
     await studentPage.evaluate(async () => { await window.pendingCheckinInit; window.mockDelay = 0; });
     assert.equal(await studentPage.locator('#checkin-box-checkin-ontime').getAttribute('aria-busy'), 'false', 'Resolved state must set aria-busy=false');
     await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+
+    // 1I. Reload (F5) while inside a check-in section must restore the check-in section (not kick back to home-section)
+    await studentPage.evaluate(() => {
+      localStorage.setItem('de06_current_session', JSON.stringify({
+        studentId: '66000001',
+        name: 'สมชาย ใจดี',
+        activeSection: 'dynamic-checkin-ontime'
+      }));
+    });
+    await studentPage.reload();
+    await studentPage.waitForFunction(() => {
+      const sec = document.getElementById('dynamic-checkin-ontime');
+      return Array.isArray(allTasks) && allTasks.length === 4 && sec && sec.classList.contains('active');
+    });
+    assert.equal(await studentPage.locator('#home-section').evaluate(el => el.classList.contains('active')), false, 'F5 inside check-in must not fall back to home-section');
 
     assert.deepEqual(studentErrors, [], 'Student check-in errors: ' + studentErrors.join('\n'));
     assert.deepEqual(await studentPage.evaluate(() => window.unhandledErrors), [], 'Student unhandled rejections');
@@ -602,6 +672,13 @@ async function setupPage(browser, baseUrl, initPayload) {
     const editor = adminPage.locator('#activity-card-' + newIdx);
     await editor.locator('.activity-title-input').fill('เช็คชื่อรอบทดสอบแอดมิน');
 
+    // Unsaved draft activity must NOT leak into #responseActivitySelect
+    const draftInDropdown = await adminPage.evaluate(idx => {
+      const draftId = appActivities[idx].id;
+      return Array.from(document.getElementById('responseActivitySelect').options).some(o => o.value === draftId);
+    }, newIdx);
+    assert.equal(draftInDropdown, false, 'Unsaved draft check-in activity must be excluded from #responseActivitySelect');
+
     // Short link error handling
     await editor.locator('#checkin-parse-input-' + newIdx).fill('https://maps.app.goo.gl/shortlink123');
     await editor.locator('#checkin-parse-input-' + newIdx).dispatchEvent('change');
@@ -625,10 +702,29 @@ async function setupPage(browser, baseUrl, initPayload) {
     assert.equal(await editor.locator('#checkin-lng-' + newIdx).inputValue(), '100.510568');
     assert((await editor.locator('#checkin-geo-msg-' + newIdx).innerText()).includes('12 ม.'));
 
-    // Fill place name and save -> verify validation + normalized save
+    // Fill place name and verify checkinStart === endDate is rejected before valid save
     await editor.locator('#checkin-place-' + newIdx).fill('ลานกิจกรรม DE 06');
     await editor.locator('#checkin-radius-' + newIdx).fill('150');
     await editor.locator('#checkin-accuracy-' + newIdx).fill('80');
+    const zeroDurRejected = await adminPage.evaluate(async idx => {
+      const origErr = console.error;
+      console.error = () => {};
+      const writesBefore = mockWrites.length;
+      appActivities[idx].checkinStart = '2026-12-20T09:00';
+      appActivities[idx].endDate = '2026-12-20T09:00';
+      try {
+        await saveAllChanges();
+      } finally {
+        console.error = origErr;
+      }
+      const msg = document.getElementById('globalMsg').textContent || '';
+      const writesAfter = mockWrites.length;
+      appActivities[idx].checkinStart = '';
+      appActivities[idx].endDate = '';
+      return { rejected: writesAfter === writesBefore && msg.includes('น้อยกว่าเวลาปิด'), msg };
+    }, newIdx);
+    assert.equal(zeroDurRejected.rejected, true, 'checkinStart === endDate must be rejected, got: ' + zeroDurRejected.msg);
+
     await adminPage.evaluate(() => saveAllChanges());
     await adminPage.waitForFunction(() => document.getElementById('globalMsg').textContent.includes('สำเร็จ'));
     const savedAct = await adminPage.evaluate(idx => {
@@ -709,15 +805,80 @@ async function setupPage(browser, baseUrl, initPayload) {
     await adminPage.locator('#checkinAbsentSearch').fill('');
     assert.equal(await adminPage.locator('#checkinAbsentContainer tbody tr').count(), 2);
 
-    // Manual check-in (ontime) for absent student 66000003
-    await adminPage.locator('#checkinAbsentContainer tr', { hasText: '66000003' }).getByRole('button', { name: 'เช็คชื่อ ตรงเวลา', exact: true }).click();
+    // Rapid concurrent ontime + late manual check-in on absent student 66000003 must execute only once
+    const auditBeforeRapid = await adminPage.evaluate(() => Object.keys(mockData.admin_audit_logs || {}).length);
+    await adminPage.evaluate(async () => {
+      mockDelay = 40;
+      await Promise.all([
+        manualCheckinStudent('checkin-ontime', '66000003', 'วิชัย ตั้งใจ', 'ontime'),
+        manualCheckinStudent('checkin-ontime', '66000003', 'วิชัย ตั้งใจ', 'late')
+      ]);
+      mockDelay = 0;
+    });
     await adminPage.waitForFunction(() => document.querySelector('.checkin-summary-card.is-ontime .checkin-summary-value').textContent.trim().startsWith('2'));
     assert((await adminPage.locator('#checkinCheckedContainer').innerText()).includes('แอดมินเช็คให้'));
     const manualRec = await adminPage.evaluate(() => mockData.checkins['checkin-ontime_66000003']);
     assert.equal(manualRec.isManual, true);
     assert.equal(manualRec.status, 'ontime');
     assert.equal(manualRec.lat, null);
+    const auditAfterRapid = await adminPage.evaluate(() => Object.keys(mockData.admin_audit_logs || {}).length);
+    assert.equal(auditAfterRapid - auditBeforeRapid, 1, 'Rapid ontime+late clicks on same student must execute only once');
     assert(await adminPage.evaluate(() => Object.values(mockData.admin_audit_logs || {}).some(l => l.action === 'เช็คชื่อด้วยแอดมิน')), 'Manual check-in must write audit log');
+
+    // Stale manual check-in must NOT overwrite a student's real GPS+photo check-in
+    const staleManualResult = await adminPage.evaluate(async () => {
+      mockData.checkins['checkin-ontime_66000004'] = {
+        activityId: 'checkin-ontime',
+        activityTitle: 'เช็คชื่อเข้าเรียนสัปดาห์ที่ 5',
+        studentId: '66000004',
+        studentName: 'นภา สดใส',
+        status: 'ontime',
+        lat: 13.7564,
+        lng: 100.5018,
+        accuracy: 15,
+        distance: 8.5,
+        deviceId: 'dev-444',
+        isManual: false,
+        manualBy: '',
+        checkedAt: '11/12/2569 08:50:00',
+        timestamp: '2026-12-11T08:50:00Z',
+        formType: 'checkin'
+      };
+      mockData.checkin_photos['checkin-ontime_66000004'] = { activityId: 'checkin-ontime', studentId: '66000004', imageUrl: 'data:image/jpeg;base64,REAL' };
+      mockData.checkin_devices['checkin-ontime_dev-444'] = { activityId: 'checkin-ontime', studentId: '66000004', deviceId: 'dev-444' };
+      let capturedToast = '';
+      const origToast = window.showGlobalToast;
+      window.showGlobalToast = (msg, tone) => { capturedToast = String(msg); return origToast(msg, tone); };
+      try {
+        await manualCheckinStudent('checkin-ontime', '66000004', 'นภา สดใส', 'late');
+      } finally {
+        window.showGlobalToast = origToast;
+      }
+      const rec = mockData.checkins['checkin-ontime_66000004'];
+      const kept = {
+        toast: capturedToast,
+        isManual: rec.isManual,
+        status: rec.status,
+        lat: rec.lat,
+        deviceId: rec.deviceId,
+        hasPhoto: !!mockData.checkin_photos['checkin-ontime_66000004'],
+        hasDevice: !!mockData.checkin_devices['checkin-ontime_dev-444']
+      };
+      // Restore 66000004 to absent so subsequent CSV assertion still checks absent row cleanly
+      delete mockData.checkins['checkin-ontime_66000004'];
+      delete mockData.checkin_photos['checkin-ontime_66000004'];
+      delete mockData.checkin_devices['checkin-ontime_dev-444'];
+      DE06.invalidate('admin:responses:');
+      await displaySelectedActivityResponses();
+      return kept;
+    });
+    assert(staleManualResult.toast.includes('นักศึกษาคนนี้เช็คชื่อไปแล้ว'), 'Expected already-checked-in toast, got: ' + staleManualResult.toast);
+    assert.equal(staleManualResult.isManual, false, 'Stale manual click must NOT overwrite real GPS check-in');
+    assert.equal(staleManualResult.status, 'ontime');
+    assert.equal(staleManualResult.lat, 13.7564);
+    assert.equal(staleManualResult.deviceId, 'dev-444');
+    assert.equal(staleManualResult.hasPhoto, true);
+    assert.equal(staleManualResult.hasDevice, true);
 
     // CSV export verification (captures full roster: 2 ontime, 1 late, 1 absent = 4 rows)
     const exportedCsv = await adminPage.evaluate(() => {

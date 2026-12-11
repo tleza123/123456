@@ -190,6 +190,7 @@
     stopBookingsListeners();
     initialGeneration++; bookingsGeneration++; responsesGeneration++;
     DE06.invalidate('admin:'); allBookingsList = [];
+    hasUnsavedActivityChanges = false;
     currentCheckinView = { actId: '', activityTitle: '', checkins: [], absent: [], search: '' };
     if (isAdminAuthenticated) {
       recordAuditLog('ออกจากระบบ', (currentAdminRole === 'master' ? 'แอดมินหลัก' : 'ผู้ดูแล: ' + currentAdminName) + ' ออกจากระบบ');
@@ -269,6 +270,9 @@
         });
       }
 
+      hasUnsavedActivityChanges = false;
+      const saveStatusEl = document.getElementById('activitySaveStatus');
+      if (saveStatusEl) saveStatusEl.textContent = '';
       renderActivitiesList();
       document.getElementById('ann_target_activity').dataset.ready = 'false';
       populateActivityDropdowns();
@@ -283,8 +287,9 @@
   }
 
   async function refreshData() {
-    DE06.invalidate('admin:');
     if (!isAdminAuthenticated) return;
+    if (hasUnsavedActivityChanges && !confirm('มีการเปลี่ยนแปลงที่ยังไม่บันทึก ต้องการโหลดข้อมูลใหม่หรือไม่?')) return;
+    DE06.invalidate('admin:');
     await loadInitialData();
     const active = document.querySelector('.tab-pane.active')?.id;
     if (active === 'tab-bookings') await loadBookingsData(true);
@@ -337,10 +342,21 @@
   //  Render Activities List (No-Code Builder with Direct Image Upload)
   // =============================================
   let editingActivityId = '';
+  let hasUnsavedActivityChanges = false;
   function openActivityChooser() { document.getElementById('activityTypeDialog').style.display = 'flex'; }
   function closeActivityChooser() { document.getElementById('activityTypeDialog').style.display = 'none'; }
   function chooseActivityType(type) { closeActivityChooser(); addNewActivity(type); }
-  function markActivityChanges() { document.getElementById('activitySaveStatus').textContent = 'มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก'; }
+  function markActivityChanges() {
+    hasUnsavedActivityChanges = true;
+    const statusEl = document.getElementById('activitySaveStatus');
+    if (statusEl) statusEl.textContent = 'มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก';
+  }
+  window.addEventListener('beforeunload', event => {
+    if (isAdminAuthenticated && hasUnsavedActivityChanges) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  });
   document.addEventListener('input', event => { if (event.target.closest('#activitiesContainer')) markActivityChanges(); });
   document.addEventListener('change', event => { if (event.target.closest('#activitiesContainer')) markActivityChanges(); });
   function renderActivitiesList() {
@@ -794,6 +810,8 @@
     }
     if (showUnparseableError) {
       setCheckinGeoMessage(index, 'ไม่พบพิกัดในข้อความที่วาง กรุณาวางลิงก์ Google Maps แบบเต็ม หรือพิกัด เช่น 13.7563, 100.5018', 'is-error');
+    } else {
+      setCheckinGeoMessage(index, '', '');
     }
   }
 
@@ -1033,9 +1051,9 @@
   }
 
   function removeActivity(index) {
-    markActivityChanges();
     const deletedTitle = appActivities[index] ? appActivities[index].title : ('ลำดับที่ ' + (index + 1));
     if (confirm('คุณต้องการลบกิจกรรม "' + deletedTitle + '" ใช่หรือไม่?')) {
+      markActivityChanges();
       appActivities.splice(index, 1);
       recordAuditLog('ลบกิจกรรม', 'ลบกิจกรรม: ' + deletedTitle);
       renderActivitiesList();
@@ -1110,7 +1128,9 @@
     const curResVal = resSelect.value;
     resSelect.innerHTML = '<option value="">-- กรุณาเลือกกิจกรรม --</option>';
     appActivities.forEach(act => {
-      if (['poll', 'comment', 'form', 'product', 'checkin'].includes(act.type)) resSelect.innerHTML += `<option value="${escapeHtml(act.id)}" ${curResVal === act.id ? 'selected' : ''}>${escapeHtml(act.title)}</option>`;
+      if (['poll', 'comment', 'form', 'product', 'checkin'].includes(act.type) && loadedActivityDocuments.has(act.id)) {
+        resSelect.innerHTML += `<option value="${escapeHtml(act.id)}" ${curResVal === act.id ? 'selected' : ''}>${escapeHtml(act.title)}</option>`;
+      }
     });
   }
 
@@ -1668,13 +1688,18 @@
   }
 
   async function manualCheckinStudent(...args) {
-    if (args[0] && typeof args[0].preventDefault === 'function') args[0].preventDefault();
+    let params = args;
+    if (args[0] && typeof args[0].preventDefault === 'function') {
+      args[0].preventDefault();
+      params = args.slice(1);
+    }
     const identity = currentAdminId;
     if (!isAdminAuthenticated) return;
     if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
-    const key = 'admin:write:manualCheckinStudent:' + identity + ':' + args.filter(a => typeof a === 'string').join(':');
+    const [actId, studentId] = params;
+    const key = 'admin:write:manualCheckinStudent:' + identity + ':' + String(actId || '') + ':' + String(studentId || '');
     if (!DE06.lock(key)) return;
-    try { return await perform_manualCheckinStudent(...args); } finally { DE06.unlock(key); DE06.invalidate('admin:responses:'); }
+    try { return await perform_manualCheckinStudent(...params); } finally { DE06.unlock(key); DE06.invalidate('admin:responses:'); }
   }
   async function perform_manualCheckinStudent(actId, studentId, studentName, status) {
     if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
@@ -1701,17 +1726,34 @@
         timestamp: firebase.firestore.FieldValue.serverTimestamp(),
         formType: 'checkin'
       };
+      const writeManualInTx = async (collectionName, checkFormType) => {
+        const docRef = db.collection(collectionName).doc(docId);
+        await db.runTransaction(async transaction => {
+          const snap = await transaction.get(docRef);
+          if (snap.exists && (!checkFormType || (snap.data() && snap.data().formType === 'checkin'))) {
+            throw new Error('already_checked_in');
+          }
+          transaction.set(docRef, record);
+        });
+      };
       try {
-        await db.collection('checkins').doc(docId).set(record);
+        await writeManualInTx('checkins', false);
       } catch (errPrimary) {
+        if (errPrimary && errPrimary.message === 'already_checked_in') throw errPrimary;
         if (!isPermissionError(errPrimary)) throw errPrimary;
-        await db.collection('dynamic_submissions').doc(docId).set(record);
+        await writeManualInTx('dynamic_submissions', true);
       }
       await recordAuditLog('เช็คชื่อด้วยแอดมิน', 'เช็คชื่อให้ ' + studentId + (studentName ? ' ' + studentName : '') + ' สถานะ ' + (finalStatus === 'late' ? 'มาสาย' : 'ตรงเวลา') + ' กิจกรรม ' + (actTitle || actId));
       showGlobalToast('บันทึกการเช็คชื่อเรียบร้อย', 'success');
       DE06.invalidate('admin:responses:');
       await displaySelectedActivityResponses();
     } catch (err) {
+      if (err && err.message === 'already_checked_in') {
+        showGlobalToast('นักศึกษาคนนี้เช็คชื่อไปแล้ว', 'error');
+        DE06.invalidate('admin:responses:');
+        await displaySelectedActivityResponses();
+        return;
+      }
       console.error(err);
       showGlobalToast('ไม่สามารถบันทึกการเช็คชื่อได้: ' + err.message, 'error');
     }
@@ -2551,7 +2593,7 @@
           if (lateStr && lateMs === null) throw new Error('เวลาเริ่มนับมาสายไม่ถูกต้องสำหรับ ' + act.title);
           if (startMs !== null && lateMs !== null && startMs > lateMs) throw new Error('เวลาเริ่มเปิดเช็คชื่อต้องไม่เกินเวลาเริ่มนับมาสายสำหรับ ' + act.title);
           if (lateMs !== null && endMs !== null && lateMs > endMs) throw new Error('เวลาเริ่มนับมาสายต้องไม่เกินเวลาปิดรับเช็คชื่อสำหรับ ' + act.title);
-          if (startMs !== null && endMs !== null && startMs > endMs) throw new Error('เวลาเริ่มเปิดเช็คชื่อต้องไม่เกินเวลาปิดรับเช็คชื่อสำหรับ ' + act.title);
+          if (startMs !== null && endMs !== null && startMs >= endMs) throw new Error('เวลาเริ่มเปิดเช็คชื่อต้องน้อยกว่าเวลาปิดรับเช็คชื่อสำหรับ ' + act.title);
           act.checkinLat = Math.round(lat * 1e6) / 1e6;
           act.checkinLng = Math.round(lng * 1e6) / 1e6;
           act.checkinRadius = Math.round(radius);
@@ -2605,6 +2647,7 @@
       loadedActivityDocuments = new Map(); saved.forEach(doc => { if (currentIds.has(doc.id)) loadedActivityDocuments.set(doc.id, DE06.fingerprint(doc.data())); });
       await recordAuditLog('บันทึกการตั้งค่าระบบและกิจกรรม', 'บันทึกการตั้งค่าและกิจกรรมทั้งหมด ' + appActivities.length + ' รายการ');
 
+      hasUnsavedActivityChanges = false;
       showGlobalToast('บันทึกการตั้งค่าและกิจกรรมทั้งหมดสำเร็จเรียบร้อย!', 'success');
       document.getElementById('activitySaveStatus').textContent = 'บันทึกกิจกรรมเรียบร้อยแล้ว';
       populateActivityDropdowns();

@@ -126,6 +126,7 @@
   //  Load Config & Activities จาก Firestore (Optimized with Local Cache)
   // =============================================
   var configGeneration = 0;
+  var pendingRestoreSection = '';
   async function loadConfigFromFirestore() {
     return DE06.request('configuration', async function() {
       var generation = ++configGeneration;
@@ -137,6 +138,15 @@
       var status = document.getElementById('configuration-status');
       function renderConfiguration() {
         applyConfigToUI(); renderAnnouncementBanner(); renderDynamicSections();
+        if (pendingRestoreSection && currentStudentId) {
+          var restoreTarget = pendingRestoreSection;
+          var restoreTask = allTasks.find(function(t) { return 'dynamic-' + t.id === restoreTarget; });
+          if (restoreTask && (restoreTask.type === 'checkin' || activityIsOpen(restoreTask))) {
+            pendingRestoreSection = '';
+            switchSection(restoreTarget);
+            return;
+          }
+        }
         var active = document.querySelector('.section.active');
         if (active && active.id === 'home-section') renderHomeTasks();
         if (active && active.id === 'shop-section') renderShopSection();
@@ -162,7 +172,13 @@
         // Public UI cache must never contain administrator credentials or identities.
         var publicConfig = { PROMPTPAY_NUMBER: config.PROMPTPAY_NUMBER || '', ACCOUNT_NAME: config.ACCOUNT_NAME || '', HOME_ANNOUNCEMENT: config.HOME_ANNOUNCEMENT || {} };
         DE06.write('de06_cached_config', publicConfig); DE06.write('de06_cached_acts', tasks);
-        if (changed || !cachedActs) renderConfiguration();
+        if (changed || !cachedActs || pendingRestoreSection) renderConfiguration();
+        if (pendingRestoreSection) {
+          pendingRestoreSection = '';
+          if (currentStudentId) {
+            try { DE06.storage.setItem('de06_current_session', JSON.stringify({ studentId: currentStudentId, name: currentStudentName, activeSection: 'home-section' })); } catch (e) {}
+          }
+        }
         if (status) status.textContent = '';
       } catch (error) {
         if (status) { status.textContent = cachedActs ? 'แสดงข้อมูลที่บันทึกไว้ อัปเดตล่าสุดไม่สำเร็จ ' : 'โหลดข้อมูลไม่สำเร็จ '; var retry = document.createElement('button'); retry.className = 'btn-secondary'; retry.textContent = 'ลองใหม่'; retry.onclick = loadConfigFromFirestore; status.appendChild(retry); }
@@ -513,7 +529,12 @@
           var targetSection = s.activeSection || 'home-section';
           if (targetSection === 'login-section') targetSection = 'home-section';
           var targetEl = document.getElementById(targetSection);
-          switchSection(targetEl ? targetSection : 'home-section');
+          if (!targetEl && targetSection.startsWith('dynamic-')) {
+            pendingRestoreSection = targetSection;
+            switchSection('home-section', true);
+          } else {
+            switchSection(targetEl ? targetSection : 'home-section');
+          }
           return true;
         }
       }
@@ -523,7 +544,8 @@
     return false;
   }
 
-  function switchSection(sectionId) {
+  function switchSection(sectionId, skipSessionPersist) {
+    if (!skipSessionPersist) pendingRestoreSection = '';
     if (sectionId.startsWith('dynamic-')) {
       var destinationTask = allTasks.find(function(task) { return 'dynamic-' + task.id === sectionId; });
       if (!destinationTask || (destinationTask.type !== 'checkin' && !activityIsOpen(destinationTask))) { alert('กิจกรรมนี้ปิดรับแล้ว'); sectionId = 'home-section'; }
@@ -540,7 +562,7 @@
     if (sectionScrollFrame) cancelAnimationFrame(sectionScrollFrame);
     sectionScrollFrame = requestAnimationFrame(function() { sectionScrollFrame = null; window.scrollTo({ top: sectionScroll[sectionId] || 0, behavior: 'instant' }); });
 
-    if (currentStudentId && sectionId !== 'login-section') {
+    if (currentStudentId && sectionId !== 'login-section' && !skipSessionPersist) {
       try {
         DE06.storage.setItem('de06_current_session', JSON.stringify({
           studentId: currentStudentId,
@@ -620,7 +642,7 @@
     document.querySelectorAll('.dynamic-section').forEach(function(section) { section.remove(); });
     ['contact-phone', 'contact-email', 'inquiryMessage', 'inquiryContact'].forEach(function(id) { var input = document.getElementById(id); if (input) input.value = ''; });
     studentCurrentVoteMap = {}; selectedVoteOption = {}; commentImageBlobMap = {}; sectionScroll = {};
-    checkinState = {}; checkinRequestGen++;
+    checkinState = {}; checkinRequestGen++; pendingRestoreSection = '';
     uploadedSlips.forEach(function(s) { if (s.previewUrl) URL.revokeObjectURL(s.previewUrl); }); uploadedSlips = [];
     usageHistory.request++;
     usageHistory.rows = []; usageHistory.studentId = ''; usageHistory.loadedAt = 0;
@@ -2417,10 +2439,50 @@ function isPermissionError(err) {
   return !!(err && (err.code === 'permission-denied' || (err.message && /permissions|permission-denied/i.test(err.message))));
 }
 
+function hasValidCheckinCoords(task) {
+  if (!task) return false;
+  var latStr = String(task.checkinLat == null ? '' : task.checkinLat).trim();
+  var lngStr = String(task.checkinLng == null ? '' : task.checkinLng).trim();
+  if (!latStr || !lngStr) return false;
+  return DE06.geo.valid(Number(latStr), Number(lngStr));
+}
+
+async function isCheckinDeviceLocked(actId, identity) {
+  var usedBy = DE06.storage.getItem('de06_checkin_' + actId);
+  if (!usedBy || usedBy === identity) return false;
+  var deviceId = getCheckinDeviceId();
+  var devDocId = actId + '_' + deviceId;
+  try {
+    var devSnap;
+    try {
+      devSnap = await db.collection('checkin_devices').doc(devDocId).get();
+    } catch (devErr) {
+      if (isPermissionError(devErr)) {
+        devSnap = await db.collection('dynamic_submissions').doc('checkin_device_' + devDocId).get();
+      } else {
+        throw devErr;
+      }
+    }
+    if (!devSnap || !devSnap.exists) {
+      DE06.storage.removeItem('de06_checkin_' + actId);
+      return false;
+    }
+    var data = devSnap.data() || {};
+    var lockOwner = data.studentId || data.ownerId || '';
+    if (lockOwner === identity) {
+      DE06.storage.removeItem('de06_checkin_' + actId);
+      return false;
+    }
+    return true;
+  } catch (e) {
+    return true;
+  }
+}
+
 function getOrCreateCheckinState(actId, identity) {
   var st = checkinState[actId];
   if (!st || st.studentId !== identity) {
-    st = { studentId: identity, location: null, photo: null, locating: false, submitting: false };
+    st = { studentId: identity, location: null, photo: null, locating: false, submitting: false, photoGen: 0 };
     checkinState[actId] = st;
   }
   return st;
@@ -2463,8 +2525,11 @@ async function initCheckinSection(task) {
         return;
       }
 
-      var usedBy = DE06.storage.getItem('de06_checkin_' + task.id);
-      if (usedBy && usedBy !== identity) {
+      var deviceLocked = await isCheckinDeviceLocked(task.id, identity);
+      if (identity !== currentStudentId || gen !== checkinRequestGen) return;
+      box = document.getElementById('checkin-box-' + task.id);
+      if (!box) return;
+      if (deviceLocked) {
         renderCheckinDeviceLocked(box);
         return;
       }
@@ -2475,7 +2540,7 @@ async function initCheckinSection(task) {
         return;
       }
 
-      if (!DE06.geo.valid(Number(task.checkinLat), Number(task.checkinLng))) {
+      if (!hasValidCheckinCoords(task)) {
         box.innerHTML = '<div class="checkin-status error"><strong>ยังไม่ได้ตั้งค่าพิกัดจุดเช็คชื่อ</strong><p>กรุณาติดต่อผู้ดูแลระบบเพื่อตั้งค่าตำแหน่งของกิจกรรมนี้</p></div>';
         return;
       }
@@ -2546,6 +2611,7 @@ function renderCheckinWindowNotice(box, task, win) {
     box.innerHTML = '<div class="checkin-status warn">' +
       '<strong>ยังไม่ถึงเวลาเปิดรับเช็คชื่อ</strong>' +
       '<p>' + (openStr ? 'เปิดรับเช็คชื่อเวลา ' + escapeHtml(openStr) : 'กรุณารอจนถึงเวลาเปิดรับเช็คชื่อ') + '</p>' +
+      '<button type="button" class="btn-secondary checkin-retry-btn" onclick="retryInitCheckin(' + DE06.arg(task.id) + ')">ตรวจสอบเวลาอีกครั้ง</button>' +
     '</div>';
   } else {
     box.innerHTML = '<div class="checkin-status error">' +
@@ -2653,6 +2719,13 @@ function locateForCheckin(actId) {
   var submitMsg = document.getElementById('checkin-submit-msg-' + actId);
   if (submitMsg) submitMsg.innerHTML = '';
 
+  if (!hasValidCheckinCoords(task)) {
+    st.location = null;
+    if (statusEl) statusEl.innerHTML = '<div class="checkin-status error">ยังไม่ได้ตั้งค่าพิกัดจุดเช็คชื่อ กรุณาติดต่อผู้ดูแลระบบ</div>';
+    updateCheckinSubmitState(actId);
+    return;
+  }
+
   if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
     st.location = null;
     if (statusEl) statusEl.innerHTML = '<div class="checkin-status error">เบราว์เซอร์นี้ไม่รองรับการระบุตำแหน่ง</div>';
@@ -2669,8 +2742,8 @@ function locateForCheckin(actId) {
   updateCheckinSubmitState(actId);
 
   var radius = Number(task.checkinRadius) || 100;
-  var targetLat = Number(task.checkinLat);
-  var targetLng = Number(task.checkinLng);
+  var targetLat = Number(String(task.checkinLat).trim());
+  var targetLng = Number(String(task.checkinLng).trim());
 
   function finishBtn() {
     st.locating = false;
@@ -2757,15 +2830,20 @@ async function handleCheckinPhotoSelect(actId, input) {
   if (!file) return;
 
   var st = getOrCreateCheckinState(actId, identity);
+  var photoGen = (st.photoGen = (st.photoGen || 0) + 1);
   var msgEl = document.getElementById('checkin-photo-msg-' + actId);
   var previewBox = document.getElementById('checkin-photo-preview-box-' + actId);
   var previewImg = document.getElementById('checkin-photo-preview-' + actId);
 
-  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+  var fileType = String(file.type || '').toLowerCase();
+  var fileName = String(file.name || '');
+  var allowedMime = /^image\/(jpeg|jpg|png|webp|heic|heif)$/.test(fileType);
+  var allowedEmptyMimeExt = fileType === '' && /\.(jpe?g|png|webp|heic|heif)$/i.test(fileName);
+  if (!allowedMime && !allowedEmptyMimeExt) {
     st.photo = null;
     input.value = '';
     if (previewBox) previewBox.style.display = 'none';
-    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">รองรับเฉพาะไฟล์ภาพ JPEG, PNG หรือ WebP เท่านั้น</div>';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">รองรับเฉพาะไฟล์ภาพ JPEG, PNG, WebP หรือ HEIC เท่านั้น</div>';
     updateCheckinSubmitState(actId);
     return;
   }
@@ -2783,7 +2861,7 @@ async function handleCheckinPhotoSelect(actId, input) {
 
   try {
     var compressed = await DE06.compress(file, 800, 0.7);
-    if (identity !== currentStudentId) return;
+    if (identity !== currentStudentId || st !== checkinState[actId] || photoGen !== st.photoGen) return;
     st.photo = {
       dataUrl: compressed.dataUrl,
       width: compressed.width,
@@ -2801,20 +2879,23 @@ async function handleCheckinPhotoSelect(actId, input) {
     if (msgEl) msgEl.innerHTML = '<div class="checkin-status ok">' + Icons.check + ' แนบรูปภาพเรียบร้อยแล้ว</div>';
     updateCheckinSubmitState(actId);
   } catch (err) {
-    if (identity !== currentStudentId) return;
+    if (identity !== currentStudentId || st !== checkinState[actId] || photoGen !== st.photoGen) return;
     st.photo = null;
     input.value = '';
     previewBox = document.getElementById('checkin-photo-preview-box-' + actId);
     msgEl = document.getElementById('checkin-photo-msg-' + actId);
     if (previewBox) previewBox.style.display = 'none';
-    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่สามารถอ่านไฟล์ภาพได้ กรุณาเลือกรูปอื่น</div>';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่สามารถอ่านไฟล์ภาพนี้ได้ หากเป็นไฟล์ HEIC จาก iPhone กรุณาบันทึกเป็น JPG หรือแคปหน้าจอแล้วเลือกใหม่</div>';
     updateCheckinSubmitState(actId);
   }
 }
 
 function clearCheckinPhoto(actId) {
   var st = checkinState[actId];
-  if (st) st.photo = null;
+  if (st) {
+    st.photoGen = (st.photoGen || 0) + 1;
+    st.photo = null;
+  }
   var fileInput = document.getElementById('checkin-file-' + actId);
   if (fileInput) fileInput.value = '';
   var previewImg = document.getElementById('checkin-photo-preview-' + actId);
@@ -2861,8 +2942,10 @@ async function submitCheckin(actId) {
       return;
     }
 
-    var usedBy = DE06.storage.getItem('de06_checkin_' + actId);
-    if (usedBy && usedBy !== identity) {
+    var deviceLocked = await isCheckinDeviceLocked(actId, identity);
+    if (identity !== currentStudentId) return;
+    box = document.getElementById('checkin-box-' + actId);
+    if (deviceLocked) {
       if (box) renderCheckinDeviceLocked(box);
       return;
     }

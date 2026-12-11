@@ -98,6 +98,19 @@ assertCoords(
   13.7563, 100.5018
 );
 assertCoords(
+  geo.parse('https://www.google.com/maps/search/13.7563,+100.5018'),
+  13.7563, 100.5018
+);
+assertCoords(
+  geo.parse('https://www.google.com/maps/search/13.7563,100.5018?entry=ttu'),
+  13.7563, 100.5018
+);
+assertCoords(
+  geo.parse('https://www.google.com/maps/search/-33.8688,+-151.2093/@-33.8000,151.1000,15z'),
+  -33.8688, -151.2093
+);
+assert.strictEqual(geo.parse('https://www.google.com/maps/search/0,+0'), null);
+assertCoords(
   geo.parse('https://www.google.com/maps/place/Test/@13.7000,100.5000,17z/data=!3m1!4b1!4m5!3m4!1s0x0!8m2!3d13.7563!4d100.5018!16s'),
   13.7563, 100.5018
 );
@@ -189,4 +202,42 @@ assert.strictEqual(geo.status({ active: true }, tLate), 'ontime');
 assert.strictEqual(geo.status({ active: true, checkinLateAfter: '' }, tLate), 'ontime');
 assert.strictEqual(geo.status(null, tLate), 'ontime');
 
-console.log('Check-in geo unit tests: valid, distance, parse, parseTime (with Safari fallback), status, and window passed.');
+// 6. compress() MIME & empty-type filename acceptance (LINE/Android/iOS WebView support)
+(async () => {
+  const ctx = vm.createContext({
+    URL: { createObjectURL: () => 'blob:mock', revokeObjectURL() {} },
+    Image: class {
+      set src(_v) { this.naturalWidth = 100; this.naturalHeight = 80; setTimeout(() => this.onload && this.onload(), 0); }
+    },
+    document: {
+      createElement() {
+        return { width: 0, height: 0, getContext: () => ({ fillStyle: '', fillRect() {}, drawImage() {} }), toDataURL: () => 'data:image/jpeg;base64,AAAA' };
+      }
+    },
+    console, Date, Math, Number, String, Array, Object, Map, Set, Promise, setTimeout, clearTimeout
+  });
+  vm.runInContext(runtimeCode, ctx, { filename: 'js/runtime.js' });
+  const compress = ctx.DE06.compress;
+
+  for (const file of [
+    { type: 'image/jpg', name: 'a.jpg', size: 1024 },
+    { type: 'image/heic', name: 'a.heic', size: 1024 },
+    { type: 'image/heif', name: 'a.heif', size: 1024 },
+    { type: '', name: 'camera_photo.JPG', size: 1024 },
+    { type: '', name: 'photo.heic', size: 1024 }
+  ]) {
+    const out = await compress(file, 800, 0.7);
+    assert.strictEqual(out.mimeType, 'image/jpeg');
+  }
+  for (const bad of [
+    { type: 'application/pdf', name: 'doc.pdf', size: 1024 },
+    { type: '', name: 'doc.pdf', size: 1024 },
+    { type: '', name: 'noext', size: 1024 },
+    { type: 'image/jpeg', name: 'huge.jpg', size: 13 * 1024 * 1024 }
+  ]) {
+    let failed = false;
+    try { await compress(bad, 800, 0.7); } catch { failed = true; }
+    assert.strictEqual(failed, true, 'Expected compress to reject ' + bad.name);
+  }
+  console.log('Check-in geo & compress unit tests: valid, distance, parse (including /maps/search/), parseTime (with Safari fallback), status, window, and compress MIME passed.');
+})().catch(err => { console.error(err); process.exitCode = 1; });

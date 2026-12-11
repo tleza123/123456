@@ -78,7 +78,9 @@
       });
     },
     async compress(file, maxDimension = 1600, quality = .85) {
-      if (!file || !/^image\/(jpeg|png|webp|gif)$/.test(file.type) || file.size > 12 * 1024 * 1024) throw new Error('กรุณาเลือกภาพขนาดไม่เกิน 12 MB');
+      const fileType = String(file?.type || '').toLowerCase();
+      const allowedType = /^image\/(jpe?g|png|webp|gif|heic|heif)$/.test(fileType) || (!fileType && /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(String(file?.name || '')));
+      if (!file || !allowedType || file.size > 12 * 1024 * 1024) throw new Error('กรุณาเลือกภาพขนาดไม่เกิน 12 MB');
       const url = URL.createObjectURL(file); const image = new Image();
       try {
         await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error('ไฟล์ภาพไม่ถูกต้อง')); image.src = url; });
@@ -139,6 +141,7 @@
       const match =
         s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)(?=$|[!&#\s?])/) ||
         s.match(/(?:[?&]|^)(?:q|ll|query)=(?:loc:)?[\s+]*(-?\d+(?:\.\d+)?)[\s+]*,[\s+]*(-?\d+(?:\.\d+)?)(?=$|[&#\s,;)(+])/) ||
+        s.match(/\/search\/[\s+]*(-?\d+(?:\.\d+)?)[\s+]*,[\s+]*(-?\d+(?:\.\d+)?)(?=$|[/?&#\s,;)])/) ||
         s.match(/@(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)(?=$|[/?&#,\s])/) ||
         s.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
       if (!match) return null;
