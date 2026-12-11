@@ -1,6 +1,6 @@
 {
   "engine": "chromium",
-  "browserVersion": "154.0.4258.53",
+  "browserVersion": "158.0.4370.61",
   "platform": "win32",
   "fixtureOrders": 650,
   "mode": "updated",
@@ -8,45 +8,45 @@
   "measurements": [
     {
       "file": "index.html",
-      "coldLoadMs": 432,
+      "coldLoadMs": 406,
       "cls": 0,
-      "lcp": 224,
+      "lcp": 212,
       "longTasks": []
     },
     {
       "file": "index.html",
-      "navigationPairMaxMs": 0.20000004768371582,
-      "navigationPairMeanMs": 0.05
+      "navigationPairMaxMs": 1,
+      "navigationPairMeanMs": 0.11500000059604645
     },
     {
       "file": "index.html",
-      "slowNetworkLoadMs": 1653,
+      "slowNetworkLoadMs": 1764,
       "slowNetworkMetrics": {
         "cls": 0,
-        "lcp": 860,
+        "lcp": 896,
         "longTasks": []
       }
     },
     {
       "file": "index.html",
-      "scrollFrameP95Ms": 7,
-      "scrollFrameMaxMs": 14.400000000000091,
-      "traceTaskMaxMs": 7.808,
-      "traceFunctionMaxMs": 0.143
+      "scrollFrameP95Ms": 7.000000000000227,
+      "scrollFrameMaxMs": 7.099999999999909,
+      "traceTaskMaxMs": 7.02,
+      "traceFunctionMaxMs": 0.151
     },
     {
       "file": "index.html",
       "warm": {
         "cls": 0,
-        "lcp": 76,
+        "lcp": 72,
         "longTasks": []
       }
     },
     {
       "file": "admin.html",
-      "coldLoadMs": 422,
+      "coldLoadMs": 401,
       "cls": 0,
-      "lcp": 68,
+      "lcp": 44,
       "longTasks": []
     },
     {
@@ -55,30 +55,30 @@
     },
     {
       "file": "admin.html",
-      "navigationPairMaxMs": 0.2999999523162842,
-      "navigationPairMeanMs": 0.03000000715255737
+      "navigationPairMaxMs": 0.10000002384185791,
+      "navigationPairMeanMs": 0.025
     },
     {
       "file": "admin.html",
-      "slowNetworkLoadMs": 2591,
+      "slowNetworkLoadMs": 2724,
       "slowNetworkMetrics": {
         "cls": 0,
-        "lcp": 852,
+        "lcp": 844,
         "longTasks": []
       }
     },
     {
       "file": "admin.html",
-      "scrollFrameP95Ms": 7.099999999999909,
-      "scrollFrameMaxMs": 7.099999999999909,
-      "traceTaskMaxMs": 8.746,
-      "traceFunctionMaxMs": 0.684
+      "scrollFrameP95Ms": 7,
+      "scrollFrameMaxMs": 7,
+      "traceTaskMaxMs": 6.998,
+      "traceFunctionMaxMs": 0.542
     },
     {
       "file": "admin.html",
       "warm": {
-        "cls": 0,
-        "lcp": 96,
+        "cls": 0.13069489382063434,
+        "lcp": 44,
         "longTasks": []
       }
     }
