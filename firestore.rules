@@ -58,5 +58,16 @@ service cloud.firestore {
     match /admin_audit_logs/{document=**} {
       allow read, write: if true;
     }
+    
+    // 10. Geofenced Check-in
+    match /checkins/{document=**} {
+      allow read, write: if true;
+    }
+    match /checkin_photos/{document=**} {
+      allow read, write: if true;
+    }
+    match /checkin_devices/{document=**} {
+      allow read, write: if true;
+    }
   }
 }

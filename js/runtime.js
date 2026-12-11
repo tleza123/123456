@@ -118,12 +118,67 @@
       }
     }
   };
+  const geo = {
+    valid(lat, lng) {
+      return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
+    },
+    distance(lat1, lng1, lat2, lng2) {
+      if (!geo.valid(lat1, lng1) || !geo.valid(lat2, lng2)) return NaN;
+      const R = 6371000;
+      const rad = d => d * Math.PI / 180;
+      const dLat = rad(lat2 - lat1);
+      const dLng = rad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+    },
+    parse(text) {
+      if (text == null) return null;
+      let s = String(text).trim();
+      if (!s) return null;
+      try { s = decodeURIComponent(s); } catch {}
+      const match =
+        s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)(?=$|[!&#\s?])/) ||
+        s.match(/(?:[?&]|^)(?:q|ll|query)=(?:loc:)?[\s+]*(-?\d+(?:\.\d+)?)[\s+]*,[\s+]*(-?\d+(?:\.\d+)?)(?=$|[&#\s,;)(+])/) ||
+        s.match(/@(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)(?=$|[/?&#,\s])/) ||
+        s.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+      if (!match) return null;
+      const lat = Number(match[1]);
+      const lng = Number(match[2]);
+      return geo.valid(lat, lng) ? { lat, lng } : null;
+    },
+    parseTime(str) {
+      if (typeof str !== 'string') return null;
+      const s = str.trim();
+      if (!s) return null;
+      let ms = Date.parse(s);
+      if (Number.isFinite(ms)) return ms;
+      ms = Date.parse(s.replace(/-/g, '/').replace('T', ' ').split('.')[0]);
+      return Number.isFinite(ms) ? ms : null;
+    },
+    status(act, timeMs = Date.now()) {
+      if (!act || !act.checkinLateAfter) return 'ontime';
+      const lateMs = geo.parseTime(act.checkinLateAfter);
+      return lateMs !== null && Number.isFinite(timeMs) && timeMs > lateMs ? 'late' : 'ontime';
+    },
+    window(act, nowMs = Date.now()) {
+      if (!act || act.active === false) return 'closed';
+      const startMs = geo.parseTime(act.checkinStart);
+      if (startMs !== null && nowMs < startMs) return 'before';
+      const endMs = geo.parseTime(act.endDate);
+      if (endMs !== null && nowMs >= endMs) return 'closed';
+      return 'open';
+    }
+  };
+  runtime.geo = geo;
   global.DE06 = runtime;
-  global.addEventListener('scroll', () => { runtime.scrollTop = global.scrollY; }, { passive: true });
-  document.addEventListener('keydown', event => {
-    if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('img[role="button"], .poll-option-card[role="button"]')) { event.preventDefault(); event.target.click(); }
-  });
-})(window);
+  if (typeof globalThis !== 'undefined' && !globalThis.DE06) globalThis.DE06 = runtime;
+  if (typeof global.addEventListener === 'function') global.addEventListener('scroll', () => { runtime.scrollTop = global.scrollY; }, { passive: true });
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    document.addEventListener('keydown', event => {
+      if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('img[role="button"], .poll-option-card[role="button"]')) { event.preventDefault(); event.target.click(); }
+    });
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
 
 // Product orders retain their own price snapshot; legacy shirt calculations remain independent.
 DE06.productOptions = value => [...new Set((Array.isArray(value) ? value : String(value || '').split(',')).map(x => String(x).trim()).filter(Boolean))].slice(0, 50);

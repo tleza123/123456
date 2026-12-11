@@ -21,7 +21,8 @@
     tag: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>',
     info: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>',
     globe: '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#004e98" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>',
-    shirtLarge: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>'
+    shirtLarge: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>',
+    mapPin: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>'
   };
 
   function stripEmojis(str) {
@@ -37,6 +38,7 @@
       case 'form': return Icons.file;
       case 'booking': return Icons.shirt;
       case 'link': return Icons.link;
+      case 'checkin': return Icons.mapPin;
       default: return Icons.tag;
     }
   }
@@ -253,6 +255,9 @@
       // 1. POLL / VOTING SECTION
       if (task.type === 'product') {
         bodyHtml = renderProductOrder(task, coverImgHtml);
+      }
+      else if (task.type === 'checkin') {
+        bodyHtml = renderCheckinSectionBody(task, coverImgHtml);
       }
       else if (task.type === 'poll') {
         bodyHtml = `
@@ -521,7 +526,7 @@
   function switchSection(sectionId) {
     if (sectionId.startsWith('dynamic-')) {
       var destinationTask = allTasks.find(function(task) { return 'dynamic-' + task.id === sectionId; });
-      if (!activityIsOpen(destinationTask)) { alert('กิจกรรมนี้ปิดรับแล้ว'); sectionId = 'home-section'; }
+      if (!destinationTask || (destinationTask.type !== 'checkin' && !activityIsOpen(destinationTask))) { alert('กิจกรรมนี้ปิดรับแล้ว'); sectionId = 'home-section'; }
       else if (destinationTask.type === 'booking') sectionId = 'booking-section';
     }
     var previous = document.querySelector('.section.active');
@@ -560,6 +565,7 @@
         if (task) {
           if (task.type === 'poll') initPollSection(task);
           if (task.type === 'comment') initCommentSection(task);
+          if (task.type === 'checkin') initCheckinSection(task);
         }
       }
     }
@@ -614,6 +620,7 @@
     document.querySelectorAll('.dynamic-section').forEach(function(section) { section.remove(); });
     ['contact-phone', 'contact-email', 'inquiryMessage', 'inquiryContact'].forEach(function(id) { var input = document.getElementById(id); if (input) input.value = ''; });
     studentCurrentVoteMap = {}; selectedVoteOption = {}; commentImageBlobMap = {}; sectionScroll = {};
+    checkinState = {}; checkinRequestGen++;
     uploadedSlips.forEach(function(s) { if (s.previewUrl) URL.revokeObjectURL(s.previewUrl); }); uploadedSlips = [];
     usageHistory.request++;
     usageHistory.rows = []; usageHistory.studentId = ''; usageHistory.loadedAt = 0;
@@ -696,6 +703,7 @@
       booking: 'จองเสื้อช็อป',
       shop: 'สินค้า', product: 'สินค้า',
       link: 'ลิงก์',
+      checkin: 'เช็คชื่อ',
       html: 'พิเศษ'
     };
 
@@ -708,6 +716,7 @@
                     (task.type === 'comment') ? "เปิดกระดานพูดคุย →" :
                     (task.type === 'form') ? "เปิดแบบฟอร์ม →" :
                     (task.type === 'inquiry') ? "ส่งข้อความสอบถาม →" :
+                    (task.type === 'checkin') ? "เช็คชื่อ →" :
                     "เข้าสู่กิจกรรม →";
 
       var tag = typeTagNames[task.type] || 'กิจกรรม';
@@ -2323,4 +2332,638 @@ document.addEventListener('input', function(event) {
   if (button) { button.disabled = false; button.textContent = 'ส่งข้อมูลแบบฟอร์ม'; }
   const message = form.querySelector('[id^="form-msg-"]');
   if (message) message.textContent = '';
+});
+
+// =============================================
+//  Geofenced Check-in Engine
+// =============================================
+var checkinState = {};
+var checkinRequestGen = 0;
+var CHECKIN_LOCATION_TTL_MS = 120000;
+
+function getCheckinDeviceId() {
+  var key = 'de06_device_id';
+  var id = DE06.storage.getItem(key);
+  if (id && typeof id === 'string' && id.trim()) return id.trim();
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    id = crypto.randomUUID();
+  } else {
+    id = 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+  DE06.storage.setItem(key, id);
+  return id;
+}
+
+function formatCheckinScheduleTime(str) {
+  if (!str) return '';
+  var ms = (typeof DE06 !== 'undefined' && DE06.geo && typeof DE06.geo.parseTime === 'function')
+    ? DE06.geo.parseTime(str)
+    : parseSafeDate(str).getTime();
+  if (!Number.isFinite(ms)) return '';
+  return new Date(ms).toLocaleString('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    dateStyle: 'medium',
+    timeStyle: 'short'
+  }) + ' น.';
+}
+
+function checkinSkeletonHtml() {
+  return '<div class="checkin-skeleton" aria-hidden="true">' +
+    '<div class="skeleton-line" style="width:55%; height:1.25rem;"></div>' +
+    '<div class="skeleton-line" style="width:100%; height:4.5rem; margin-top:0.75rem;"></div>' +
+    '<div class="skeleton-line" style="width:100%; height:4.5rem; margin-top:0.75rem;"></div>' +
+    '<div class="skeleton-line" style="width:100%; height:3rem; margin-top:0.75rem;"></div>' +
+    '</div>';
+}
+
+function renderCheckinSectionBody(task, coverImgHtml) {
+  var radius = Number(task.checkinRadius) || 100;
+  var openText = formatCheckinScheduleTime(task.checkinStart);
+  var lateText = formatCheckinScheduleTime(task.checkinLateAfter);
+  var closeText = formatCheckinScheduleTime(task.endDate);
+
+  var metaRows = [];
+  if (task.checkinPlaceName) {
+    metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.mapPin + ' สถานที่</span><span class="checkin-meta-value">' + escapeHtml(stripEmojis(task.checkinPlaceName)) + '</span></div>');
+  }
+  metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.info + ' รัศมีพื้นที่</span><span class="checkin-meta-value">' + escapeHtml(String(radius)) + ' เมตร</span></div>');
+  if (openText) {
+    metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.clock + ' เปิดรับเช็คชื่อ</span><span class="checkin-meta-value">' + escapeHtml(openText) + '</span></div>');
+  }
+  if (lateText) {
+    metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.clock + ' เริ่มนับมาสาย</span><span class="checkin-meta-value">' + escapeHtml(lateText) + '</span></div>');
+  }
+  if (closeText) {
+    metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.calendar + ' ปิดรับเช็คชื่อ</span><span class="checkin-meta-value">' + escapeHtml(closeText) + '</span></div>');
+  }
+
+  return '<div class="responsive-two-col">' +
+    '<div>' +
+      coverImgHtml +
+      '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+      (task.desc ? '<p class="checkin-desc">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
+      '<div class="checkin-meta-card">' + metaRows.join('') + '</div>' +
+    '</div>' +
+    '<div>' +
+      '<div id="checkin-box-' + escapeHtml(task.id) + '" class="checkin-box" aria-live="polite" aria-busy="true">' +
+        checkinSkeletonHtml() +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function getOrCreateCheckinState(actId, identity) {
+  var st = checkinState[actId];
+  if (!st || st.studentId !== identity) {
+    st = { studentId: identity, location: null, photo: null, locating: false, submitting: false };
+    checkinState[actId] = st;
+  }
+  return st;
+}
+
+async function initCheckinSection(task) {
+  if (!task || !currentStudentId) return;
+  var identity = currentStudentId;
+  var gen = ++checkinRequestGen;
+  var box = document.getElementById('checkin-box-' + task.id);
+  if (!box) return;
+
+  box.setAttribute('aria-busy', 'true');
+  box.innerHTML = checkinSkeletonHtml();
+
+  return DE06.request('student:checkin:' + identity + ':' + task.id, async function() {
+    try {
+      var recId = task.id + '_' + identity;
+      var snap = await db.collection('checkins').doc(recId).get();
+      if (identity !== currentStudentId || gen !== checkinRequestGen) return;
+
+      box = document.getElementById('checkin-box-' + task.id);
+      if (!box) return;
+      box.setAttribute('aria-busy', 'false');
+
+      if (snap.exists) {
+        renderCheckinConfirmed(box, task, snap.data() || {});
+        return;
+      }
+
+      var usedBy = DE06.storage.getItem('de06_checkin_' + task.id);
+      if (usedBy && usedBy !== identity) {
+        renderCheckinDeviceLocked(box);
+        return;
+      }
+
+      var win = DE06.geo.window(task, Date.now());
+      if (win === 'before' || win === 'closed') {
+        renderCheckinWindowNotice(box, task, win);
+        return;
+      }
+
+      if (!DE06.geo.valid(Number(task.checkinLat), Number(task.checkinLng))) {
+        box.innerHTML = '<div class="checkin-status error"><strong>ยังไม่ได้ตั้งค่าพิกัดจุดเช็คชื่อ</strong><p>กรุณาติดต่อผู้ดูแลระบบเพื่อตั้งค่าตำแหน่งของกิจกรรมนี้</p></div>';
+        return;
+      }
+
+      renderCheckinFlow(box, task);
+    } catch (err) {
+      if (identity !== currentStudentId || gen !== checkinRequestGen) return;
+      box = document.getElementById('checkin-box-' + task.id);
+      if (!box) return;
+      box.setAttribute('aria-busy', 'false');
+      box.innerHTML = '<div class="checkin-status error">' +
+        '<strong>โหลดสถานะเช็คชื่อไม่สำเร็จ</strong>' +
+        '<p>กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง</p>' +
+        '<button type="button" class="btn-secondary checkin-retry-btn" onclick="retryInitCheckin(' + DE06.arg(task.id) + ')">ลองใหม่</button>' +
+        '</div>';
+    }
+  });
+}
+
+function retryInitCheckin(actId) {
+  var task = allTasks.find(function(t) { return t.id === actId; });
+  if (task) initCheckinSection(task);
+}
+
+function renderCheckinConfirmed(box, task, rec) {
+  var isLate = rec.status === 'late';
+  var statusLabel = isLate ? 'มาสาย' : 'ตรงเวลา';
+  var badgeClass = isLate ? 'checkin-badge-late' : 'checkin-badge-ontime';
+  var timeStr = rec.checkedAt || '-';
+
+  var methodRow = '';
+  if (rec.isManual) {
+    methodRow = '<div class="checkin-confirmed-item"><span class="checkin-meta-label">วิธีเช็คชื่อ</span><span class="checkin-meta-value">แอดมินเช็คให้</span></div>';
+  } else {
+    if (rec.distance !== null && rec.distance !== undefined && Number.isFinite(Number(rec.distance))) {
+      methodRow += '<div class="checkin-confirmed-item"><span class="checkin-meta-label">ระยะห่างจากจุดเช็คชื่อ</span><span class="checkin-meta-value">' + escapeHtml(String(Number(rec.distance))) + ' เมตร</span></div>';
+    }
+    if (rec.accuracy !== null && rec.accuracy !== undefined && Number.isFinite(Number(rec.accuracy))) {
+      methodRow += '<div class="checkin-confirmed-item"><span class="checkin-meta-label">ความแม่นยำ GPS</span><span class="checkin-meta-value">' + escapeHtml(String(Number(rec.accuracy))) + ' เมตร</span></div>';
+    }
+  }
+
+  box.innerHTML = '<div class="checkin-confirmed-card">' +
+    '<div class="checkin-status ok">' +
+      '<div class="checkin-confirmed-head">' +
+        '<span class="checkin-confirmed-title">' + Icons.check + ' เช็คชื่อเรียบร้อยแล้ว</span>' +
+        '<span class="' + badgeClass + '">' + statusLabel + '</span>' +
+      '</div>' +
+    '</div>' +
+    '<div class="checkin-confirmed-grid">' +
+      '<div class="checkin-confirmed-item"><span class="checkin-meta-label">ผู้เช็คชื่อ</span><span class="checkin-meta-value">' + escapeHtml(stripEmojis(rec.studentName || currentStudentName || '-')) + '</span></div>' +
+      '<div class="checkin-confirmed-item"><span class="checkin-meta-label">รหัสนักศึกษา</span><span class="checkin-meta-value">' + escapeHtml(rec.studentId || currentStudentId || '-') + '</span></div>' +
+      '<div class="checkin-confirmed-item"><span class="checkin-meta-label">เวลาเช็คชื่อ</span><span class="checkin-meta-value">' + escapeHtml(timeStr) + '</span></div>' +
+      '<div class="checkin-confirmed-item"><span class="checkin-meta-label">สถานะ</span><span class="checkin-meta-value">' + statusLabel + '</span></div>' +
+      methodRow +
+    '</div>' +
+  '</div>';
+}
+
+function renderCheckinDeviceLocked(box) {
+  box.innerHTML = '<div class="checkin-status error">' +
+    '<strong>อุปกรณ์นี้ถูกใช้เช็คชื่อรอบนี้แล้ว</strong>' +
+    '<p>ไม่สามารถใช้เครื่องเดิมเช็คชื่อด้วยรหัสนักศึกษาอื่นได้ กรุณาใช้อุปกรณ์ของตนเอง</p>' +
+  '</div>';
+}
+
+function renderCheckinWindowNotice(box, task, win) {
+  if (win === 'before') {
+    var openStr = formatCheckinScheduleTime(task.checkinStart);
+    box.innerHTML = '<div class="checkin-status warn">' +
+      '<strong>ยังไม่ถึงเวลาเปิดรับเช็คชื่อ</strong>' +
+      '<p>' + (openStr ? 'เปิดรับเช็คชื่อเวลา ' + escapeHtml(openStr) : 'กรุณารอจนถึงเวลาเปิดรับเช็คชื่อ') + '</p>' +
+    '</div>';
+  } else {
+    box.innerHTML = '<div class="checkin-status error">' +
+      '<strong>ปิดรับเช็คชื่อแล้ว</strong>' +
+      '<p>กิจกรรมนี้สิ้นสุดเวลาเปิดรับเช็คชื่อแล้ว</p>' +
+    '</div>';
+  }
+}
+
+function renderCheckinMeterHtml(distance, radius, accuracy, maxAcc) {
+  var distOk = distance <= radius;
+  var accOk = accuracy <= maxAcc;
+  return '<div class="checkin-meter">' +
+    '<div class="checkin-meter-item">' +
+      '<span class="checkin-meter-label">ระยะห่าง</span>' +
+      '<span class="checkin-meter-val ' + (distOk ? 'is-ok' : 'is-bad') + '">' + escapeHtml(String(distance)) + ' ม. / ' + escapeHtml(String(radius)) + ' ม.</span>' +
+    '</div>' +
+    '<div class="checkin-meter-item">' +
+      '<span class="checkin-meter-label">ความแม่นยำ GPS</span>' +
+      '<span class="checkin-meter-val ' + (accOk ? 'is-ok' : 'is-bad') + '">' + escapeHtml(String(accuracy)) + ' ม. / ' + escapeHtml(String(maxAcc)) + ' ม.</span>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderCheckinFlow(box, task) {
+  var id = escapeHtml(task.id);
+  var st = getOrCreateCheckinState(task.id, currentStudentId);
+  var hasFreshLoc = !!(st.location && (Date.now() - st.location.fetchedAt <= CHECKIN_LOCATION_TTL_MS));
+  if (!hasFreshLoc) st.location = null;
+
+  var radius = Number(task.checkinRadius) || 100;
+  var maxAcc = Number(task.checkinMaxAccuracy) || 100;
+
+  var initialLocHtml = hasFreshLoc
+    ? renderCheckinMeterHtml(st.location.distance, radius, st.location.accuracy, maxAcc) +
+      '<div class="checkin-status ok">' + Icons.check + ' อยู่ในพื้นที่เช็คชื่อแล้ว</div>'
+    : '';
+
+  var hasPhoto = !!(st.photo && st.photo.dataUrl);
+  var photoDims = hasPhoto ? DE06.dimensions(st.photo.width, st.photo.height) : '';
+
+  box.innerHTML = '' +
+    '<div class="checkin-step">' +
+      '<div class="checkin-step-header"><span class="checkin-step-num">1</span><span class="checkin-step-title">ตรวจสอบตำแหน่ง</span></div>' +
+      '<button type="button" id="checkin-loc-btn-' + id + '" class="checkin-action-btn" onclick="locateForCheckin(' + DE06.arg(task.id) + ')">' +
+        Icons.mapPin + ' <span>' + (hasFreshLoc ? 'ตรวจสอบตำแหน่งอีกครั้ง' : 'ตรวจสอบตำแหน่ง') + '</span>' +
+      '</button>' +
+      '<div id="checkin-loc-status-' + id + '" class="checkin-feedback" aria-live="polite">' + initialLocHtml + '</div>' +
+    '</div>' +
+
+    '<div class="checkin-step">' +
+      '<div class="checkin-step-header"><span class="checkin-step-num">2</span><span class="checkin-step-title">แนบรูปยืนยันตัวตน</span></div>' +
+      '<label class="checkin-upload-label" for="checkin-file-' + id + '" tabindex="0" role="button">' +
+        Icons.camera + ' <span>เลือกรูปหรือถ่ายภาพ</span>' +
+      '</label>' +
+      '<input type="file" id="checkin-file-' + id + '" class="checkin-file-input" accept="image/*" onchange="handleCheckinPhotoSelect(' + DE06.arg(task.id) + ', this)">' +
+      '<div id="checkin-photo-msg-' + id + '" class="checkin-feedback" aria-live="polite">' + (hasPhoto ? '<div class="checkin-status ok">' + Icons.check + ' แนบรูปภาพเรียบร้อยแล้ว</div>' : '') + '</div>' +
+      '<div id="checkin-photo-preview-box-' + id + '" class="checkin-photo-preview" style="display:' + (hasPhoto ? 'block' : 'none') + ';">' +
+        '<img id="checkin-photo-preview-' + id + '" src="' + (hasPhoto ? DE06.image(st.photo.dataUrl) : '') + '"' + photoDims + ' alt="ตัวอย่างภาพยืนยันตัวตน" role="button" tabindex="0" onclick="openCheckinPhotoLightbox(' + DE06.arg(task.id) + ')">' +
+        '<button type="button" class="btn-secondary checkin-clear-photo-btn" onclick="clearCheckinPhoto(' + DE06.arg(task.id) + ')">ลบรูปและเลือกใหม่</button>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="checkin-step">' +
+      '<div class="checkin-step-header"><span class="checkin-step-num">3</span><span class="checkin-step-title">ยืนยันเช็คชื่อ</span></div>' +
+      '<button type="button" id="btn-checkin-submit-' + id + '" class="btn-success checkin-submit-btn" onclick="submitCheckin(' + DE06.arg(task.id) + ')" disabled>' +
+        Icons.check + ' <span>ยืนยันเช็คชื่อ</span>' +
+      '</button>' +
+      '<div id="checkin-submit-msg-' + id + '" class="checkin-feedback" aria-live="polite"></div>' +
+    '</div>';
+
+  updateCheckinSubmitState(task.id);
+}
+
+function updateCheckinSubmitState(actId) {
+  var btn = document.getElementById('btn-checkin-submit-' + actId);
+  if (!btn) return;
+  var st = checkinState[actId];
+  var locValid = !!(st && st.studentId === currentStudentId && st.location && (Date.now() - st.location.fetchedAt <= CHECKIN_LOCATION_TTL_MS));
+  var photoValid = !!(st && st.studentId === currentStudentId && st.photo && st.photo.dataUrl);
+  btn.disabled = !(locValid && photoValid && !st.locating && !st.submitting);
+}
+
+function locateForCheckin(actId) {
+  var identity = currentStudentId;
+  var task = allTasks.find(function(t) { return t.id === actId; });
+  if (!identity || !task) return;
+
+  var box = document.getElementById('checkin-box-' + actId);
+  var win = DE06.geo.window(task, Date.now());
+  if (win !== 'open') {
+    if (box) renderCheckinWindowNotice(box, task, win);
+    return;
+  }
+
+  var st = getOrCreateCheckinState(actId, identity);
+  if (st.locating || st.submitting) return;
+
+  var statusEl = document.getElementById('checkin-loc-status-' + actId);
+  var btn = document.getElementById('checkin-loc-btn-' + actId);
+  var submitMsg = document.getElementById('checkin-submit-msg-' + actId);
+  if (submitMsg) submitMsg.innerHTML = '';
+
+  if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+    st.location = null;
+    if (statusEl) statusEl.innerHTML = '<div class="checkin-status error">เบราว์เซอร์นี้ไม่รองรับการระบุตำแหน่ง</div>';
+    updateCheckinSubmitState(actId);
+    return;
+  }
+
+  st.locating = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = Icons.refresh + ' <span>กำลังตรวจสอบตำแหน่ง...</span>';
+  }
+  if (statusEl) statusEl.innerHTML = '<div class="checkin-status warn">กำลังค้นหาพิกัด GPS กรุณารอสักครู่</div>';
+  updateCheckinSubmitState(actId);
+
+  var radius = Number(task.checkinRadius) || 100;
+  var maxAcc = Number(task.checkinMaxAccuracy) || 100;
+  var targetLat = Number(task.checkinLat);
+  var targetLng = Number(task.checkinLng);
+
+  function finishBtn() {
+    st.locating = false;
+    var b = document.getElementById('checkin-loc-btn-' + actId);
+    if (b) {
+      b.disabled = false;
+      b.innerHTML = Icons.mapPin + ' <span>ตรวจสอบตำแหน่งอีกครั้ง</span>';
+    }
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    function(pos) {
+      if (identity !== currentStudentId) return;
+      finishBtn();
+      var el = document.getElementById('checkin-loc-status-' + actId);
+      var coords = pos && pos.coords ? pos.coords : {};
+      var lat = Number(coords.latitude);
+      var lng = Number(coords.longitude);
+      var rawAcc = Number(coords.accuracy);
+
+      if (!DE06.geo.valid(lat, lng) || !Number.isFinite(rawAcc)) {
+        st.location = null;
+        if (el) el.innerHTML = '<div class="checkin-status error">พิกัดที่ได้รับไม่ถูกต้อง กรุณาลองตรวจสอบตำแหน่งอีกครั้ง</div>';
+        updateCheckinSubmitState(actId);
+        return;
+      }
+
+      var rawDist = DE06.geo.distance(lat, lng, targetLat, targetLng);
+      if (!Number.isFinite(rawDist)) {
+        st.location = null;
+        if (el) el.innerHTML = '<div class="checkin-status error">ไม่สามารถคำนวณระยะห่างได้ กรุณาติดต่อผู้ดูแลระบบ</div>';
+        updateCheckinSubmitState(actId);
+        return;
+      }
+
+      var distance = Math.round(rawDist * 10) / 10;
+      var accuracy = Math.round(rawAcc * 10) / 10;
+      var meterHtml = renderCheckinMeterHtml(distance, radius, accuracy, maxAcc);
+
+      if (rawAcc > maxAcc) {
+        st.location = null;
+        if (el) {
+          el.innerHTML = meterHtml + '<div class="checkin-status warn">ความแม่นยำ GPS ต่ำกว่าเกณฑ์ ต้องไม่เกิน ' + escapeHtml(String(maxAcc)) + ' เมตร กรุณารอสัญญาณนิ่งแล้วลองใหม่</div>';
+        }
+      } else if (rawDist > radius) {
+        st.location = null;
+        var outsideBy = Math.max(0.1, Math.round((rawDist - radius) * 10) / 10);
+        if (el) {
+          el.innerHTML = meterHtml + '<div class="checkin-status error">อยู่นอกพื้นที่เช็คชื่อ ห่างจากขอบเขต ' + escapeHtml(String(outsideBy)) + ' เมตร กรุณาเข้าใกล้จุดเช็คชื่อแล้วลองใหม่</div>';
+        }
+      } else {
+        st.location = {
+          lat: lat,
+          lng: lng,
+          accuracy: accuracy,
+          distance: distance,
+          fetchedAt: Date.now()
+        };
+        if (el) {
+          el.innerHTML = meterHtml + '<div class="checkin-status ok">' + Icons.check + ' อยู่ในพื้นที่เช็คชื่อแล้ว</div>';
+        }
+      }
+      updateCheckinSubmitState(actId);
+    },
+    function(err) {
+      if (identity !== currentStudentId) return;
+      finishBtn();
+      st.location = null;
+      var el = document.getElementById('checkin-loc-status-' + actId);
+      var msg = 'ตรวจสอบตำแหน่งไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+      if (err && err.code === 1) {
+        msg = 'ไม่ได้รับอนุญาตเข้าถึงตำแหน่ง กรุณาเปิดสิทธิ์ตำแหน่งในเบราว์เซอร์แล้วลองใหม่';
+      } else if (err && err.code === 2) {
+        msg = 'ไม่สามารถหาตำแหน่งได้ในขณะนี้ กรุณาเปิดบริการตำแหน่งแล้วลองใหม่';
+      } else if (err && err.code === 3) {
+        msg = 'หมดเวลาการค้นหาตำแหน่ง กรุณาลองตรวจสอบตำแหน่งอีกครั้ง';
+      }
+      if (el) el.innerHTML = '<div class="checkin-status error">' + escapeHtml(msg) + '</div>';
+      updateCheckinSubmitState(actId);
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+}
+
+async function handleCheckinPhotoSelect(actId, input) {
+  var identity = currentStudentId;
+  if (!identity || !input) return;
+  var file = input.files && input.files[0];
+  if (!file) return;
+
+  var st = getOrCreateCheckinState(actId, identity);
+  var msgEl = document.getElementById('checkin-photo-msg-' + actId);
+  var previewBox = document.getElementById('checkin-photo-preview-box-' + actId);
+  var previewImg = document.getElementById('checkin-photo-preview-' + actId);
+
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+    st.photo = null;
+    input.value = '';
+    if (previewBox) previewBox.style.display = 'none';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">รองรับเฉพาะไฟล์ภาพ JPEG, PNG หรือ WebP เท่านั้น</div>';
+    updateCheckinSubmitState(actId);
+    return;
+  }
+
+  if (file.size > 12 * 1024 * 1024) {
+    st.photo = null;
+    input.value = '';
+    if (previewBox) previewBox.style.display = 'none';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไฟล์ภาพต้องมีขนาดไม่เกิน 12 MB</div>';
+    updateCheckinSubmitState(actId);
+    return;
+  }
+
+  if (msgEl) msgEl.innerHTML = '<div class="checkin-status warn">กำลังเตรียมรูปภาพ...</div>';
+
+  try {
+    var compressed = await DE06.compress(file, 800, 0.7);
+    if (identity !== currentStudentId) return;
+    st.photo = {
+      dataUrl: compressed.dataUrl,
+      width: compressed.width,
+      height: compressed.height
+    };
+    previewImg = document.getElementById('checkin-photo-preview-' + actId);
+    previewBox = document.getElementById('checkin-photo-preview-box-' + actId);
+    msgEl = document.getElementById('checkin-photo-msg-' + actId);
+    if (previewImg) {
+      previewImg.src = compressed.dataUrl;
+      previewImg.width = compressed.width;
+      previewImg.height = compressed.height;
+    }
+    if (previewBox) previewBox.style.display = 'block';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status ok">' + Icons.check + ' แนบรูปภาพเรียบร้อยแล้ว</div>';
+    updateCheckinSubmitState(actId);
+  } catch (err) {
+    if (identity !== currentStudentId) return;
+    st.photo = null;
+    input.value = '';
+    previewBox = document.getElementById('checkin-photo-preview-box-' + actId);
+    msgEl = document.getElementById('checkin-photo-msg-' + actId);
+    if (previewBox) previewBox.style.display = 'none';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่สามารถอ่านไฟล์ภาพได้ กรุณาเลือกรูปอื่น</div>';
+    updateCheckinSubmitState(actId);
+  }
+}
+
+function clearCheckinPhoto(actId) {
+  var st = checkinState[actId];
+  if (st) st.photo = null;
+  var fileInput = document.getElementById('checkin-file-' + actId);
+  if (fileInput) fileInput.value = '';
+  var previewImg = document.getElementById('checkin-photo-preview-' + actId);
+  if (previewImg) previewImg.removeAttribute('src');
+  var previewBox = document.getElementById('checkin-photo-preview-box-' + actId);
+  if (previewBox) previewBox.style.display = 'none';
+  var msgEl = document.getElementById('checkin-photo-msg-' + actId);
+  if (msgEl) msgEl.innerHTML = '';
+  updateCheckinSubmitState(actId);
+}
+
+function openCheckinPhotoLightbox(actId) {
+  var st = checkinState[actId];
+  if (st && st.photo && st.photo.dataUrl) {
+    openLightbox(st.photo.dataUrl);
+  }
+}
+
+async function submitCheckin(actId) {
+  var identity = currentStudentId;
+  var studentName = currentStudentName;
+  if (!identity) return;
+
+  var submitMsg = document.getElementById('checkin-submit-msg-' + actId);
+  if (!navigator.onLine) {
+    if (submitMsg) submitMsg.innerHTML = '<div class="checkin-status error">ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์</div>';
+    return;
+  }
+
+  var lockKey = 'student:write:checkin:' + identity + ':' + actId;
+  if (!DE06.lock(lockKey)) return;
+
+  var st = getOrCreateCheckinState(actId, identity);
+  var btn = document.getElementById('btn-checkin-submit-' + actId);
+
+  try {
+    var task = allTasks.find(function(t) { return t.id === actId; });
+    var box = document.getElementById('checkin-box-' + actId);
+    if (!task) return;
+
+    var win = DE06.geo.window(task, Date.now());
+    if (win !== 'open') {
+      if (box) renderCheckinWindowNotice(box, task, win);
+      return;
+    }
+
+    var usedBy = DE06.storage.getItem('de06_checkin_' + actId);
+    if (usedBy && usedBy !== identity) {
+      if (box) renderCheckinDeviceLocked(box);
+      return;
+    }
+
+    if (!st.location || (Date.now() - st.location.fetchedAt > CHECKIN_LOCATION_TTL_MS)) {
+      st.location = null;
+      var locStatusEl = document.getElementById('checkin-loc-status-' + actId);
+      var expiredHtml = '<div class="checkin-status warn">ข้อมูลตำแหน่งหมดอายุเกิน 2 นาที กรุณากดตรวจสอบตำแหน่งใหม่</div>';
+      if (locStatusEl) locStatusEl.innerHTML = expiredHtml;
+      if (submitMsg) submitMsg.innerHTML = expiredHtml;
+      updateCheckinSubmitState(actId);
+      return;
+    }
+
+    if (!st.photo || !st.photo.dataUrl) {
+      if (submitMsg) submitMsg.innerHTML = '<div class="checkin-status warn">กรุณาแนบรูปยืนยันตัวตนก่อนยืนยันเช็คชื่อ</div>';
+      updateCheckinSubmitState(actId);
+      return;
+    }
+
+    st.submitting = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = Icons.refresh + ' <span>กำลังบันทึกการเช็คชื่อ...</span>';
+    }
+    if (submitMsg) submitMsg.innerHTML = '';
+
+    var nowMs = Date.now();
+    var status = DE06.geo.status(task, nowMs);
+    var deviceId = getCheckinDeviceId();
+    var checkedAt = new Date(nowMs).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
+    var serverTs = firebase.firestore.FieldValue.serverTimestamp();
+    var recDocId = actId + '_' + identity;
+    var devDocId = actId + '_' + deviceId;
+
+    var record = {
+      activityId: actId,
+      activityTitle: task.title || '',
+      studentId: identity,
+      studentName: studentName || '',
+      status: status,
+      lat: st.location.lat,
+      lng: st.location.lng,
+      accuracy: Math.round(st.location.accuracy * 10) / 10,
+      distance: Math.round(st.location.distance * 10) / 10,
+      deviceId: deviceId,
+      isManual: false,
+      manualBy: '',
+      checkedAt: checkedAt,
+      timestamp: serverTs,
+      formType: 'checkin'
+    };
+
+    var photo = {
+      activityId: actId,
+      studentId: identity,
+      imageUrl: st.photo.dataUrl,
+      imageWidth: st.photo.width,
+      imageHeight: st.photo.height
+    };
+
+    var deviceDoc = {
+      activityId: actId,
+      studentId: identity,
+      deviceId: deviceId,
+      timestamp: serverTs
+    };
+
+    await db.runTransaction(async function(tx) {
+      var recRef = db.collection('checkins').doc(recDocId);
+      var devRef = db.collection('checkin_devices').doc(devDocId);
+      var snaps = await Promise.all([tx.get(recRef), tx.get(devRef)]);
+      if (identity !== currentStudentId) throw new Error('identity');
+      if (snaps[0].exists) throw new Error('already');
+      if (snaps[1].exists && snaps[1].data().studentId !== identity) throw new Error('device');
+      tx.set(recRef, record);
+      tx.set(db.collection('checkin_photos').doc(recDocId), photo);
+      tx.set(devRef, deviceDoc);
+    });
+
+    if (identity !== currentStudentId) return;
+
+    DE06.storage.setItem('de06_checkin_' + actId, identity);
+    delete checkinState[actId];
+    box = document.getElementById('checkin-box-' + actId);
+    if (box) renderCheckinConfirmed(box, task, record);
+  } catch (err) {
+    if (identity !== currentStudentId) return;
+    st.submitting = false;
+    var currentBox = document.getElementById('checkin-box-' + actId);
+    if (err && err.message === 'already') {
+      var retryTask = allTasks.find(function(t) { return t.id === actId; });
+      if (retryTask) initCheckinSection(retryTask);
+      return;
+    }
+    if (err && err.message === 'device') {
+      if (currentBox) renderCheckinDeviceLocked(currentBox);
+      return;
+    }
+    if (err && err.message === 'identity') return;
+
+    var errMsgEl = document.getElementById('checkin-submit-msg-' + actId);
+    if (errMsgEl) errMsgEl.innerHTML = '<div class="checkin-status error">บันทึกการเช็คชื่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง</div>';
+    btn = document.getElementById('btn-checkin-submit-' + actId);
+    if (btn) btn.innerHTML = Icons.check + ' <span>ยืนยันเช็คชื่อ</span>';
+    updateCheckinSubmitState(actId);
+  } finally {
+    DE06.unlock(lockKey);
+  }
+}
+
+document.addEventListener('keydown', function(event) {
+  if ((event.key === 'Enter' || event.key === ' ') && event.target && event.target.classList && event.target.classList.contains('checkin-upload-label')) {
+    event.preventDefault();
+    event.target.click();
+  }
 });

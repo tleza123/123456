@@ -21,6 +21,7 @@
   let allBookingsList = [];
   let allStudentsMap = {};
   let currentLoadedResponses = { type: '', data: [], activity: null };
+  let currentCheckinView = { actId: '', activityTitle: '', checkins: [], absent: [], search: '' };
   let isAdminAuthenticated = false;
   let currentAdminRole = 'subadmin'; // 'master' | 'subadmin'
   let currentAdminId = '';
@@ -189,6 +190,7 @@
     stopBookingsListeners();
     initialGeneration++; bookingsGeneration++; responsesGeneration++;
     DE06.invalidate('admin:'); allBookingsList = [];
+    currentCheckinView = { actId: '', activityTitle: '', checkins: [], absent: [], search: '' };
     if (isAdminAuthenticated) {
       recordAuditLog('ออกจากระบบ', (currentAdminRole === 'master' ? 'แอดมินหลัก' : 'ผู้ดูแล: ' + currentAdminName) + ' ออกจากระบบ');
     }
@@ -369,6 +371,7 @@
         announcement: 'ประกาศ / แจ้งเตือนงาน',
         form: 'แบบสอบถาม',
         booking: 'ระบบจองเสื้อช็อป', product: 'การขายสินค้า',
+        checkin: 'เช็คชื่อในพื้นที่',
         link: 'ลิงก์ภายนอก',
         html: 'โค้ด HTML กำหนดเอง'
       };
@@ -456,6 +459,7 @@
           <option value="announcement" ${currentType === 'announcement' ? 'selected' : ''}>ประกาศและแจ้งเตือนงาน</option>
           <option value="form" ${currentType === 'form' ? 'selected' : ''}>แบบสอบถาม</option>
           <option value="product" ${currentType === 'product' ? 'selected' : ''}>การขายสินค้า</option>
+          <option value="checkin" ${currentType === 'checkin' ? 'selected' : ''}>เช็คชื่อในพื้นที่</option>
           ${currentType === 'booking' ? '<option value="booking" selected>จองเสื้อช็อปเดิม</option>' : ''}
           <option value="link" ${currentType === 'link' ? 'selected' : ''}>ลิงก์ภายนอก</option>
           <option value="html" ${currentType === 'html' ? 'selected' : ''}>กำหนดเองด้วยโค้ด HTML</option>
@@ -478,6 +482,59 @@
   // Type Specific Controls Renderer
   function renderTypeSpecificControls(act, index) {
     const type = act.type || 'announcement';
+
+    if (type === 'checkin') {
+      const coords = hasValidCheckinCoords(act.checkinLat, act.checkinLng);
+      const mapHref = coords ? ('https://www.google.com/maps?q=' + encodeURIComponent(coords.lat + ',' + coords.lng)) : '#';
+      return `
+        <div class="type-options-box">
+          <label for="checkin-parse-input-${index}" style="color: var(--main-blue); font-size:0.875rem;">วางลิงก์ Google Maps หรือพิกัด</label>
+          <div class="checkin-toolbar-row">
+            <input type="text" id="checkin-parse-input-${index}" aria-label="วางลิงก์ Google Maps หรือพิกัด" placeholder="เช่น 13.7563, 100.5018 หรือลิงก์ Google Maps แบบเต็ม" oninput="parseCheckinLocationInput(${index}, this.value, false)" onchange="parseCheckinLocationInput(${index}, this.value, true)">
+            <button type="button" class="btn-secondary btn-sm" onclick="parseCheckinLocationInput(${index}, document.getElementById('checkin-parse-input-${index}').value, true)">ดึงพิกัด</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="useCurrentLocationForCheckin(${index})">ใช้ตำแหน่งปัจจุบัน</button>
+            <a id="checkin-map-link-${index}" class="btn-secondary btn-sm checkin-map-link" href="${escapeHtml(mapHref)}" target="_blank" rel="noopener noreferrer" style="${coords ? '' : 'display:none;'}">เปิดดูตำแหน่งบนแผนที่</a>
+          </div>
+          <p id="checkin-geo-msg-${index}" class="checkin-geo-status" aria-live="polite"></p>
+
+          <label for="checkin-place-${index}">ชื่อสถานที่</label>
+          <input type="text" id="checkin-place-${index}" aria-label="ชื่อสถานที่" value="${escapeHtml(act.checkinPlaceName || '')}" placeholder="เช่น อาคารเรียนรวม ห้อง 301" oninput="appActivities[${index}].checkinPlaceName=this.value">
+
+          <div class="field-row">
+            <div>
+              <label for="checkin-lat-${index}">ละติจูด</label>
+              <input type="number" step="any" id="checkin-lat-${index}" aria-label="ละติจูด" value="${escapeHtml(String(act.checkinLat ?? ''))}" placeholder="13.756300" oninput="updateCheckinCoord(${index}, 'checkinLat', this.value)">
+            </div>
+            <div>
+              <label for="checkin-lng-${index}">ลองจิจูด</label>
+              <input type="number" step="any" id="checkin-lng-${index}" aria-label="ลองจิจูด" value="${escapeHtml(String(act.checkinLng ?? ''))}" placeholder="100.501800" oninput="updateCheckinCoord(${index}, 'checkinLng', this.value)">
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div>
+              <label for="checkin-radius-${index}">รัศมี ม.</label>
+              <input type="number" min="20" max="1000" step="1" id="checkin-radius-${index}" aria-label="รัศมี ม." value="${escapeHtml(String(act.checkinRadius ?? 100))}" oninput="appActivities[${index}].checkinRadius=this.value">
+            </div>
+            <div>
+              <label for="checkin-accuracy-${index}">ความแม่นยำสูงสุด ม.</label>
+              <input type="number" min="10" max="500" step="1" id="checkin-accuracy-${index}" aria-label="ความแม่นยำสูงสุด ม." value="${escapeHtml(String(act.checkinMaxAccuracy ?? 100))}" oninput="appActivities[${index}].checkinMaxAccuracy=this.value">
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div>
+              <label for="checkin-start-${index}">เวลาเริ่มเปิดเช็คชื่อ</label>
+              <input type="datetime-local" id="checkin-start-${index}" aria-label="เวลาเริ่มเปิดเช็คชื่อ" value="${escapeHtml(act.checkinStart || '')}" oninput="appActivities[${index}].checkinStart=this.value">
+            </div>
+            <div>
+              <label for="checkin-late-${index}">เวลาเริ่มนับมาสาย</label>
+              <input type="datetime-local" id="checkin-late-${index}" aria-label="เวลาเริ่มนับมาสาย" value="${escapeHtml(act.checkinLateAfter || '')}" oninput="appActivities[${index}].checkinLateAfter=this.value">
+            </div>
+          </div>
+        </div>
+      `;
+    }
 
     if (type === 'product') {
       const number = (key, label, fallback = 0) => `<div><label>${label}</label><input aria-label="${label}" type="number" min="0" step="0.01" value="${escapeHtml(String(act[key] ?? fallback))}" oninput="appActivities[${index}].${key}=this.value"></div>`;
@@ -671,6 +728,113 @@
     return '';
   }
 
+  function hasValidCheckinCoords(latVal, lngVal) {
+    const latStr = String(latVal ?? '').trim();
+    const lngStr = String(lngVal ?? '').trim();
+    if (!latStr || !lngStr) return null;
+    const lat = Number(latStr);
+    const lng = Number(lngStr);
+    if (!DE06.geo || !DE06.geo.valid(lat, lng)) return null;
+    return { lat, lng };
+  }
+
+  function setCheckinGeoMessage(index, message, tone) {
+    const msgEl = document.getElementById('checkin-geo-msg-' + index);
+    if (!msgEl) return;
+    msgEl.textContent = message || '';
+    msgEl.className = 'checkin-geo-status' + (tone ? ' ' + tone : '');
+  }
+
+  function updateCheckinMapLink(index) {
+    const act = appActivities[index];
+    const linkEl = document.getElementById('checkin-map-link-' + index);
+    if (!act || !linkEl) return;
+    const coords = hasValidCheckinCoords(act.checkinLat, act.checkinLng);
+    if (coords) {
+      linkEl.href = 'https://www.google.com/maps?q=' + encodeURIComponent(coords.lat + ',' + coords.lng);
+      linkEl.style.display = '';
+    } else {
+      linkEl.href = '#';
+      linkEl.style.display = 'none';
+    }
+  }
+
+  function updateCheckinCoord(index, field, value) {
+    if (!appActivities[index]) return;
+    appActivities[index][field] = value;
+    updateCheckinMapLink(index);
+  }
+
+  function parseCheckinLocationInput(index, rawValue, showUnparseableError) {
+    const act = appActivities[index];
+    if (!act) return;
+    const text = String(rawValue || '').trim();
+    if (!text) {
+      setCheckinGeoMessage(index, '', '');
+      return;
+    }
+    const parsed = DE06.geo && DE06.geo.parse(text);
+    if (parsed) {
+      const lat = Math.round(parsed.lat * 1e6) / 1e6;
+      const lng = Math.round(parsed.lng * 1e6) / 1e6;
+      act.checkinLat = lat;
+      act.checkinLng = lng;
+      const latInput = document.getElementById('checkin-lat-' + index);
+      const lngInput = document.getElementById('checkin-lng-' + index);
+      if (latInput) latInput.value = String(lat);
+      if (lngInput) lngInput.value = String(lng);
+      updateCheckinMapLink(index);
+      markActivityChanges();
+      setCheckinGeoMessage(index, 'ดึงพิกัดสำเร็จ ' + lat + ', ' + lng, 'is-ok');
+      return;
+    }
+    if (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(text)) {
+      setCheckinGeoMessage(index, 'ลิงก์ย่อ Google Maps อ่านพิกัดโดยตรงไม่ได้ กรุณาเปิดลิงก์ในเบราว์เซอร์แล้วคัดลอก URL เต็ม หรือวางพิกัดละติจูด, ลองจิจูด', 'is-error');
+      return;
+    }
+    if (showUnparseableError) {
+      setCheckinGeoMessage(index, 'ไม่พบพิกัดในข้อความที่วาง กรุณาวางลิงก์ Google Maps แบบเต็ม หรือพิกัด เช่น 13.7563, 100.5018', 'is-error');
+    }
+  }
+
+  function useCurrentLocationForCheckin(index) {
+    const act = appActivities[index];
+    if (!act) return;
+    if (!navigator.geolocation) {
+      setCheckinGeoMessage(index, 'เบราว์เซอร์นี้ไม่รองรับการระบุตำแหน่ง', 'is-error');
+      return;
+    }
+    setCheckinGeoMessage(index, 'กำลังค้นหาตำแหน่งปัจจุบัน...', '');
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        if (!appActivities.includes(act)) return;
+        const lat = Math.round(pos.coords.latitude * 1e6) / 1e6;
+        const lng = Math.round(pos.coords.longitude * 1e6) / 1e6;
+        const acc = Number.isFinite(pos.coords.accuracy) ? Math.round(pos.coords.accuracy) : 0;
+        act.checkinLat = lat;
+        act.checkinLng = lng;
+        const currentIndex = appActivities.indexOf(act);
+        const latInput = document.getElementById('checkin-lat-' + currentIndex);
+        const lngInput = document.getElementById('checkin-lng-' + currentIndex);
+        if (latInput) latInput.value = String(lat);
+        if (lngInput) lngInput.value = String(lng);
+        updateCheckinMapLink(currentIndex);
+        markActivityChanges();
+        setCheckinGeoMessage(currentIndex, 'ดึงตำแหน่งปัจจุบันสำเร็จ ความแม่นยำ ' + acc + ' ม.', 'is-ok');
+      },
+      err => {
+        const currentIndex = appActivities.indexOf(act);
+        if (currentIndex < 0) return;
+        let msg = 'ไม่สามารถดึงตำแหน่งปัจจุบันได้';
+        if (err && err.code === 1) msg = 'ไม่อนุญาตเข้าถึงตำแหน่ง กรุณาเปิดสิทธิ์ตำแหน่งในเบราว์เซอร์';
+        else if (err && err.code === 2) msg = 'ไม่สามารถระบุตำแหน่งได้ในขณะนี้';
+        else if (err && err.code === 3) msg = 'หมดเวลาในการค้นหาตำแหน่ง กรุณาลองใหม่';
+        setCheckinGeoMessage(currentIndex, msg, 'is-error');
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  }
+
   // =============================================
   // ️ Direct Image Upload Handlers (Smart Client-side Compression)
   // =============================================
@@ -760,6 +924,15 @@
   function changeActivityType(index, newType) {
     markActivityChanges();
     appActivities[index].type = newType;
+    if (newType === 'checkin') {
+      if (appActivities[index].checkinLat === undefined) appActivities[index].checkinLat = '';
+      if (appActivities[index].checkinLng === undefined) appActivities[index].checkinLng = '';
+      if (appActivities[index].checkinRadius === undefined || appActivities[index].checkinRadius === '') appActivities[index].checkinRadius = 100;
+      if (appActivities[index].checkinMaxAccuracy === undefined || appActivities[index].checkinMaxAccuracy === '') appActivities[index].checkinMaxAccuracy = 100;
+      if (appActivities[index].checkinStart === undefined) appActivities[index].checkinStart = '';
+      if (appActivities[index].checkinLateAfter === undefined) appActivities[index].checkinLateAfter = '';
+      if (appActivities[index].checkinPlaceName === undefined) appActivities[index].checkinPlaceName = '';
+    }
     if (newType === 'booking') {
       appActivities[index].action = "goToSection('booking-section')";
     } else {
@@ -803,6 +976,18 @@
       newAct.desc = 'พื้นที่พูดคุยและแสดงความคิดเห็นสำหรับนักศึกษา';
     } else if (actType === 'product') {
       Object.assign(newAct, { title: 'สินค้าใหม่', desc: '', price: 0, salePrice: '', designs: [], colors: [], sizes: [], hasCustomSize: false, customSizePrice: 0, maxQuantity: 99, productDetails: '' });
+    } else if (actType === 'checkin') {
+      Object.assign(newAct, {
+        title: 'เช็คชื่อ',
+        desc: '',
+        checkinLat: '',
+        checkinLng: '',
+        checkinRadius: 100,
+        checkinMaxAccuracy: 100,
+        checkinStart: '',
+        checkinLateAfter: '',
+        checkinPlaceName: ''
+      });
     } else if (actType === 'booking') {
       newAct.title = 'จองเสื้อช็อป DE 06';
       newAct.desc = 'สั่งจองเสื้อช็อป DE 06 พร้อมแนบหลักฐานการชำระเงิน';
@@ -925,7 +1110,7 @@
     const curResVal = resSelect.value;
     resSelect.innerHTML = '<option value="">-- กรุณาเลือกกิจกรรม --</option>';
     appActivities.forEach(act => {
-      if (['poll', 'comment', 'form', 'product'].includes(act.type)) resSelect.innerHTML += `<option value="${escapeHtml(act.id)}" ${curResVal === act.id ? 'selected' : ''}>${escapeHtml(act.title)}</option>`;
+      if (['poll', 'comment', 'form', 'product', 'checkin'].includes(act.type)) resSelect.innerHTML += `<option value="${escapeHtml(act.id)}" ${curResVal === act.id ? 'selected' : ''}>${escapeHtml(act.title)}</option>`;
     });
   }
 
@@ -1178,6 +1363,182 @@
           </div>
         `;
         DE06.paginate(content);
+      }
+      // 4. CHECKIN RESPONSES
+      else if (activity.type === 'checkin') {
+        const [checkinsSnap, studentsSnap] = await Promise.all([
+          DE06.allDocuments(db.collection('checkins').where('activityId', '==', actId)),
+          DE06.allDocuments(db.collection('students'))
+        ]);
+        if (generation !== responsesGeneration || !isAdminAuthenticated || adminId !== currentAdminId || document.getElementById('responseActivitySelect').value !== actId) return;
+
+        const studentsList = [];
+        const studentNameMap = {};
+        studentsSnap.forEach(doc => {
+          const d = doc.data() || {};
+          const sid = String(d.studentId || doc.id);
+          const sname = String(d.name || d.studentName || '');
+          studentNameMap[sid] = sname;
+          allStudentsMap[sid] = sname;
+          studentsList.push({ studentId: sid, name: sname });
+        });
+        studentsList.sort((a, b) => a.studentId.localeCompare(b.studentId));
+
+        const checkinsList = [];
+        const checkinByStudent = new Map();
+        checkinsSnap.forEach(doc => {
+          const d = doc.data() || {};
+          const sid = String(d.studentId || doc.id.replace(actId + '_', ''));
+          const record = {
+            docId: doc.id,
+            ...d,
+            studentId: sid,
+            studentName: String(d.studentName || studentNameMap[sid] || '')
+          };
+          checkinsList.push(record);
+          checkinByStudent.set(sid, record);
+        });
+
+        checkinsList.sort((a, b) => {
+          const timeA = a.timestamp && typeof a.timestamp.toMillis === 'function' ? a.timestamp.toMillis() : 0;
+          const timeB = b.timestamp && typeof b.timestamp.toMillis === 'function' ? b.timestamp.toMillis() : 0;
+          if (timeB !== timeA) return timeB - timeA;
+          return a.studentId.localeCompare(b.studentId);
+        });
+
+        const absentList = studentsList.filter(s => !checkinByStudent.has(s.studentId));
+        const ontimeCount = checkinsList.filter(r => r.status !== 'late').length;
+        const lateCount = checkinsList.filter(r => r.status === 'late').length;
+        const absentCount = absentList.length;
+        const totalCount = checkinsList.length + absentCount;
+
+        const rosterById = new Map();
+        studentsList.forEach(s => rosterById.set(s.studentId, s));
+        checkinsList.forEach(r => {
+          if (!rosterById.has(r.studentId)) {
+            rosterById.set(r.studentId, { studentId: r.studentId, name: r.studentName || '' });
+          }
+        });
+        const sortedRoster = Array.from(rosterById.values()).sort((a, b) => a.studentId.localeCompare(b.studentId));
+
+        currentLoadedResponses = {
+          type: 'checkin',
+          activityTitle: activity.title,
+          headers: ['รหัสนักศึกษา', 'ชื่อ', 'สถานะ', 'เวลา', 'ระยะ ม.', 'ความแม่นยำ ม.', 'Lat', 'Lng', 'วิธีเช็คชื่อ'],
+          data: sortedRoster.map(student => {
+            const rec = checkinByStudent.get(student.studentId);
+            if (!rec) {
+              return [student.studentId, student.name, 'ขาด', '', '', '', '', '', ''];
+            }
+            return [
+              rec.studentId,
+              rec.studentName || student.name || '',
+              rec.status === 'late' ? 'มาสาย' : 'ตรงเวลา',
+              rec.checkedAt || '',
+              rec.distance != null && rec.distance !== '' ? rec.distance : '',
+              rec.accuracy != null && rec.accuracy !== '' ? rec.accuracy : '',
+              rec.lat != null && rec.lat !== '' ? rec.lat : '',
+              rec.lng != null && rec.lng !== '' ? rec.lng : '',
+              rec.isManual ? 'แอดมินเช็คให้' : 'พื้นที่'
+            ];
+          })
+        };
+
+        currentCheckinView = {
+          actId,
+          activityTitle: activity.title || 'เช็คชื่อ',
+          checkins: checkinsList,
+          absent: absentList,
+          search: ''
+        };
+
+        const checkedRowsHtml = checkinsList.length === 0
+          ? '<tr><td colspan="8" style="text-align:center; color:#64748b; padding:1.5rem;">ยังไม่มีนักศึกษาเช็คชื่อ</td></tr>'
+          : checkinsList.map(rec => {
+              const statusHtml = rec.status === 'late'
+                ? '<span class="checkin-badge checkin-badge-late">มาสาย</span>'
+                : '<span class="checkin-badge checkin-badge-ontime">ตรงเวลา</span>';
+              const methodHtml = rec.isManual
+                ? '<span class="checkin-badge checkin-badge-manual">แอดมินเช็คให้</span>'
+                : '<span class="checkin-badge checkin-badge-geo">พื้นที่</span>';
+              const distText = rec.distance != null && rec.distance !== '' ? escapeHtml(String(rec.distance)) : '-';
+              const accText = rec.accuracy != null && rec.accuracy !== '' ? escapeHtml(String(rec.accuracy)) : '-';
+              const coords = hasValidCheckinCoords(rec.lat, rec.lng);
+              const photoBtn = !rec.isManual
+                ? `<button type="button" class="btn-secondary btn-sm" onclick="viewCheckinPhoto(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.studentName)})">ดูรูป</button>`
+                : '';
+              const mapBtn = coords
+                ? `<a class="btn-secondary btn-sm checkin-action-link" href="https://www.google.com/maps?q=${encodeURIComponent(coords.lat + ',' + coords.lng)}" target="_blank" rel="noopener noreferrer">แผนที่</a>`
+                : '';
+              const cancelBtn = `<button type="button" class="btn-danger btn-sm" onclick="cancelStudentCheckin(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, ${DE06.arg(rec.deviceId || '')}, ${DE06.arg(rec.studentName)})">ยกเลิก</button>`;
+              return `
+                <tr>
+                  <td><b>${escapeHtml(rec.studentId)}</b></td>
+                  <td>${escapeHtml(rec.studentName || '-')}</td>
+                  <td style="color:#64748b; white-space:nowrap;">${escapeHtml(rec.checkedAt || '-')}</td>
+                  <td>${statusHtml}</td>
+                  <td>${distText}</td>
+                  <td>${accText}</td>
+                  <td>${methodHtml}</td>
+                  <td><div class="checkin-action-group">${photoBtn}${mapBtn}${cancelBtn}</div></td>
+                </tr>
+              `;
+            }).join('');
+
+        content.innerHTML = `
+          <div class="export-actions-bar">
+            <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออกรายชื่อเช็คชื่อเป็น CSV</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="copyCurrentResponsesToClipboard()">คัดลอกไป Google Sheets</button>
+          </div>
+
+          <div class="checkin-summary-grid">
+            <div class="checkin-summary-card is-ontime">
+              <div class="checkin-summary-label">ตรงเวลา</div>
+              <div class="checkin-summary-value">${ontimeCount} <span class="checkin-summary-unit">คน</span></div>
+            </div>
+            <div class="checkin-summary-card is-late">
+              <div class="checkin-summary-label">มาสาย</div>
+              <div class="checkin-summary-value">${lateCount} <span class="checkin-summary-unit">คน</span></div>
+            </div>
+            <div class="checkin-summary-card is-absent">
+              <div class="checkin-summary-label">ขาด</div>
+              <div class="checkin-summary-value">${absentCount} <span class="checkin-summary-unit">คน</span></div>
+            </div>
+            <div class="checkin-summary-card is-total">
+              <div class="checkin-summary-label">ทั้งหมด</div>
+              <div class="checkin-summary-value">${totalCount} <span class="checkin-summary-unit">คน</span></div>
+            </div>
+          </div>
+
+          <h4 class="checkin-section-heading">เช็คชื่อแล้ว ${checkinsList.length} คน</h4>
+          <div id="checkinCheckedContainer">
+            <div class="data-table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>รหัสนักศึกษา</th>
+                    <th>ชื่อ</th>
+                    <th>เวลา</th>
+                    <th>สถานะ</th>
+                    <th>ระยะ ม.</th>
+                    <th>ความแม่นยำ ม.</th>
+                    <th>วิธีเช็คชื่อ</th>
+                    <th>จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody>${checkedRowsHtml}</tbody>
+              </table>
+            </div>
+          </div>
+
+          <h4 class="checkin-section-heading">ยังไม่เช็คชื่อ ${absentCount} คน</h4>
+          <div class="checkin-search-row">
+            <input type="text" id="checkinAbsentSearch" aria-label="ค้นหานักศึกษาที่ยังไม่เช็คชื่อ" placeholder="ค้นหารหัสนักศึกษาหรือชื่อ..." oninput="filterCheckinAbsentList(this.value)">
+          </div>
+          <div id="checkinAbsentContainer"></div>
+        `;
+        DE06.paginate(document.getElementById('checkinCheckedContainer'));
+        renderCheckinAbsentTable();
       } else {
         content.innerHTML = `
           <div style="background:#f8fafc; padding:1.25rem; border-radius:0.75rem; text-align:center; color:var(--text-muted);">
@@ -1190,6 +1551,153 @@
       console.error(err);
       if (generation !== responsesGeneration || !isAdminAuthenticated) return;
       content.innerHTML = '<div class="msg-box msg-error">เกิดข้อผิดพลาดในการโหลดผล: ' + escapeHtml(err.message) + '</div>';
+    }
+  }
+
+  function renderCheckinAbsentTable() {
+    const container = document.getElementById('checkinAbsentContainer');
+    if (!container) return;
+    const query = String(currentCheckinView.search || '').trim().toLowerCase();
+    const filtered = (currentCheckinView.absent || []).filter(s => {
+      if (!query) return true;
+      return String(s.studentId || '').toLowerCase().includes(query) || String(s.name || '').toLowerCase().includes(query);
+    });
+    const actId = currentCheckinView.actId;
+    const rowsHtml = filtered.length === 0
+      ? '<tr><td colspan="4" style="text-align:center; color:#64748b; padding:1.5rem;">' + (query ? 'ไม่พบนักศึกษาที่ตรงกับคำค้นหา' : 'นักศึกษาทุกคนเช็คชื่อครบแล้ว') + '</td></tr>'
+      : filtered.map(s => `
+          <tr>
+            <td><b>${escapeHtml(s.studentId)}</b></td>
+            <td>${escapeHtml(s.name || '-')}</td>
+            <td><span class="checkin-badge checkin-badge-absent">ขาด</span></td>
+            <td>
+              <div class="checkin-action-group">
+                <button type="button" class="btn-success btn-sm" onclick="manualCheckinStudent(${DE06.arg(actId)}, ${DE06.arg(s.studentId)}, ${DE06.arg(s.name)}, 'ontime')">เช็คชื่อ ตรงเวลา</button>
+                <button type="button" class="btn-warning btn-sm" onclick="manualCheckinStudent(${DE06.arg(actId)}, ${DE06.arg(s.studentId)}, ${DE06.arg(s.name)}, 'late')">เช็คชื่อ มาสาย</button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+
+    container.innerHTML = `
+      <div class="data-table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>รหัสนักศึกษา</th>
+              <th>ชื่อ</th>
+              <th>สถานะ</th>
+              <th>จัดการ</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+    DE06.paginate(container);
+  }
+
+  function filterCheckinAbsentList(query) {
+    currentCheckinView.search = String(query || '');
+    renderCheckinAbsentTable();
+  }
+
+  async function viewCheckinPhoto(actId, studentId, studentName) {
+    if (!isAdminAuthenticated) return;
+    const lockKey = 'admin:checkinPhoto:' + actId + ':' + studentId;
+    if (!DE06.lock(lockKey)) return;
+    try {
+      const docId = actId + '_' + studentId;
+      const snap = await db.collection('checkin_photos').doc(docId).get();
+      if (!isAdminAuthenticated) return;
+      const data = snap.exists ? snap.data() : null;
+      if (!data || !data.imageUrl) {
+        showGlobalToast('ไม่พบรูปยืนยันสำหรับรายการนี้', 'error');
+        return;
+      }
+      openImageModal(data.imageUrl, 'รูปยืนยันเช็คชื่อ ' + (studentName || studentId));
+    } catch (err) {
+      console.error(err);
+      showGlobalToast('ไม่สามารถโหลดรูปยืนยันได้: ' + err.message, 'error');
+    } finally {
+      DE06.unlock(lockKey);
+    }
+  }
+
+  async function manualCheckinStudent(...args) {
+    if (args[0] && typeof args[0].preventDefault === 'function') args[0].preventDefault();
+    const identity = currentAdminId;
+    if (!isAdminAuthenticated) return;
+    if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
+    const key = 'admin:write:manualCheckinStudent:' + identity + ':' + args.filter(a => typeof a === 'string').join(':');
+    if (!DE06.lock(key)) return;
+    try { return await perform_manualCheckinStudent(...args); } finally { DE06.unlock(key); DE06.invalidate('admin:responses:'); }
+  }
+  async function perform_manualCheckinStudent(actId, studentId, studentName, status) {
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    try {
+      const finalStatus = status === 'late' ? 'late' : 'ontime';
+      const docId = actId + '_' + studentId;
+      const act = appActivities.find(a => a.id === actId);
+      const actTitle = act ? act.title : (currentCheckinView.activityTitle || '');
+      const checkedAt = new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
+      await db.collection('checkins').doc(docId).set({
+        activityId: actId,
+        activityTitle: actTitle,
+        studentId: String(studentId),
+        studentName: String(studentName || ''),
+        status: finalStatus,
+        lat: null,
+        lng: null,
+        accuracy: null,
+        distance: null,
+        deviceId: '',
+        isManual: true,
+        manualBy: currentAdminId,
+        checkedAt: checkedAt,
+        timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+        formType: 'checkin'
+      });
+      await recordAuditLog('เช็คชื่อด้วยแอดมิน', 'เช็คชื่อให้ ' + studentId + (studentName ? ' ' + studentName : '') + ' สถานะ ' + (finalStatus === 'late' ? 'มาสาย' : 'ตรงเวลา') + ' กิจกรรม ' + (actTitle || actId));
+      showGlobalToast('บันทึกการเช็คชื่อเรียบร้อย', 'success');
+      DE06.invalidate('admin:responses:');
+      await displaySelectedActivityResponses();
+    } catch (err) {
+      console.error(err);
+      showGlobalToast('ไม่สามารถบันทึกการเช็คชื่อได้: ' + err.message, 'error');
+    }
+  }
+
+  async function cancelStudentCheckin(...args) {
+    if (args[0] && typeof args[0].preventDefault === 'function') args[0].preventDefault();
+    const identity = currentAdminId;
+    if (!isAdminAuthenticated) return;
+    if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
+    const key = 'admin:write:cancelStudentCheckin:' + identity + ':' + args.filter(a => typeof a === 'string').join(':');
+    if (!DE06.lock(key)) return;
+    try { return await perform_cancelStudentCheckin(...args); } finally { DE06.unlock(key); DE06.invalidate('admin:responses:'); }
+  }
+  async function perform_cancelStudentCheckin(actId, studentId, docId, deviceId, studentName) {
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    if (!confirm('ยืนยันยกเลิกการเช็คชื่อของ ' + (studentName || studentId) + ' ใช่หรือไม่?')) return;
+    try {
+      const targetDocId = docId || (actId + '_' + studentId);
+      const deletes = [
+        db.collection('checkins').doc(targetDocId).delete(),
+        db.collection('checkin_photos').doc(targetDocId).delete().catch(() => {})
+      ];
+      if (deviceId) {
+        deletes.push(db.collection('checkin_devices').doc(actId + '_' + deviceId).delete().catch(() => {}));
+      }
+      await Promise.all(deletes);
+      const actTitle = currentCheckinView.activityTitle || actId;
+      await recordAuditLog('ยกเลิกเช็คชื่อ', 'ยกเลิกเช็คชื่อ ' + studentId + (studentName ? ' ' + studentName : '') + ' กิจกรรม ' + actTitle);
+      showGlobalToast('ยกเลิกการเช็คชื่อเรียบร้อย', 'success');
+      DE06.invalidate('admin:responses:');
+      await displaySelectedActivityResponses();
+    } catch (err) {
+      console.error(err);
+      showGlobalToast('ไม่สามารถยกเลิกการเช็คชื่อได้: ' + err.message, 'error');
     }
   }
 
@@ -1958,6 +2466,35 @@
         if (act.type === 'poll' && (!Array.isArray(act.pollOptions) || act.pollOptions.length < 2 || act.pollOptions.some(option => !String(option).trim()))) throw new Error('กิจกรรมโหวตต้องมีตัวเลือกอย่างน้อยสองข้อและไม่เว้นว่าง');
         if (act.type === 'product') DE06.productQuote(act, {}, 1, false);
         if (act.type === 'form' && (!Array.isArray(act.formQuestions) || !act.formQuestions.length || act.formQuestions.some(q => !String(q.label || '').trim()) || new Set(act.formQuestions.map(q => q.label.trim())).size !== act.formQuestions.length)) throw new Error('แบบฟอร์มต้องมีคำถามที่ไม่ว่างและชื่อคำถามไม่ซ้ำกัน');
+        if (act.type === 'checkin') {
+          const latStr = String(act.checkinLat ?? '').trim();
+          const lngStr = String(act.checkinLng ?? '').trim();
+          const lat = latStr === '' ? NaN : Number(latStr);
+          const lng = lngStr === '' ? NaN : Number(lngStr);
+          if (!DE06.geo || !DE06.geo.valid(lat, lng)) throw new Error('กรุณาระบุพิกัดที่ถูกต้องสำหรับ ' + act.title);
+          const radius = Number(act.checkinRadius);
+          if (!Number.isFinite(radius) || radius < 20 || radius > 1000) throw new Error('รัศมีเช็คชื่อต้องอยู่ระหว่าง 20 ถึง 1000 เมตร สำหรับ ' + act.title);
+          const maxAccuracy = Number(act.checkinMaxAccuracy);
+          if (!Number.isFinite(maxAccuracy) || maxAccuracy < 10 || maxAccuracy > 500) throw new Error('ความแม่นยำสูงสุดต้องอยู่ระหว่าง 10 ถึง 500 เมตร สำหรับ ' + act.title);
+          const startStr = String(act.checkinStart || '').trim();
+          const lateStr = String(act.checkinLateAfter || '').trim();
+          const endStr = String(act.endDate || '').trim();
+          const startMs = startStr ? DE06.geo.parseTime(startStr) : null;
+          const lateMs = lateStr ? DE06.geo.parseTime(lateStr) : null;
+          const endMs = endStr ? DE06.geo.parseTime(endStr) : null;
+          if (startStr && startMs === null) throw new Error('เวลาเริ่มเปิดเช็คชื่อไม่ถูกต้องสำหรับ ' + act.title);
+          if (lateStr && lateMs === null) throw new Error('เวลาเริ่มนับมาสายไม่ถูกต้องสำหรับ ' + act.title);
+          if (startMs !== null && lateMs !== null && startMs > lateMs) throw new Error('เวลาเริ่มเปิดเช็คชื่อต้องไม่เกินเวลาเริ่มนับมาสายสำหรับ ' + act.title);
+          if (lateMs !== null && endMs !== null && lateMs > endMs) throw new Error('เวลาเริ่มนับมาสายต้องไม่เกินเวลาปิดรับเช็คชื่อสำหรับ ' + act.title);
+          if (startMs !== null && endMs !== null && startMs > endMs) throw new Error('เวลาเริ่มเปิดเช็คชื่อต้องไม่เกินเวลาปิดรับเช็คชื่อสำหรับ ' + act.title);
+          act.checkinLat = Math.round(lat * 1e6) / 1e6;
+          act.checkinLng = Math.round(lng * 1e6) / 1e6;
+          act.checkinRadius = Math.round(radius);
+          act.checkinMaxAccuracy = Math.round(maxAccuracy);
+          act.checkinStart = startStr;
+          act.checkinLateAfter = lateStr;
+          act.checkinPlaceName = String(act.checkinPlaceName || '').trim();
+        }
         const id = String(act.id || 'act-' + (index + 1));
         if (!id || id.includes('/')) throw new Error('รหัสกิจกรรมไม่ถูกต้อง');
         let action = "goToSection('dynamic-" + id.replace(/[^a-zA-Z0-9_-]/g, '-') + "')";
@@ -1986,6 +2523,17 @@
         activitySnapshot.forEach(act => transaction.set(db.collection('activities').doc(act.id), act, { merge: true }));
       });
       appConfig = { ...appConfig, ...newConfig };
+      activitySnapshot.forEach((snap, idx) => {
+        if (appActivities[idx] && appActivities[idx].id === snap.id && snap.type === 'checkin') {
+          appActivities[idx].checkinLat = snap.checkinLat;
+          appActivities[idx].checkinLng = snap.checkinLng;
+          appActivities[idx].checkinRadius = snap.checkinRadius;
+          appActivities[idx].checkinMaxAccuracy = snap.checkinMaxAccuracy;
+          appActivities[idx].checkinStart = snap.checkinStart;
+          appActivities[idx].checkinLateAfter = snap.checkinLateAfter;
+          appActivities[idx].checkinPlaceName = snap.checkinPlaceName;
+        }
+      });
       loadedConfigDocument = DE06.fingerprint(appConfig);
       // Fetch committed timestamps before allowing another save.
       const saved = await db.collection('activities').orderBy('order').get();

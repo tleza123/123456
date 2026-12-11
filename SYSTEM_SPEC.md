@@ -18,6 +18,17 @@
 - ทดสอบด้วย `node tests/usage_history.js` และ `node tests/usage_history_browser.cjs` โดยชุด browser ต้องมี Playwright และ Edge หรือกำหนด `BROWSER_CHANNEL` ใช้ฐานข้อมูลจำลอง ไม่เขียนข้อมูลจริง ครอบคลุมแปดขนาดจอและสถานะโหลดผ่านเครือข่ายจำลอง 2 Mbps
 - ข้อจำกัดความปลอดภัยเดิม: `firestore.rules` ยังเปิด read/write สาธารณะ และการเข้าสู่ระบบนักศึกษายังไม่ได้ใช้ Firebase Authentication การกรอง studentId ในหน้าประวัติไม่ใช่การควบคุมสิทธิ์ระดับฐานข้อมูล ต้องออกแบบ identity และย้ายกฎสิทธิ์ร่วมกันก่อนรับรองความเป็นส่วนตัวระดับฐานข้อมูล
 
+### ระบบเช็คชื่อในพื้นที่
+- กิจกรรมประเภท `checkin` ใช้โครงสร้างกิจกรรมเดิมในคอลเลกชัน `activities` ร่วมกับฟังก์ชันคำนวณกลาง `DE06.geo` ใน `js/runtime.js` ได้แก่ `valid`, `distance`, `parse`, `parseTime`, `status` และ `window`
+- ฝั่งนักศึกษาอ่านสถานะครั้งเดียวจาก `checkins/{actId}_{studentId}` โดยไม่เปิด listener หรือ interval เมื่อตรวจสอบตำแหน่งผ่านเกณฑ์รัศมีและความแม่นยำพร้อมแนบภาพยืนยันแล้ว ระบบจะทำ Firestore transaction เพื่อตรวจซ้ำ ตรวจล็อกเครื่อง และบันทึก 3 คอลเลกชันพร้อมกันคือ `checkins`, `checkin_photos` และ `checkin_devices`
+- ฝั่งผู้ดูแลระบบสร้างและตั้งค่าพิกัดได้จากลิงก์แผนที่เต็ม พิกัดโดยตรง หรือตำแหน่งปัจจุบัน ตรวจสอบสรุปผล ตรงเวลา มาสาย ขาด ดึงรูปยืนยันแบบ lazy load เช็คชื่อให้ด้วยมือ ยกเลิกการเช็คชื่อ พร้อมบันทึกประวัติใน audit log และส่งออก CSV รายชื่อทั้งหมด
+- ทดสอบหน่วยย่อยด้วย `node tests/checkin.js` และทดสอบฝั่งเบราว์เซอร์ด้วย `node tests/checkin_browser.cjs` บนฐานข้อมูลและพิกัดจำลองโดยไม่เขียนข้อมูลจริง
+- ข้อจำกัดด้านความปลอดภัยของระบบเช็คชื่อฝั่งไคลเอนต์:
+  - พิกัดมาจาก Geolocation API ของเบราว์เซอร์ ผู้ใช้ที่ใช้เครื่องมือปลอมตำแหน่งยังสามารถส่งพิกัดปลอมได้ ระบบนี้ออกแบบให้ตรวจสอบย้อนหลังได้จากภาพยืนยัน ค่าความแม่นยำ และพิกัดจริง แต่ไม่สามารถป้องกันการปลอม GPS ได้ 100%
+  - การล็อก 1 เครื่องต่อ 1 รหัสอิงจากรหัสเครื่อง `de06_device_id` ในเบราว์เซอร์ หากล้างข้อมูลเว็บไซต์หรือใช้โหมดไม่ระบุตัวตนจะได้รหัสเครื่องใหม่
+  - `firestore.rules` ทั้งระบบยังเปิด read/write สาธารณะตามโครงสร้างเดิมที่ยังไม่ใช้ Firebase Authentication ข้อมูลเช็คชื่อจึงมีระดับความปลอดภัยเท่ากับข้อมูลเดิม และต้องเผยแพร่กฎของคอลเลกชันใหม่ทั้ง 3 รายการใน Firebase Console ก่อนใช้งานจริง
+  - Geolocation API ใช้งานได้เฉพาะบน HTTPS และลิงก์แผนที่แบบย่อไม่สามารถแกะพิกัดจากฝั่งเบราว์เซอร์ได้เนื่องจากข้อจำกัด CORS จึงต้องใช้ลิงก์เต็มหรือพิกัดโดยตรง
+
 ### 1.1 เทคโนโลยีหลัก (Tech Stack & Core Runtime)
 - **Frontend Architecture**: Single Page Web Application (Vanilla HTML5, Vanilla CSS3, Vanilla JavaScript ES6+) ทำงานได้โดยไม่ต้องผ่าน Bundler หรือ Node.js Runtime ขณะเปิดใช้งานจริง
 - **Styling Architecture**: Vanilla CSS Custom Properties (CSS Variables Design Tokens) รองรับการแสดงผลแบบ Fluid Responsive และ Dark Theme สำหรับหลังบ้าน
@@ -121,6 +132,61 @@
 | `createdAt` | `Timestamp` | วันและเวลาที่บันทึกข้อมูล |
 | `createdAtStr` | `string` | วันและเวลาแบบข้อความสำหรับแสดงผลฉับไว |
 
+### 3.7 ฟิลด์กิจกรรมประเภท `checkin` ในคอลเลกชัน `activities`
+ใช้ฟิลด์พื้นฐานเดิมของกิจกรรม ได้แก่ `title`, `desc`, `imageUrl`, `active` และ `endDate` สำหรับเวลาปิดรับเช็คชื่อ พร้อมเพิ่มฟิลด์เฉพาะเมื่อ `type` เป็น `"checkin"` ดังนี้
+
+| ฟิลด์ | ชนิดข้อมูล | คำอธิบาย |
+|---|---|---|
+| `checkinLat` | `number` | ละติจูดจุดเช็คชื่อ ผ่านการตรวจสอบ `DE06.geo.valid` |
+| `checkinLng` | `number` | ลองจิจูดจุดเช็คชื่อ ผ่านการตรวจสอบ `DE06.geo.valid` |
+| `checkinRadius` | `number` | รัศมีพื้นที่เช็คชื่อเป็นเมตร ช่วง 20–1000 ค่าเริ่มต้น 100 |
+| `checkinMaxAccuracy` | `number` | ค่าความแม่นยำ GPS สูงสุดที่ยอมรับเป็นเมตร ช่วง 10–500 ค่าเริ่มต้น 100 |
+| `checkinStart` | `string` | เวลาเริ่มเปิดเช็คชื่อรูปแบบ `datetime-local` หากเว้นว่างจะเปิดทันที |
+| `checkinLateAfter` | `string` | เวลาเริ่มนับสถานะมาสายรูปแบบ `datetime-local` หากเว้นว่างจะไม่นับสาย |
+| `checkinPlaceName` | `string` | ชื่อสถานที่ที่แสดงในหน้านักศึกษา |
+
+### 3.8 คอลเลกชัน `checkins`
+ใช้รหัสเอกสารแบบกำหนดเอง `{actId}_{studentId}` เพื่อป้องกันการเช็คชื่อซ้ำและหลีกเลี่ยงการเขียนชนกัน
+
+| ฟิลด์ | ชนิดข้อมูล | คำอธิบาย |
+|---|---|---|
+| `activityId` | `string` | รหัสกิจกรรมเช็คชื่อ |
+| `activityTitle` | `string` | ชื่อกิจกรรมเช็คชื่อ |
+| `studentId` | `string` | รหัสนักศึกษา |
+| `studentName` | `string` | ชื่อ-นามสกุลนักศึกษา |
+| `status` | `"ontime"` \| `"late"` | สถานะตรงเวลาหรือมาสาย คำนวณผ่าน `DE06.geo.status` |
+| `lat` | `number \| null` | ละติจูดที่บันทึกได้ หรือ `null` เมื่อแอดมินเช็คชื่อให้ |
+| `lng` | `number \| null` | ลองจิจูดที่บันทึกได้ หรือ `null` เมื่อแอดมินเช็คชื่อให้ |
+| `accuracy` | `number \| null` | ค่าความแม่นยำ GPS เป็นเมตร ปัดเศษ 1 ตำแหน่ง |
+| `distance` | `number \| null` | ระยะห่างจากจุดเช็คชื่อเป็นเมตร ปัดเศษ 1 ตำแหน่ง |
+| `deviceId` | `string` | รหัสเครื่องจากเบราว์เซอร์ หรือค่าว่างเมื่อแอดมินเช็คชื่อให้ |
+| `isManual` | `boolean` | ระบุว่าเป็นการเช็คชื่อด้วยมือโดยผู้ดูแลระบบ |
+| `manualBy` | `string` | รหัสผู้ดูแลระบบที่ดำเนินการเช็คชื่อให้ |
+| `checkedAt` | `string` | วันและเวลาที่เช็คชื่อรูปแบบ `th-TH` |
+| `timestamp` | `Timestamp` | เวลาบันทึกฝั่งเซิร์ฟเวอร์จาก `serverTimestamp()` |
+| `formType` | `"checkin"` | ชนิดรายการเช็คชื่อ |
+
+### 3.9 คอลเลกชัน `checkin_photos`
+ใช้รหัสเอกสาร `{actId}_{studentId}` แยกภาพยืนยันตัวตนออกจาก `checkins` เพื่อให้หน้าผู้ดูแลระบบโหลดเฉพาะข้อมูลข้อความขนาดเล็กเมื่อดูรายชื่อจำนวนมาก และดึงภาพเฉพาะเมื่อกดดู
+
+| ฟิลด์ | ชนิดข้อมูล | คำอธิบาย |
+|---|---|---|
+| `activityId` | `string` | รหัสกิจกรรมเช็คชื่อ |
+| `studentId` | `string` | รหัสนักศึกษา |
+| `imageUrl` | `string` | ภาพยืนยันตัวตนรูปแบบ JPEG Data URL บีบอัดผ่าน Canvas ด้านยาวสุด 800px คุณภาพ 0.7 |
+| `imageWidth` | `number` | ความกว้างของภาพหลังบีบอัด |
+| `imageHeight` | `number` | ความสูงของภาพหลังบีบอัด |
+
+### 3.10 คอลเลกชัน `checkin_devices`
+ใช้รหัสเอกสาร `{actId}_{deviceId}` เพื่อบังคับล็อก 1 เครื่องต่อ 1 รหัสนักศึกษาต่อรอบกิจกรรมภายใน Firestore transaction เดียวกับการบันทึก `checkins` และ `checkin_photos`
+
+| ฟิลด์ | ชนิดข้อมูล | คำอธิบาย |
+|---|---|---|
+| `activityId` | `string` | รหัสกิจกรรมเช็คชื่อ |
+| `studentId` | `string` | รหัสนักศึกษาที่ใช้เครื่องนี้เช็คชื่อ |
+| `deviceId` | `string` | รหัสเครื่องที่สร้างและจัดเก็บใน `de06_device_id` |
+| `timestamp` | `Timestamp` | เวลาบันทึกฝั่งเซิร์ฟเวอร์จาก `serverTimestamp()` |
+
 ---
 
 ## 4. สถาปัตยกรรมโครงร่างหน้าเว็บและกิจกรรมซ้ำหลายรายการ (Scaffolding & Multi-Activity Architecture)
@@ -172,6 +238,7 @@
    - Zero-Contention Architecture:
      - จองเสื้อ: เขียนลง `bookings/{studentId}` (1 นักศึกษาต่อ 1 เอกสาร ไม่ชนกัน)
      - โหวต: เขียนลง `votes/{actId}_{studentId}` (1 โหวตต่อ 1 เอกสาร ไม่ชนกัน)
+     - เช็คชื่อในพื้นที่: เขียนลง `checkins/{actId}_{studentId}`, `checkin_photos/{actId}_{studentId}` และ `checkin_devices/{actId}_{deviceId}` ผ่าน transaction แยกเอกสารต่อรหัสและต่อเครื่อง ไม่ชนกัน
      - ข้อความ/ฟอร์ม: เขียนลง `comments`, `dynamic_submissions`, `inquiries` (Auto-ID เอกสารใหม่ ไม่ชนกัน)
    - Read Throughput: ระดับแสนถึงล้าน reads/วินาที พร้อม `enablePersistence` ลดการอ่านซ้ำ 90%
 3. **Google Apps Script Webhook & Google Sheets Sync**:
