@@ -8,37 +8,37 @@
   "measurements": [
     {
       "file": "index.html",
-      "coldLoadMs": 404,
+      "coldLoadMs": 408,
       "cls": 0,
-      "lcp": 228,
+      "lcp": 236,
       "longTasks": []
     },
     {
       "file": "index.html",
-      "navigationPairMaxMs": 0.20000001788139343,
-      "navigationPairMeanMs": 0.06000000089406967
+      "navigationPairMaxMs": 0.19999998807907104,
+      "navigationPairMeanMs": 0.05
     },
     {
       "file": "index.html",
-      "slowNetworkLoadMs": 2149,
+      "slowNetworkLoadMs": 2161,
       "slowNetworkMetrics": {
         "cls": 0.00013929117071805356,
-        "lcp": 1020,
+        "lcp": 1040,
         "longTasks": []
       }
     },
     {
       "file": "index.html",
-      "scrollFrameP95Ms": 8.100000000000364,
-      "scrollFrameMaxMs": 8.600000000000364,
-      "traceTaskMaxMs": 8.545,
-      "traceFunctionMaxMs": 1.524
+      "scrollFrameP95Ms": 7,
+      "scrollFrameMaxMs": 14.300000000000182,
+      "traceTaskMaxMs": 8.094,
+      "traceFunctionMaxMs": 0.665
     },
     {
       "file": "index.html",
       "warm": {
         "cls": 0,
-        "lcp": 76,
+        "lcp": 80,
         "longTasks": []
       }
     },
@@ -46,7 +46,7 @@
       "file": "admin.html",
       "coldLoadMs": 405,
       "cls": 0,
-      "lcp": 64,
+      "lcp": 60,
       "longTasks": []
     },
     {
@@ -55,15 +55,15 @@
     },
     {
       "file": "admin.html",
-      "navigationPairMaxMs": 0.10000002384185791,
-      "navigationPairMeanMs": 0.025
+      "navigationPairMaxMs": 0.29999998211860657,
+      "navigationPairMeanMs": 0.05000000149011612
     },
     {
       "file": "admin.html",
-      "slowNetworkLoadMs": 2819,
+      "slowNetworkLoadMs": 2837,
       "slowNetworkMetrics": {
         "cls": 0.0009726539305277429,
-        "lcp": 908,
+        "lcp": 904,
         "longTasks": []
       }
     },
@@ -71,8 +71,8 @@
       "file": "admin.html",
       "scrollFrameP95Ms": 7,
       "scrollFrameMaxMs": 7.099999999999909,
-      "traceTaskMaxMs": 7.054,
-      "traceFunctionMaxMs": 0.512
+      "traceTaskMaxMs": 7.051,
+      "traceFunctionMaxMs": 0.938
     },
     {
       "file": "admin.html",
