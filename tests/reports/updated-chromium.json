@@ -8,19 +8,19 @@
   "measurements": [
     {
       "file": "index.html",
-      "coldLoadMs": 408,
+      "coldLoadMs": 404,
       "cls": 0,
       "lcp": 228,
       "longTasks": []
     },
     {
       "file": "index.html",
-      "navigationPairMaxMs": 0.19999998807907104,
-      "navigationPairMeanMs": 0.04500000029802322
+      "navigationPairMaxMs": 0.20000001788139343,
+      "navigationPairMeanMs": 0.06000000089406967
     },
     {
       "file": "index.html",
-      "slowNetworkLoadMs": 2132,
+      "slowNetworkLoadMs": 2149,
       "slowNetworkMetrics": {
         "cls": 0.00013929117071805356,
         "lcp": 1020,
@@ -29,10 +29,10 @@
     },
     {
       "file": "index.html",
-      "scrollFrameP95Ms": 7,
-      "scrollFrameMaxMs": 14.5,
-      "traceTaskMaxMs": 8.634,
-      "traceFunctionMaxMs": 0.143
+      "scrollFrameP95Ms": 8.100000000000364,
+      "scrollFrameMaxMs": 8.600000000000364,
+      "traceTaskMaxMs": 8.545,
+      "traceFunctionMaxMs": 1.524
     },
     {
       "file": "index.html",
@@ -44,9 +44,9 @@
     },
     {
       "file": "admin.html",
-      "coldLoadMs": 400,
+      "coldLoadMs": 405,
       "cls": 0,
-      "lcp": 44,
+      "lcp": 64,
       "longTasks": []
     },
     {
@@ -56,23 +56,23 @@
     {
       "file": "admin.html",
       "navigationPairMaxMs": 0.10000002384185791,
-      "navigationPairMeanMs": 0.015000000596046448
+      "navigationPairMeanMs": 0.025
     },
     {
       "file": "admin.html",
-      "slowNetworkLoadMs": 2821,
+      "slowNetworkLoadMs": 2819,
       "slowNetworkMetrics": {
         "cls": 0.0009726539305277429,
-        "lcp": 924,
+        "lcp": 908,
         "longTasks": []
       }
     },
     {
       "file": "admin.html",
       "scrollFrameP95Ms": 7,
-      "scrollFrameMaxMs": 9,
-      "traceTaskMaxMs": 9.002,
-      "traceFunctionMaxMs": 0.568
+      "scrollFrameMaxMs": 7.099999999999909,
+      "traceTaskMaxMs": 7.054,
+      "traceFunctionMaxMs": 0.512
     },
     {
       "file": "admin.html",
