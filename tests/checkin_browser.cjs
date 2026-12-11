@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const assert = require('assert');
+const vm = require('vm');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
 const root = path.resolve(__dirname, '..');
@@ -593,6 +594,35 @@ async function setupPage(browser, baseUrl, initPayload) {
     });
     assert.equal(await studentPage.locator('#home-section').evaluate(el => el.classList.contains('active')), false, 'F5 inside check-in must not fall back to home-section');
 
+    // 1J. First-visit login fast-path: preconnect link, slash-ID rejection, and SDK fallback on checkStudent
+    assert.equal(
+      await studentPage.locator('link[rel="preconnect"][href="https://firestore.googleapis.com"]').count(),
+      1,
+      'index.html must include preconnect for https://firestore.googleapis.com'
+    );
+    const loginEdgeRes = await studentPage.evaluate(async () => {
+      logout();
+      const readsBeforeSlash = mockReads.length;
+      document.getElementById('studentId').value = '66000001/extra';
+      await checkStudent();
+      const slashErr = document.getElementById('loginError').innerText;
+      const readsAfterSlash = mockReads.length;
+      // Valid ID when lookupStudentFast returns null (http:) falls back seamlessly to db.collection('students').doc(id).get()
+      DE06.storage.removeItem('de06_student_66000003');
+      document.getElementById('studentId').value = '66000003';
+      await checkStudent();
+      return {
+        slashErr,
+        slashReads: readsAfterSlash - readsBeforeSlash,
+        fallbackId: currentStudentId,
+        fallbackName: currentStudentName
+      };
+    });
+    assert(loginEdgeRes.slashErr.includes('ไม่พบรหัสนักศึกษา'), 'Slash ID must show not-found error, got: ' + loginEdgeRes.slashErr);
+    assert.equal(loginEdgeRes.slashReads, 0, 'Slash ID must not query Firestore');
+    assert.equal(loginEdgeRes.fallbackId, '66000003', 'SDK fallback must log in valid student');
+    assert.equal(loginEdgeRes.fallbackName, 'วิชัย ตั้งใจ');
+
     assert.deepEqual(studentErrors, [], 'Student check-in errors: ' + studentErrors.join('\n'));
     assert.deepEqual(await studentPage.evaluate(() => window.unhandledErrors), [], 'Student unhandled rejections');
     await studentPage.close();
@@ -1096,7 +1126,54 @@ async function setupPage(browser, baseUrl, initPayload) {
     assert.deepEqual(await fbAdmin.evaluate(() => window.unhandledErrors), [], 'Fallback admin unhandled rejections');
     await fbAdmin.close();
 
-    console.log('Check-in browser suite: student ontime/late/coarse-accuracy-pass/no-accuracy-ui/outside/duplicate/device-lock/windows/2Mbps-skeleton, admin create/parse/geo/summary/lazy-photo/manual/cancel/CSV, permission-denied dynamic_submissions fallback, and 8 responsive widths passed.');
+    // =========================================================================
+    // PART 4: lookupStudentFast REST FAST-PATH (200 / 404 / 500 / NETWORK ERROR)
+    // =========================================================================
+    const indexJsSrc = fs.readFileSync(path.join(root, 'js', 'index.js'), 'utf8');
+    const fastFnStart = indexJsSrc.indexOf('async function lookupStudentFast(id)');
+    const fastFnEnd = indexJsSrc.indexOf('async function performCheckStudent(generation)');
+    assert(fastFnStart > 0 && fastFnEnd > fastFnStart, 'lookupStudentFast must exist in js/index.js');
+    const fastFnSrc = indexJsSrc.slice(fastFnStart, fastFnEnd);
+
+    let fetchStub = async () => ({ status: 500 });
+    let fetchCalls = 0;
+    const vmCtx = vm.createContext({
+      navigator: { onLine: true },
+      location: { protocol: 'https:' },
+      db: { app: { options: { projectId: 'de06-test' } } },
+      AbortController,
+      setTimeout,
+      clearTimeout,
+      encodeURIComponent,
+      fetch: async (url, opts) => { fetchCalls++; return fetchStub(url, opts); }
+    });
+    vm.runInContext(fastFnSrc + '\nthis.lookupStudentFast = lookupStudentFast;', vmCtx);
+
+    // 200 OK -> { found: true, name }
+    fetchStub = async url => {
+      assert(url.includes('/projects/de06-test/databases/(default)/documents/students/66000001?mask.fieldPaths=name'), 'Unexpected REST URL: ' + url);
+      return { status: 200, json: async () => ({ fields: { name: { stringValue: 'สมชาย ใจดี' } } }) };
+    };
+    assert.deepEqual(await vmCtx.lookupStudentFast('66000001'), { found: true, name: 'สมชาย ใจดี' });
+
+    // 404 Not Found -> { found: false }
+    fetchStub = async () => ({ status: 404 });
+    assert.deepEqual(await vmCtx.lookupStudentFast('99999999'), { found: false });
+
+    // 500 Server Error -> null (triggers SDK fallback)
+    fetchStub = async () => ({ status: 500 });
+    assert.equal(await vmCtx.lookupStudentFast('66000001'), null);
+
+    // Network error -> null (triggers SDK fallback)
+    fetchStub = async () => { throw new Error('network down'); };
+    assert.equal(await vmCtx.lookupStudentFast('66000001'), null);
+
+    // Slash ID -> { found: false } without invoking fetch
+    const callsBeforeSlash = fetchCalls;
+    assert.deepEqual(await vmCtx.lookupStudentFast('66000001/hack'), { found: false });
+    assert.equal(fetchCalls, callsBeforeSlash, 'Slash ID must not call fetch');
+
+    console.log('Check-in browser suite: student ontime/late/coarse-accuracy-pass/no-accuracy-ui/outside/duplicate/device-lock/windows/2Mbps-skeleton, login preconnect + REST fast-path/SDK fallback, admin create/parse/geo/summary/lazy-photo/manual/cancel/CSV, permission-denied dynamic_submissions fallback, and 8 responsive widths passed.');
   } finally {
     await browser.close();
     server.close();

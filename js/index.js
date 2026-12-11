@@ -1557,12 +1557,38 @@
       if (generation === studentLoginGeneration) { const button = document.getElementById('btnLogin'); button.disabled = false; button.innerText = 'เข้าสู่ระบบ →'; }
     }
   }
+  async function lookupStudentFast(id) {
+    if (!id || id.includes('/')) return { found: false };
+    if (navigator.onLine === false || typeof fetch !== 'function' || location.protocol !== 'https:') return null;
+    var projectId = db && db.app && db.app.options && db.app.options.projectId;
+    if (!projectId) return null;
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function() { controller.abort(); }, 4000) : null;
+    try {
+      var url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(projectId) + '/databases/(default)/documents/students/' + encodeURIComponent(id) + '?mask.fieldPaths=name';
+      var res = await fetch(url, { cache: 'no-store', signal: controller ? controller.signal : undefined });
+      if (res.status === 404) return { found: false };
+      if (res.status !== 200) return null;
+      var json = await res.json();
+      var rawName = json && json.fields && json.fields.name && typeof json.fields.name.stringValue === 'string' ? json.fields.name.stringValue : '';
+      return rawName.trim() ? { found: true, name: rawName } : null;
+    } catch (e) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
   async function performCheckStudent(generation) {
     var id = document.getElementById('studentId').value.trim();
     if (!id) return;
     var btn = document.getElementById('btnLogin');
     var errorEl = document.getElementById('loginError');
     errorEl.innerText = '';
+
+    if (id.includes('/')) {
+      errorEl.innerText = 'ไม่พบรหัสนักศึกษานี้ในระบบ';
+      return;
+    }
 
     var cached = DE06.storage.getItem('de06_student_' + id);
     if (cached) {
@@ -1580,19 +1606,33 @@
       } catch (e) { }
     }
 
+    function completeStudentLogin(name) {
+      currentStudentId = id; currentStudentName = name;
+      document.getElementById('homeStudentName').innerText = name;
+      document.getElementById('studentName').innerText = name;
+      DE06.storage.setItem('de06_student_' + id, JSON.stringify({ studentId: id, name: name }));
+      DE06.session.setItem('de06_student', JSON.stringify({ studentId: id, name: name }));
+      DE06.storage.setItem('de06_current_session', JSON.stringify({ studentId: id, name: name, activeSection: 'home-section' }));
+      switchSection('home-section');
+    }
+
     btn.disabled = true; btn.innerText = 'กำลังตรวจสอบ...';
     try {
+      var fast = await lookupStudentFast(id);
+      if (generation !== studentLoginGeneration || document.getElementById('studentId').value.trim() !== id) return;
+      if (fast) {
+        if (fast.found) {
+          completeStudentLogin(fast.name);
+        } else {
+          errorEl.innerText = 'ไม่พบรหัสนักศึกษานี้ในระบบ';
+        }
+        return;
+      }
+
       var snap = await db.collection('students').doc(id).get();
       if (generation !== studentLoginGeneration || document.getElementById('studentId').value.trim() !== id) return;
       if (snap.exists) {
-        var name = snap.data().name;
-        currentStudentId = id; currentStudentName = name;
-        document.getElementById('homeStudentName').innerText = name;
-        document.getElementById('studentName').innerText = name;
-        DE06.storage.setItem('de06_student_' + id, JSON.stringify({ studentId: id, name: name }));
-        DE06.session.setItem('de06_student', JSON.stringify({ studentId: id, name: name }));
-        DE06.storage.setItem('de06_current_session', JSON.stringify({ studentId: id, name: name, activeSection: 'home-section' }));
-        switchSection('home-section');
+        completeStudentLogin(snap.data().name);
       } else {
         errorEl.innerText = 'ไม่พบรหัสนักศึกษานี้ในระบบ';
       }
