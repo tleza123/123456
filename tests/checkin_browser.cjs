@@ -261,17 +261,27 @@ const server = http.createServer((req, res) => {
 });
 
 async function setupPage(browser, baseUrl, initPayload) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors = [];
+  const externalFontRequests = [];
+  const localFontResponses = [];
   page.on('pageerror', e => errors.push('pageerror: ' + e.message));
   page.on('console', msg => { if (msg.type() === 'error') errors.push('console.error: ' + msg.text()); });
+  page.on('request', req => {
+    const url = req.url();
+    if (/fonts\.(?:googleapis|gstatic)\.com/i.test(url)) externalFontRequests.push(url);
+  });
+  page.on('response', res => {
+    const url = res.url();
+    if (url.includes('/fonts/') && url.endsWith('.woff2')) localFontResponses.push({ url, status: res.status() });
+  });
   await page.addInitScript(mockEnvironment, initPayload);
   await page.route('**/*', route =>
     /^(?:http:\/\/127\.0\.0\.1|blob:|data:)/.test(route.request().url())
       ? route.continue()
       : route.fulfill({ status: 200, contentType: 'application/javascript', body: '' })
   );
-  return { page, errors };
+  return { page, errors, externalFontRequests, localFontResponses };
 }
 
 (async () => {
@@ -286,7 +296,12 @@ async function setupPage(browser, baseUrl, initPayload) {
     // PART 1: STUDENT CHECK-IN FLOWS
     // =========================================================================
     const studentFixture = createBaseFixture();
-    const { page: studentPage, errors: studentErrors } = await setupPage(browser, baseUrl, {
+    const {
+      page: studentPage,
+      errors: studentErrors,
+      externalFontRequests: studentExtFonts,
+      localFontResponses: studentLocalFonts
+    } = await setupPage(browser, baseUrl, {
       data: studentFixture,
       studentId: '66000001',
       studentName: 'สมชาย ใจดี'
@@ -294,6 +309,13 @@ async function setupPage(browser, baseUrl, initPayload) {
 
     await studentPage.goto(baseUrl + '/index.html');
     await studentPage.waitForFunction(() => Array.isArray(allTasks) && allTasks.length === 4 && currentStudentId === '66000001');
+    await studentPage.evaluate(() => document.fonts && document.fonts.ready);
+
+    // Verify Inter + IBM Plex Sans Thai local WOFF2 typography and zero external font CDN calls
+    assert.deepEqual(studentExtFonts, [], 'Must make zero external font CDN requests');
+    assert(studentLocalFonts.some(r => r.url.includes('inter-latin-wght-normal.woff2') && r.status === 200), 'Local Inter WOFF2 must load 200 OK');
+    assert(studentLocalFonts.some(r => r.url.includes('ibm-plex-sans-thai-thai-400-normal.woff2') && r.status === 200), 'Local IBM Plex Sans Thai 400 WOFF2 must load 200 OK');
+    assert(studentLocalFonts.some(r => r.url.includes('ibm-plex-sans-thai-thai-600-normal.woff2') && r.status === 200), 'Local IBM Plex Sans Thai 600 WOFF2 must load 200 OK');
 
     // Home card shows check-in tag & button
     const ontimeCard = studentPage.locator('.task-card').filter({ hasText: 'เช็คชื่อเข้าเรียนสัปดาห์ที่ 5' });
@@ -306,17 +328,22 @@ async function setupPage(browser, baseUrl, initPayload) {
     assert.equal(await studentPage.evaluate(() => mockListeners.size), 0, 'Check-in must not open any onSnapshot listeners');
     assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').isDisabled(), true, 'Submit must start disabled');
 
-    // Verify file input has NO capture attribute
+    // Verify file input has NO capture attribute, computed font-family uses Inter + IBM Plex Sans Thai, and GPS accuracy is not shown on student page
     const hasCapture = await studentPage.locator('#checkin-file-checkin-ontime').evaluate(el => el.hasAttribute('capture'));
     assert.equal(hasCapture, false, 'File input must NOT have capture attribute');
+    const studentFontFamily = await studentPage.locator('#dynamic-checkin-ontime .checkin-title').evaluate(el => getComputedStyle(el).fontFamily);
+    assert(studentFontFamily.includes('Inter') && studentFontFamily.includes('IBM Plex Sans Thai'), 'Student check-in font-family must include Inter and IBM Plex Sans Thai, got: ' + studentFontFamily);
+    assert.equal((await studentPage.locator('#dynamic-checkin-ontime').innerText()).includes('ความแม่นยำ'), false, 'Student check-in UI must not mention GPS accuracy');
 
-    // 1A. Low GPS accuracy (> 100m) -> rejected, submit locked
+    // 1A. Coarse GPS accuracy (250m > 100m) STILL passes when inside radius, without showing accuracy
     await studentPage.evaluate(() => {
-      window.mockGeoState = { mode: 'success', coords: { latitude: 13.756331, longitude: 100.501765, accuracy: 185 } };
+      window.mockGeoState = { mode: 'success', coords: { latitude: 13.756331, longitude: 100.501765, accuracy: 250 } };
     });
     await studentPage.locator('#checkin-loc-btn-checkin-ontime').click();
-    await studentPage.waitForFunction(() => document.getElementById('checkin-loc-status-checkin-ontime').textContent.includes('ความแม่นยำ GPS ต่ำกว่าเกณฑ์'));
-    assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').isDisabled(), true, 'Low accuracy must keep submit disabled');
+    await studentPage.waitForFunction(() => document.getElementById('checkin-loc-status-checkin-ontime').textContent.includes('อยู่ในพื้นที่เช็คชื่อแล้ว'));
+    assert.equal((await studentPage.locator('#dynamic-checkin-ontime').innerText()).includes('ความแม่นยำ'), false, 'Student check-in meter must not display GPS accuracy');
+    assert.equal(await studentPage.locator('#checkin-step-1-checkin-ontime').evaluate(el => el.classList.contains('is-complete')), true, 'Step 1 must mark complete when inside radius');
+    assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').isDisabled(), true, 'Submit must stay disabled without photo');
 
     // 1B. Outside radius (~350m away) -> rejected, distance error shown, submit locked
     await studentPage.evaluate(() => {
@@ -324,14 +351,17 @@ async function setupPage(browser, baseUrl, initPayload) {
     });
     await studentPage.locator('#checkin-loc-btn-checkin-ontime').click();
     await studentPage.waitForFunction(() => document.getElementById('checkin-loc-status-checkin-ontime').textContent.includes('อยู่นอกพื้นที่เช็คชื่อ'));
+    assert.equal((await studentPage.locator('#dynamic-checkin-ontime').innerText()).includes('ความแม่นยำ'), false, 'Outside-radius UI must not display GPS accuracy');
+    assert.equal(await studentPage.locator('#checkin-step-1-checkin-ontime').evaluate(el => el.classList.contains('is-complete')), false, 'Step 1 must not be complete outside radius');
     assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').isDisabled(), true, 'Outside radius must keep submit disabled');
 
-    // 1C. Inside radius with good accuracy + photo -> ready & check-in succeeds (ONTIME)
+    // 1C. Inside radius (even with coarse accuracy 142.4m) + photo -> ready & check-in succeeds (ONTIME)
     await studentPage.evaluate(() => {
-      window.mockGeoState = { mode: 'success', coords: { latitude: 13.756420, longitude: 100.501810, accuracy: 18 } };
+      window.mockGeoState = { mode: 'success', coords: { latitude: 13.756420, longitude: 100.501810, accuracy: 142.4 } };
     });
     await studentPage.locator('#checkin-loc-btn-checkin-ontime').click();
     await studentPage.waitForFunction(() => document.getElementById('checkin-loc-status-checkin-ontime').textContent.includes('อยู่ในพื้นที่เช็คชื่อแล้ว'));
+    assert.equal((await studentPage.locator('#dynamic-checkin-ontime').innerText()).includes('ความแม่นยำ'), false, 'Verified location UI must not display GPS accuracy');
     assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').isDisabled(), true, 'Submit must stay disabled without photo');
 
     // Attach real portrait JPEG image -> verify Canvas compression <= 800px & natural aspect ratio (NOT 1:1)
@@ -358,10 +388,12 @@ async function setupPage(browser, baseUrl, initPayload) {
     assert(Math.abs(photoMeta.naturalRatio - 1) > 0.1, 'Test fixture image must be non-square to prove no 1:1 crop');
     assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').isDisabled(), false, 'Submit must enable when location + photo valid');
 
-    // Capture full-window student check-in UI screenshot (ready state showing verified location + photo preview)
+    // Capture full-window desktop (1280x800) & mobile (390x844) student check-in UI screenshots
     if (screenshotDir) {
-      await studentPage.setViewportSize({ width: 1280, height: 900 });
-      await studentPage.screenshot({ path: path.join(screenshotDir, 'checkin-student-ui.png'), fullPage: true, animations: 'disabled' });
+      await studentPage.setViewportSize({ width: 1280, height: 800 });
+      await studentPage.screenshot({ path: path.join(screenshotDir, 'checkin-student-desktop.png'), fullPage: true, animations: 'disabled' });
+      await studentPage.setViewportSize({ width: 390, height: 844 });
+      await studentPage.screenshot({ path: path.join(screenshotDir, 'checkin-student-mobile.png'), fullPage: true, animations: 'disabled' });
     }
 
     // Responsive check on Student Check-in flow UI across all required viewports
@@ -379,6 +411,7 @@ async function setupPage(browser, baseUrl, initPayload) {
     await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-ontime').textContent.includes('เช็คชื่อเรียบร้อยแล้ว'));
     const ontimeText = await studentPage.locator('#checkin-box-checkin-ontime').innerText();
     assert(ontimeText.includes('ตรงเวลา'), 'Confirmed ontime state must show ตรงเวลา');
+    assert.equal(ontimeText.includes('ความแม่นยำ'), false, 'Confirmed check-in card must not display GPS accuracy');
 
     const ontimeDocs = await studentPage.evaluate(() => ({
       rec: mockData.checkins['checkin-ontime_66000001'],
@@ -390,6 +423,7 @@ async function setupPage(browser, baseUrl, initPayload) {
     assert.equal(ontimeDocs.rec.status, 'ontime');
     assert.equal(ontimeDocs.rec.isManual, false);
     assert.equal(ontimeDocs.rec.formType, 'checkin');
+    assert.equal(ontimeDocs.rec.accuracy, 142.4, 'Accuracy must still be saved silently in Firestore record');
     assert(ontimeDocs.photo && ontimeDocs.photo.imageUrl.startsWith('data:image/jpeg;base64,'));
     assert.equal(ontimeDocs.devices.length, 1);
     assert.equal(ontimeDocs.devices[0].studentId, '66000001');
@@ -547,12 +581,16 @@ async function setupPage(browser, baseUrl, initPayload) {
       'checkin-ontime_dev-222': { activityId: 'checkin-ontime', studentId: '66000002', deviceId: 'dev-222' }
     };
 
-    const { page: adminPage, errors: adminErrors } = await setupPage(browser, baseUrl, {
+    const { page: adminPage, errors: adminErrors, externalFontRequests: adminExtFonts } = await setupPage(browser, baseUrl, {
       data: adminFixture,
       studentId: ''
     });
 
     await adminPage.goto(baseUrl + '/admin.html');
+    await adminPage.evaluate(() => document.fonts && document.fonts.ready);
+    assert.deepEqual(adminExtFonts, [], 'Admin must make zero external font CDN requests');
+    const adminFontFamily = await adminPage.evaluate(() => getComputedStyle(document.body).fontFamily);
+    assert(adminFontFamily.includes('Inter') && adminFontFamily.includes('IBM Plex Sans Thai'), 'Admin font-family must include Inter and IBM Plex Sans Thai, got: ' + adminFontFamily);
     await adminPage.locator('#adminLoginInput').fill('fixture-master');
     await adminPage.locator('#adminLoginInput').press('Enter');
     await adminPage.waitForFunction(() => isAdminAuthenticated && appActivities.length === 4);
@@ -641,7 +679,7 @@ async function setupPage(browser, baseUrl, initPayload) {
     // Capture full-window admin check-in responses UI screenshot
     if (screenshotDir) {
       await adminPage.setViewportSize({ width: 1440, height: 1400 });
-      await adminPage.screenshot({ path: path.join(screenshotDir, 'checkin-admin-responses-ui.png'), fullPage: false, animations: 'disabled' });
+      await adminPage.screenshot({ path: path.join(screenshotDir, 'checkin-admin-responses.png'), fullPage: false, animations: 'disabled' });
     }
 
     // Responsive check on admin responses UI across all required viewports
@@ -897,7 +935,7 @@ async function setupPage(browser, baseUrl, initPayload) {
     assert.deepEqual(await fbAdmin.evaluate(() => window.unhandledErrors), [], 'Fallback admin unhandled rejections');
     await fbAdmin.close();
 
-    console.log('Check-in browser suite: student ontime/late/outside/low-accuracy/duplicate/device-lock/windows/2Mbps-skeleton, admin create/parse/geo/summary/lazy-photo/manual/cancel/CSV, permission-denied dynamic_submissions fallback, and 8 responsive widths passed.');
+    console.log('Check-in browser suite: student ontime/late/coarse-accuracy-pass/no-accuracy-ui/outside/duplicate/device-lock/windows/2Mbps-skeleton, admin create/parse/geo/summary/lazy-photo/manual/cancel/CSV, permission-denied dynamic_submissions fallback, and 8 responsive widths passed.');
   } finally {
     await browser.close();
     server.close();

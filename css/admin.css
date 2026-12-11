@@ -1,31 +1,16 @@
 
-    @font-face {
-      font-family: 'Ekkamai New';
-      src: url('../fonts/EkkamaiNew-Regular.woff2') format('woff2');
-      font-weight: 400;
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: 'Ekkamai New';
-      src: url('../fonts/EkkamaiNew-Bold.woff2') format('woff2');
-      font-weight: 700;
-      font-style: normal;
-      font-display: swap;
-    }
-
     :root {
-      --main-blue: #003566;
-      --main-blue-light: #004e98;
-      --main-blue-dark: #001d3d;
+      --main-blue: #133e87;
+      --main-blue-light: #0f2b5c;
+      --main-blue-dark: #0a192f;
       --accent-gold: #ffc300;
       --accent-gold-dark: #ffd60a;
       --bg-dark: #0f172a;
       --bg-card: #ffffff;
       --bg-surface: #f8fafc;
-      --border-color: #e2e8f0;
-      --text-main: #1e293b;
-      --text-muted: #64748b;
+      --border-color: #dce2e8;
+      --text-main: #0f172a;
+      --text-muted: #526173;
       --success: #10b981;
       --danger: #ef4444;
       --warning: #f59e0b;
@@ -35,7 +20,7 @@
 
     *, *::before, *::after {
       box-sizing: border-box;
-      font-family: 'Ekkamai New', 'Prompt', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: var(--font-sans, 'Inter', 'IBM Plex Sans Thai', system-ui, -apple-system, sans-serif);
       -webkit-tap-highlight-color: transparent;
     }
 
@@ -79,8 +64,8 @@
     .dashboard-header h1 {
       font-size: 1.625rem;
       margin: 0 0 0.375rem 0;
-      font-weight: 700;
-      letter-spacing: 0.03125rem;
+      font-weight: 600;
+      letter-spacing: normal;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -129,7 +114,7 @@
     .box-title {
       color: var(--main-blue);
       font-size: 1.125rem;
-      font-weight: 700;
+      font-weight: 600;
       margin: 0 0 1rem 0;
       display: flex;
       align-items: center;
@@ -175,6 +160,7 @@
       background: var(--bg-card);
       color: var(--main-blue);
       border-color: white;
+      font-weight: 600;
       box-shadow: 0 0.25rem 0.9375rem rgba(0,0,0,0.15);
     }
 
@@ -229,26 +215,28 @@
 
     /* Buttons */
     button {
-      background: linear-gradient(135deg, var(--main-blue) 0%, var(--main-blue-light) 100%);
+      background: var(--main-blue);
       color: white;
       padding: 0.75rem 1.25rem;
       border: none;
-      border-radius: 0.75rem;
+      border-radius: 0.6rem;
       cursor: pointer;
       font-size: 0.9375rem;
-      font-weight: 400;
-      transition: transform 0.15s var(--ease-spring), opacity 0.15s ease;
+      font-weight: 600;
+      box-shadow: none;
+      transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 0.5rem;
     }
     button:hover {
-      opacity: 0.95;
-      transform: translate3d(0, -0.0625rem, 0);
+      background: var(--main-blue-light);
+      opacity: 1;
+      transform: none;
     }
     button:active {
-      transform: translate3d(0, 0, 0);
+      transform: none;
     }
     button:disabled {
       opacity: 0.5;
@@ -257,11 +245,16 @@
       box-shadow: none;
     }
 
-    .btn-success { background: linear-gradient(135deg, #059669 0%, #10b981 100%) !important; }
-    .btn-danger { background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%) !important; }
-    .btn-warning { background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%) !important; color: white !important; }
-    .btn-secondary { background: #f1f5f9 !important; color: #475569 !important; border: 1px solid #cbd5e1 !important; }
-    .btn-sheets { background: linear-gradient(135deg, #0f9d58 0%, #34a853 100%) !important; color: white !important; }
+    .btn-success { background: #059669 !important; }
+    .btn-success:hover { background: #047857 !important; }
+    .btn-danger { background: #dc2626 !important; }
+    .btn-danger:hover { background: #b91c1c !important; }
+    .btn-warning { background: #d97706 !important; color: white !important; }
+    .btn-warning:hover { background: #b45309 !important; }
+    .btn-secondary { background: #f1f5f9 !important; color: #334155 !important; border: 1px solid #dce2e8 !important; font-weight: 500; }
+    .btn-secondary:hover { background: #e2e8f0 !important; border-color: #94a3b8 !important; }
+    .btn-sheets { background: #0f9d58 !important; color: white !important; }
+    .btn-sheets:hover { background: #0b8043 !important; }
     .btn-sm { padding: 0.375rem 0.75rem; font-size: 0.75rem; border-radius: 0.5rem; width: auto; }
 
     /* Task / Activity Row Card */
@@ -294,14 +287,14 @@
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      font-weight: 700;
+      font-weight: 600;
       color: var(--main-blue);
       font-size: 1rem;
     }
     .task-type-badge {
       display: inline-block;
       font-size: 0.6875rem;
-      font-weight: 700;
+      font-weight: 600;
       padding: 0.1875rem 0.5rem;
       border-radius: 0.375rem;
       background: #e0f2fe;
@@ -390,7 +383,7 @@
     table.data-table th {
       background: #f1f5f9;
       color: #334155;
-      font-weight: 700;
+      font-weight: 600;
       padding: 0.75rem 0.875rem;
       border-bottom: 1px solid #e2e8f0;
       white-space: nowrap;
@@ -536,10 +529,11 @@
     }
     .stat-card-premium .stat-value {
       font-size: 1.625rem;
-      font-weight: 700;
+      font-weight: 600;
       color: var(--main-blue);
       margin: 0.25rem 0;
       line-height: 1.2;
+      font-variant-numeric: tabular-nums;
     }
     .stat-card-premium .stat-subtext {
       font-size: 0.75rem;
@@ -565,7 +559,7 @@
     }
     .size-summary-title {
       font-size: 1rem;
-      font-weight: 700;
+      font-weight: 600;
       color: var(--main-blue);
       display: flex;
       align-items: center;
@@ -584,14 +578,20 @@
       padding: 0.375rem 0.875rem;
       border-radius: 0.4375rem;
       font-size: 0.75rem;
-      font-weight: 400;
-      color: #64748b;
+      font-weight: 500;
+      color: #526173;
       cursor: pointer;
-      transition: transform 160ms ease, opacity 160ms ease;
+      transition: background-color 160ms ease, color 160ms ease;
     }
-    .size-filter-tab.active {
+    .size-filter-tab:hover {
+      background: rgba(255, 255, 255, 0.7);
+      color: var(--main-blue);
+    }
+    .size-filter-tab.active,
+    .size-filter-tab.active:hover {
       background: white;
       color: var(--main-blue);
+      font-weight: 600;
       box-shadow: 0 0.125rem 0.3125rem rgba(0,0,0,0.08);
     }
     .size-grid {
@@ -618,15 +618,16 @@
       background: #eff6ff;
       color: #1d4ed8;
       border-radius: 1.25rem;
-      font-weight: 700;
+      font-weight: 600;
       font-size: 0.8125rem;
       margin-bottom: 0.375rem;
     }
     .size-count {
       font-size: 1.375rem;
-      font-weight: 700;
-      color: #1e293b;
+      font-weight: 600;
+      color: #0f172a;
       margin-bottom: 0.25rem;
+      font-variant-numeric: tabular-nums;
     }
     .size-detail {
       font-size: 0.6875rem;
@@ -673,14 +674,15 @@
     .activity-dialog-header { margin-bottom: 1rem; }
     .activity-dialog-header h2 { margin: 0; font-size: 1.25rem; }
     .activity-type-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
-    .activity-type-grid button { display: flex; flex-direction: column; text-align: left; gap: .375rem; padding: 1rem; background: #f8fafc; color: #003566; border: 1px solid #cbd5e1; }
-    .activity-type-grid button:hover { background: #eff6ff; }
-    .activity-type-grid span { font-size: .875rem; font-weight: 400; color: #475569; line-height: 1.6; }
+    .activity-type-grid button { display: flex; flex-direction: column; text-align: left; gap: .375rem; padding: 1rem; background: #f8fafc; color: var(--main-blue); border: 1px solid #dce2e8; font-weight: 600; }
+    .activity-type-grid button:hover { background: #f0f6fc; border-color: #94a3b8; }
+    .activity-type-grid strong { font-weight: 600; }
+    .activity-type-grid span { font-size: .875rem; font-weight: 400; color: #526173; line-height: 1.6; }
     .task-card-admin { margin-bottom: 1rem; padding: clamp(.875rem, 2vw, 1.25rem); }
     .task-card-header { align-items: flex-start; flex-wrap: wrap; gap: .75rem; }
     .task-card-title-group { flex-wrap: wrap; overflow-wrap: anywhere; }
     .task-card-header > div:last-child { flex-wrap: wrap; gap: .5rem !important; }
-    .activity-editor > summary { cursor: pointer; font-size: .9375rem; font-weight: 700; padding: .75rem .5rem; color: #003566; border-top: 1px solid #e2e8f0; }
+    .activity-editor > summary { cursor: pointer; font-size: .9375rem; font-weight: 600; padding: .75rem .5rem; color: var(--main-blue); border-top: 1px solid #dce2e8; }
     .activity-editor-body { padding-top: 1rem; }
     .activity-editor label, .activity-editor .upload-btn-label { font-size: .875rem !important; font-weight: 400; }
     .activity-editor .field-row { flex-wrap: wrap; gap: var(--control-gap); }
@@ -719,18 +721,19 @@
       min-height: 2.9375rem;
       min-width: 2.9375rem;
       padding: 0.5rem 0.875rem;
-      border-radius: 0.5rem;
+      border-radius: 0.6rem;
       font-size: 0.8125rem;
-      font-weight: 400;
+      font-weight: 500;
       text-decoration: none;
       touch-action: manipulation;
       user-select: none;
       -webkit-tap-highlight-color: transparent;
-      transition: background 0.15s ease, border-color 0.15s ease;
+      transition: background-color 0.16s ease, border-color 0.16s ease;
     }
     .checkin-map-link:hover,
     .checkin-action-link:hover {
       background: #e2e8f0 !important;
+      border-color: #94a3b8 !important;
     }
 
     .checkin-summary-grid {
@@ -741,11 +744,11 @@
     }
     .checkin-summary-card {
       background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.875rem;
+      border: 1px solid #dce2e8;
+      border-radius: 0.75rem;
       padding: 1rem 1.125rem;
       min-width: 0;
-      box-shadow: 0 0.125rem 0.375rem rgba(0, 0, 0, 0.03);
+      box-shadow: 0 0.0625rem 0.1875rem rgba(15, 23, 42, 0.05);
       border-left: 0.25rem solid var(--main-blue);
     }
     .checkin-summary-card.is-ontime { border-left-color: #10b981; }
@@ -761,11 +764,12 @@
     }
     .checkin-summary-value {
       font-size: 1.625rem;
-      font-weight: 700;
+      font-weight: 600;
       line-height: 1.25;
       letter-spacing: normal;
       margin-top: 0.25rem;
       color: var(--main-blue);
+      font-variant-numeric: tabular-nums;
     }
     .checkin-summary-card.is-ontime .checkin-summary-value { color: #15803d; }
     .checkin-summary-card.is-late .checkin-summary-value { color: #b45309; }
@@ -782,43 +786,43 @@
       padding: 0.25rem 0.625rem;
       border-radius: 0.5rem;
       font-size: 0.75rem;
-      font-weight: 700;
+      font-weight: 600;
       line-height: 1.4;
       letter-spacing: normal;
       white-space: nowrap;
     }
     .checkin-badge-ontime {
-      background: #dcfce7;
-      color: #15803d;
-      border: 1px solid #bbf7d0;
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
     }
     .checkin-badge-late {
-      background: #fef3c7;
-      color: #b45309;
+      background: #fffbeb;
+      color: #92400e;
       border: 1px solid #fde68a;
     }
     .checkin-badge-absent {
-      background: #fee2e2;
-      color: #dc2626;
+      background: #fef2f2;
+      color: #991b1b;
       border: 1px solid #fecaca;
     }
     .checkin-badge-manual {
-      background: #eff6ff;
-      color: #1d4ed8;
-      border: 1px solid #bfdbfe;
-      font-weight: 400;
+      background: #f0f6fc;
+      color: #133e87;
+      border: 1px solid #cbd9eb;
+      font-weight: 500;
     }
     .checkin-badge-geo {
       background: #f1f5f9;
       color: #334155;
-      border: 1px solid #cbd5e1;
+      border: 1px solid #dce2e8;
       font-weight: 400;
     }
 
     .checkin-section-heading {
       color: var(--main-blue);
       font-size: 1rem;
-      font-weight: 700;
+      font-weight: 600;
       line-height: 1.3;
       letter-spacing: normal;
       margin: 1.25rem 0 0.75rem 0;

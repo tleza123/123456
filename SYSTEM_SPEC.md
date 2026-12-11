@@ -32,7 +32,7 @@
 ### 1.1 เทคโนโลยีหลัก (Tech Stack & Core Runtime)
 - **Frontend Architecture**: Single Page Web Application (Vanilla HTML5, Vanilla CSS3, Vanilla JavaScript ES6+) ทำงานได้โดยไม่ต้องผ่าน Bundler หรือ Node.js Runtime ขณะเปิดใช้งานจริง
 - **Styling Architecture**: Vanilla CSS Custom Properties (CSS Variables Design Tokens) รองรับการแสดงผลแบบ Fluid Responsive และ Dark Theme สำหรับหลังบ้าน
-- **Typography Engine**: ฟอนต์ **Ekkamai New** (Regular 400 และ Bold 700) ผ่าน `@font-face` ภายในเครื่อง (WOFF2) ร่วมกับ **Prompt** และ sans-serif เป็น fallback โดยไม่โหลด Google Fonts CDN
+- **Typography Engine**: ฟอนต์ **Inter** (Variable 100–900) ร่วมกับ **IBM Plex Sans Thai** (400 Regular, 500 Medium และ 600 SemiBold) ผ่าน `@font-face` ภายในเครื่องแบบ WOFF2 พร้อม `font-synthesis: none` และ `tabular-nums` โดยมี `system-ui, -apple-system, sans-serif` เป็น fallback โดยไม่โหลด Google Fonts CDN
 - **Database & Identity**:
   - Firebase Client SDK (Compat v10.12.0): `firebase-app-compat.js` และ `firebase-firestore-compat.js`
   - Offline Persistence: เปิดใช้งาน `db.enablePersistence({ synchronizeTabs: true })` เพื่อลดเวลาอ่านข้อมูลซ้ำและรองรับการใช้งานออฟไลน์/เน็ตช้า โดยไม่รับรองเวลาโหลด 0 ms
@@ -211,7 +211,7 @@
 
 ## 5. มาตรฐานประสิทธิภาพและส่วนต่อประสาน (UI/UX Performance Standards)
 1. **Typography & Anti-GPU-Blur**:
-   - ใช้ฟอนต์ **Ekkamai New** ทั่วทั้งระบบ โดยไม่มีการใช้ `translateZ(0)` หรือ `will-change: transform` บนองค์ประกอบข้อความ เพื่อให้ตัวอักษรคมชัดสูงสุด 100%
+   - ใช้ฟอนต์ **Inter** และ **IBM Plex Sans Thai** แบบ local WOFF2 ทั่วทั้งระบบ พร้อม `font-synthesis: none` โดยไม่มีการใช้ `translateZ(0)` หรือ `will-change: transform` บนองค์ประกอบข้อความ เพื่อให้ตัวอักษรคมชัดสูงสุด 100%
 2. **Natural Aspect Ratio Image Preview**:
    - แสดงผลภาพตัวอย่างสินค้า เสื้อช็อป กิจกรรม สลิป และรูปภาพแนบตามสัดส่วนและขนาดจริงของรูปที่อัปโหลด (Natural Aspect Ratio) โดยไม่บังคับครอบตัด 1:1 เพื่อให้เห็นภาพจริงครบถ้วนสมบูรณ์ (`height: auto; max-width: 100%; object-fit: contain;`)
 3. **Responsive Scaling & Ergonomics**:

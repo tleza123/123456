@@ -2512,13 +2512,8 @@ function renderCheckinConfirmed(box, task, rec) {
   var methodRow = '';
   if (rec.isManual) {
     methodRow = '<div class="checkin-confirmed-item"><span class="checkin-meta-label">วิธีเช็คชื่อ</span><span class="checkin-meta-value">แอดมินเช็คให้</span></div>';
-  } else {
-    if (rec.distance !== null && rec.distance !== undefined && Number.isFinite(Number(rec.distance))) {
-      methodRow += '<div class="checkin-confirmed-item"><span class="checkin-meta-label">ระยะห่างจากจุดเช็คชื่อ</span><span class="checkin-meta-value">' + escapeHtml(String(Number(rec.distance))) + ' เมตร</span></div>';
-    }
-    if (rec.accuracy !== null && rec.accuracy !== undefined && Number.isFinite(Number(rec.accuracy))) {
-      methodRow += '<div class="checkin-confirmed-item"><span class="checkin-meta-label">ความแม่นยำ GPS</span><span class="checkin-meta-value">' + escapeHtml(String(Number(rec.accuracy))) + ' เมตร</span></div>';
-    }
+  } else if (rec.distance !== null && rec.distance !== undefined && Number.isFinite(Number(rec.distance))) {
+    methodRow = '<div class="checkin-confirmed-item"><span class="checkin-meta-label">ระยะห่างจากจุดเช็คชื่อ</span><span class="checkin-meta-value">' + escapeHtml(String(Number(rec.distance))) + ' เมตร</span></div>';
   }
 
   box.innerHTML = '<div class="checkin-confirmed-card">' +
@@ -2560,17 +2555,12 @@ function renderCheckinWindowNotice(box, task, win) {
   }
 }
 
-function renderCheckinMeterHtml(distance, radius, accuracy, maxAcc) {
+function renderCheckinMeterHtml(distance, radius) {
   var distOk = distance <= radius;
-  var accOk = accuracy <= maxAcc;
   return '<div class="checkin-meter">' +
     '<div class="checkin-meter-item">' +
-      '<span class="checkin-meter-label">ระยะห่าง</span>' +
+      '<span class="checkin-meter-label">ระยะห่างจากจุดเช็คชื่อ</span>' +
       '<span class="checkin-meter-val ' + (distOk ? 'is-ok' : 'is-bad') + '">' + escapeHtml(String(distance)) + ' ม. / ' + escapeHtml(String(radius)) + ' ม.</span>' +
-    '</div>' +
-    '<div class="checkin-meter-item">' +
-      '<span class="checkin-meter-label">ความแม่นยำ GPS</span>' +
-      '<span class="checkin-meter-val ' + (accOk ? 'is-ok' : 'is-bad') + '">' + escapeHtml(String(accuracy)) + ' ม. / ' + escapeHtml(String(maxAcc)) + ' ม.</span>' +
     '</div>' +
   '</div>';
 }
@@ -2582,10 +2572,9 @@ function renderCheckinFlow(box, task) {
   if (!hasFreshLoc) st.location = null;
 
   var radius = Number(task.checkinRadius) || 100;
-  var maxAcc = Number(task.checkinMaxAccuracy) || 100;
 
   var initialLocHtml = hasFreshLoc
-    ? renderCheckinMeterHtml(st.location.distance, radius, st.location.accuracy, maxAcc) +
+    ? renderCheckinMeterHtml(st.location.distance, radius) +
       '<div class="checkin-status ok">' + Icons.check + ' อยู่ในพื้นที่เช็คชื่อแล้ว</div>'
     : '';
 
@@ -2593,16 +2582,16 @@ function renderCheckinFlow(box, task) {
   var photoDims = hasPhoto ? DE06.dimensions(st.photo.width, st.photo.height) : '';
 
   box.innerHTML = '' +
-    '<div class="checkin-step">' +
-      '<div class="checkin-step-header"><span class="checkin-step-num">1</span><span class="checkin-step-title">ตรวจสอบตำแหน่ง</span></div>' +
+    '<div id="checkin-step-1-' + id + '" class="checkin-step' + (hasFreshLoc ? ' is-complete' : '') + '">' +
+      '<div class="checkin-step-header"><span id="checkin-step-num-1-' + id + '" class="checkin-step-num">' + (hasFreshLoc ? Icons.check : '1') + '</span><span class="checkin-step-title">ตรวจสอบตำแหน่ง</span></div>' +
       '<button type="button" id="checkin-loc-btn-' + id + '" class="checkin-action-btn" onclick="locateForCheckin(' + DE06.arg(task.id) + ')">' +
         Icons.mapPin + ' <span>' + (hasFreshLoc ? 'ตรวจสอบตำแหน่งอีกครั้ง' : 'ตรวจสอบตำแหน่ง') + '</span>' +
       '</button>' +
       '<div id="checkin-loc-status-' + id + '" class="checkin-feedback" aria-live="polite">' + initialLocHtml + '</div>' +
     '</div>' +
 
-    '<div class="checkin-step">' +
-      '<div class="checkin-step-header"><span class="checkin-step-num">2</span><span class="checkin-step-title">แนบรูปยืนยันตัวตน</span></div>' +
+    '<div id="checkin-step-2-' + id + '" class="checkin-step' + (hasPhoto ? ' is-complete' : '') + '">' +
+      '<div class="checkin-step-header"><span id="checkin-step-num-2-' + id + '" class="checkin-step-num">' + (hasPhoto ? Icons.check : '2') + '</span><span class="checkin-step-title">แนบรูปยืนยันตัวตน</span></div>' +
       '<label class="checkin-upload-label" for="checkin-file-' + id + '" tabindex="0" role="button">' +
         Icons.camera + ' <span>เลือกรูปหรือถ่ายภาพ</span>' +
       '</label>' +
@@ -2614,7 +2603,7 @@ function renderCheckinFlow(box, task) {
       '</div>' +
     '</div>' +
 
-    '<div class="checkin-step">' +
+    '<div id="checkin-step-3-' + id + '" class="checkin-step">' +
       '<div class="checkin-step-header"><span class="checkin-step-num">3</span><span class="checkin-step-title">ยืนยันเช็คชื่อ</span></div>' +
       '<button type="button" id="btn-checkin-submit-' + id + '" class="btn-success checkin-submit-btn" onclick="submitCheckin(' + DE06.arg(task.id) + ')" disabled>' +
         Icons.check + ' <span>ยืนยันเช็คชื่อ</span>' +
@@ -2627,11 +2616,21 @@ function renderCheckinFlow(box, task) {
 
 function updateCheckinSubmitState(actId) {
   var btn = document.getElementById('btn-checkin-submit-' + actId);
-  if (!btn) return;
   var st = checkinState[actId];
   var locValid = !!(st && st.studentId === currentStudentId && st.location && (Date.now() - st.location.fetchedAt <= CHECKIN_LOCATION_TTL_MS));
   var photoValid = !!(st && st.studentId === currentStudentId && st.photo && st.photo.dataUrl);
-  btn.disabled = !(locValid && photoValid && !st.locating && !st.submitting);
+
+  var step1 = document.getElementById('checkin-step-1-' + actId);
+  var step1Num = document.getElementById('checkin-step-num-1-' + actId);
+  if (step1) step1.classList.toggle('is-complete', locValid);
+  if (step1Num) step1Num.innerHTML = locValid ? Icons.check : '1';
+
+  var step2 = document.getElementById('checkin-step-2-' + actId);
+  var step2Num = document.getElementById('checkin-step-num-2-' + actId);
+  if (step2) step2.classList.toggle('is-complete', photoValid);
+  if (step2Num) step2Num.innerHTML = photoValid ? Icons.check : '2';
+
+  if (btn) btn.disabled = !(locValid && photoValid && !st.locating && !st.submitting);
 }
 
 function locateForCheckin(actId) {
@@ -2670,7 +2669,6 @@ function locateForCheckin(actId) {
   updateCheckinSubmitState(actId);
 
   var radius = Number(task.checkinRadius) || 100;
-  var maxAcc = Number(task.checkinMaxAccuracy) || 100;
   var targetLat = Number(task.checkinLat);
   var targetLng = Number(task.checkinLng);
 
@@ -2693,7 +2691,7 @@ function locateForCheckin(actId) {
       var lng = Number(coords.longitude);
       var rawAcc = Number(coords.accuracy);
 
-      if (!DE06.geo.valid(lat, lng) || !Number.isFinite(rawAcc)) {
+      if (!DE06.geo.valid(lat, lng)) {
         st.location = null;
         if (el) el.innerHTML = '<div class="checkin-status error">พิกัดที่ได้รับไม่ถูกต้อง กรุณาลองตรวจสอบตำแหน่งอีกครั้ง</div>';
         updateCheckinSubmitState(actId);
@@ -2709,15 +2707,10 @@ function locateForCheckin(actId) {
       }
 
       var distance = Math.round(rawDist * 10) / 10;
-      var accuracy = Math.round(rawAcc * 10) / 10;
-      var meterHtml = renderCheckinMeterHtml(distance, radius, accuracy, maxAcc);
+      var accuracy = Number.isFinite(rawAcc) ? Math.round(rawAcc * 10) / 10 : null;
+      var meterHtml = renderCheckinMeterHtml(distance, radius);
 
-      if (rawAcc > maxAcc) {
-        st.location = null;
-        if (el) {
-          el.innerHTML = meterHtml + '<div class="checkin-status warn">ความแม่นยำ GPS ต่ำกว่าเกณฑ์ ต้องไม่เกิน ' + escapeHtml(String(maxAcc)) + ' เมตร กรุณารอสัญญาณนิ่งแล้วลองใหม่</div>';
-        }
-      } else if (rawDist > radius) {
+      if (rawDist > radius) {
         st.location = null;
         var outsideBy = Math.max(0.1, Math.round((rawDist - radius) * 10) / 10);
         if (el) {
@@ -2913,7 +2906,7 @@ async function submitCheckin(actId) {
       status: status,
       lat: st.location.lat,
       lng: st.location.lng,
-      accuracy: Math.round(st.location.accuracy * 10) / 10,
+      accuracy: Number.isFinite(st.location.accuracy) ? Math.round(st.location.accuracy * 10) / 10 : null,
       distance: Math.round(st.location.distance * 10) / 10,
       deviceId: deviceId,
       isManual: false,
