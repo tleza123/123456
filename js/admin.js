@@ -107,9 +107,21 @@
     DE06.session.setItem('de06_admin_name', currentAdminName);
   }
 
+  async function readAdminConfigDoc() {
+    try {
+      return await db.collection('config').doc('main').get({ source: 'server' });
+    } catch (err) {
+      const msg = String((err && err.message) || '');
+      if ((err && err.code === 'unavailable') || /Failed to get document from server|offline/i.test(msg)) {
+        return await db.collection('config').doc('main').get();
+      }
+      throw err;
+    }
+  }
+
   async function attemptAutoLogin() {
     try {
-      const configDoc = await db.collection('config').doc('main').get({ source: 'server' });
+      const configDoc = await readAdminConfigDoc();
       if (configDoc.exists) {
         appConfig = configDoc.data() || {};
       }
@@ -160,7 +172,7 @@
     try {
       const credential = document.getElementById('adminLoginInput').value.trim();
       if (!credential) { msgEl.textContent = 'กรุณากรอกรหัสนักศึกษา'; return; }
-      const configDoc = await db.collection('config').doc('main').get({ source: 'server' });
+      const configDoc = await readAdminConfigDoc();
       if (!configDoc.exists) throw new Error('ไม่พบการตั้งค่าสิทธิ์ผู้ดูแล');
       if (configDoc.exists) {
         appConfig = configDoc.data() || {};
@@ -195,7 +207,12 @@
       await loadInitialData();
     } catch(e) {
       console.error(e);
-      msgEl.textContent = 'เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + e.message;
+      const rawMsg = String((e && e.message) || '');
+      if ((e && e.code === 'unavailable') || /Failed to get document from server|offline/i.test(rawMsg)) {
+        msgEl.textContent = 'ไม่สามารถเชื่อมต่อฐานข้อมูลได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง';
+      } else {
+        msgEl.textContent = 'เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + rawMsg;
+      }
     } finally { DE06.unlock('admin:login'); }
   }
 

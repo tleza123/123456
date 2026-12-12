@@ -152,7 +152,17 @@ async function openAdminFromHome(button) {
   if (!identity || !DE06.lock('admin:handoff')) return;
   if (button) button.disabled = true;
   try {
-    var doc = await db.collection('config').doc('main').get({ source: 'server' });
+    var doc;
+    try {
+      doc = await db.collection('config').doc('main').get({ source: 'server' });
+    } catch (serverErr) {
+      var errMsg = String((serverErr && serverErr.message) || '');
+      if ((serverErr && serverErr.code === 'unavailable') || /Failed to get document from server|offline/i.test(errMsg)) {
+        doc = await db.collection('config').doc('main').get();
+      } else {
+        throw serverErr;
+      }
+    }
     var admins = doc.exists && doc.data().ADMIN_STUDENTS;
     if (identity !== currentStudentId) return;
     if (!Array.isArray(admins) || !admins.some(function(admin) { return String(admin.studentId) === identity; })) {
