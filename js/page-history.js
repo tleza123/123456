@@ -74,9 +74,20 @@ function historySubmission(data, source) {
     var image = historyUrl(data.imageUrl);
     if (image) body += '<details><summary>รูปภาพที่แนบ</summary><img loading="lazy" decoding="async" src="' + escapeHtml(image) + '" alt="รูปภาพประกอบความคิดเห็น"></details>';
   } else if (type === 'registration') {
-    var groupLine = data.regGroup && data.regGroup.name
-      ? '<p>กลุ่ม: ' + (typeof DE06 !== 'undefined' && DE06.registration ? DE06.registration.groupIcon(data.regGroup, 16) + ' ' : '') + '<b>' + historyText(data.regGroup.name) + '</b></p>'
-      : '';
+    var groupLine = '';
+    if (data.regGroup && (data.regGroup.name || data.regGroup.shape)) {
+      var gDisp = task && ['both', 'icon', 'text'].includes(task.regGroupDisplay) ? task.regGroupDisplay : 'both';
+      var gShowIcon = gDisp !== 'text' && typeof DE06 !== 'undefined' && DE06.registration;
+      var gName = String(data.regGroup.name || '').trim();
+      var gShowText = gDisp !== 'icon' && !!gName;
+      if (gShowIcon || gShowText) {
+        groupLine = '<p>' +
+          (gShowIcon ? DE06.registration.groupIcon(data.regGroup, gShowText ? 16 : 22) : '') +
+          (gShowIcon && gShowText ? ' ' : '') +
+          (gShowText ? '<b>' + historyText(gName) + '</b>' : '') +
+        '</p>';
+      }
+    }
     body = '<p>หมายเลขลงทะเบียน: <b>' + historyText(data.regCode || String(data.regNumber || '-')) + '</b></p>' +
       groupLine +
       '<p>สถานะเช็คอิน: ' + (data.checkedIn ? 'เช็คอินแล้ว' + (data.checkedInAt ? ' · ' + historyText(data.checkedInAt) : '') : 'ยังไม่เช็คอิน') + '</p>';

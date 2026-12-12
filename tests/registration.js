@@ -155,4 +155,18 @@ const lockedOnlyAct = { ...randAct, regGroupMode: 'locked' };
 assert.strictEqual(registration.assignGroup(lockedOnlyAct, 1, '66000001', {}), null);
 assert.strictEqual(registration.assignGroup(lockedOnlyAct, 1, '66000099', {}).group.name, 'หัวใจแดง');
 
+// Icon-only display allows blank group names and uses groupLabel fallback
+const iconOnlyAct = {
+  regGroupEnabled: true,
+  regGroupDisplay: 'icon',
+  regGroupMode: 'sequential',
+  regStartNum: 1,
+  regGroups: [{ name: '', shape: 'heart', color: '#dc2626' }, { name: '', shape: 'star', color: '#2563eb' }]
+};
+assert.strictEqual(registration.groups(iconOnlyAct).length, 2);
+const iconPick = registration.assignGroup(iconOnlyAct, 1, '66000001', {});
+assert.strictEqual(iconPick.group.name, '');
+assert.strictEqual(iconPick.group.shape, 'heart');
+assert.strictEqual(registration.groupLabel(iconPick.group, 0), 'หัวใจ 1');
+
 console.log('ALL REGISTRATION UNIT TESTS PASSED!');

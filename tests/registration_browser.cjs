@@ -467,6 +467,8 @@ async function setupPage(browser, initPayload) {
     await regCard.locator('input[aria-label="ละติจูด"]').fill(String(TARGET_LAT));
     await regCard.locator('input[aria-label="ลองจิจูด"]').fill(String(TARGET_LNG));
     await adminPage.locator('#reg-group-enabled-' + newIdx).check();
+    await regCard.locator('input[aria-label="ชื่อกลุ่มที่ 1"]').fill('ทีม A');
+    await regCard.locator('input[aria-label="ชื่อกลุ่มที่ 2"]').fill('ทีม B');
     await regCard.locator('input[aria-label="รหัสนักศึกษาที่ล็อกเข้ากลุ่มที่ 1"]').fill('66000001');
     await regCard.locator('input[aria-label="รหัสนักศึกษาที่ล็อกเข้ากลุ่มที่ 2"]').fill('66000001');
     const dupLockCheck = await adminPage.evaluate(async () => {
@@ -479,6 +481,7 @@ async function setupPage(browser, initPayload) {
     assert(dupLockCheck.noWrites && dupLockCheck.msg.includes('ล็อกซ้ำ'), 'Expected duplicate lock ID error, got: ' + dupLockCheck.msg);
     await regCard.locator('input[aria-label="รหัสนักศึกษาที่ล็อกเข้ากลุ่มที่ 2"]').fill('66000002');
     await adminPage.locator('#reg-group-mode-' + newIdx).selectOption('random');
+    await adminPage.locator('#reg-group-display-' + newIdx).selectOption('icon');
     const previewText = await adminPage.locator('#reg-preview-' + newIdx).textContent();
     assert(previewText.includes('CAMP-050') && previewText.includes('CAMP-055') && previewText.includes('6 ที่นั่ง'), 'Unexpected preview: ' + previewText);
 
@@ -541,7 +544,7 @@ async function setupPage(browser, initPayload) {
     const st1Code = (await st1Page.locator('#reg-box-reg-main .reg-code-display').textContent()).trim();
     assert.strictEqual(st1Code, 'DE-010');
     const st1Group = (await st1Page.locator('#reg-box-reg-main .reg-group-badge').textContent()).trim();
-    assert(st1Group.includes('หัวใจแดง'), 'Expected Student 1 group หัวใจแดง, got: ' + st1Group);
+    assert.strictEqual(st1Group, 'หัวใจแดง', 'Expected exact group text without auto กลุ่ม prefix, got: ' + st1Group);
 
     // Check responsive layout on mobile 390x844 and desktop 1280x800
     const deskOverflow = await st1Page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
@@ -611,7 +614,7 @@ async function setupPage(browser, initPayload) {
     await st2Page.waitForSelector('#reg-box-reg-main .reg-code-display');
     assert.strictEqual((await st2Page.locator('#reg-box-reg-main .reg-code-display').textContent()).trim(), 'DE-011');
     const st2Group = (await st2Page.locator('#reg-box-reg-main .reg-group-badge').textContent()).trim();
-    assert(st2Group.includes('หัวใจน้ำเงิน'), 'Expected Student 2 group หัวใจน้ำเงิน, got: ' + st2Group);
+    assert.strictEqual(st2Group, 'หัวใจน้ำเงิน', 'Expected exact group text without auto กลุ่ม prefix, got: ' + st2Group);
 
     // Geo check-in test on reg-geo: register first, outside radius fails, inside succeeds
     await st2Page.goto(baseUrl + '/activity.html?id=reg-geo');

@@ -416,7 +416,8 @@
     },
     groups(act) {
       if (!act || !act.regGroupEnabled || !Array.isArray(act.regGroups)) return [];
-      return act.regGroups.filter(g => g && String(g.name || '').trim());
+      const iconOnly = act.regGroupDisplay === 'icon';
+      return act.regGroups.filter(g => g && (iconOnly || String(g.name || '').trim()));
     },
     parseLockedIds(val) {
       const raw = Array.isArray(val) ? val : String(val || '').split(/[\s,;\n]+/);
@@ -424,10 +425,17 @@
     },
     sanitizeGroup(g) {
       return {
-        name: String(g.name).trim(),
-        shape: registration.shapes[g.shape] ? g.shape : 'heart',
-        color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : '#133e87'
+        name: String((g && g.name) || '').trim(),
+        shape: registration.shapes[g && g.shape] ? g.shape : 'heart',
+        color: /^#[0-9a-f]{6}$/i.test(g && g.color) ? g.color : '#133e87'
       };
+    },
+    groupLabel(g, fallbackIdx) {
+      const n = String((g && g.name) || '').trim();
+      if (n) return n;
+      const shapeNames = { heart: 'หัวใจ', star: 'ดาว', circle: 'วงกลม', square: 'สี่เหลี่ยม', triangle: 'สามเหลี่ยม', diamond: 'ข้าวหลามตัด' };
+      const sh = (g && shapeNames[g.shape]) || 'สัญลักษณ์';
+      return fallbackIdx != null ? sh + ' ' + (fallbackIdx + 1) : sh;
     },
     groupFor(act, num) {
       const list = registration.groups(act);
