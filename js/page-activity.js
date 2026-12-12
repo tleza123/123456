@@ -3117,6 +3117,62 @@ async function submitRegistrationCheckin(actId) {
   }
 }
 
+function getActivityShareUrl(actId) {
+  var id = String(actId || '').trim();
+  if (!id) return '';
+  var base = (typeof location !== 'undefined' && location.origin && location.origin !== 'null')
+    ? (location.origin + location.pathname.replace(/[^/]*$/, ''))
+    : 'https://de06.space/';
+  return base + 'activity.html?id=' + encodeURIComponent(id);
+}
+
+async function shareCurrentActivityLink(btn) {
+  var actId = getRequestedActivityId();
+  var url = getActivityShareUrl(actId);
+  if (!url) return;
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  var title = (task && stripEmojis(task.title || '').trim()) || 'DIGITAL ENTREPRENEUR';
+  var defaultHtml = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg><span>แชร์ลิงก์</span>';
+
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title: title, url: url });
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+
+  var copied = false;
+  if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(url);
+      copied = true;
+    } catch (e) {}
+  }
+  if (!copied && typeof document !== 'undefined') {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = url;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      copied = document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch (e) {}
+  }
+
+  if (copied && btn) {
+    btn.innerHTML = Icons.check + '<span>คัดลอกลิงก์แล้ว</span>';
+    clearTimeout(btn._shareTimer);
+    btn._shareTimer = setTimeout(function() { btn.innerHTML = defaultHtml; }, 2200);
+  } else if (!copied && typeof prompt === 'function') {
+    prompt('คัดลอกลิงก์กิจกรรม', url);
+  }
+}
+
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('pageshow', function(e) {
     if (!e || !e.persisted || !currentStudentId || typeof getRequestedActivityId !== 'function') return;

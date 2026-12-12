@@ -536,9 +536,25 @@ async function setupPage(browser, initPayload) {
     });
     assert.strictEqual(await st1Page.locator('#btn-reg-submit-reg-before').count(), 0);
 
-    // 2C. Student 1 registers on reg-main -> DE-010, then self-checks in (no geo)
+    // 2C. Student 1 registers on reg-main -> DE-010, verifies share link button & direct deep-link login, then self-checks in
     await st1Page.goto(baseUrl + '/activity.html?id=reg-main');
     await st1Page.waitForSelector('#btn-reg-submit-reg-main');
+    await st1Page.waitForSelector('#btnShareActivity');
+    const sharedUrl = await st1Page.evaluate(() => getActivityShareUrl('reg-main'));
+    assert.strictEqual(sharedUrl, baseUrl + '/activity.html?id=reg-main');
+
+    // Guest opening shared link must log in first and land directly on activity (not home)
+    const { page: shareGuest, errors: shareGuestErrors } = await setupPage(browser, { data: activeDb, studentId: '' });
+    await shareGuest.goto(sharedUrl);
+    await shareGuest.waitForURL(/index\.html\?next=activity\.html%3Fid%3Dreg-main/);
+    await shareGuest.locator('#studentId').fill('66000001');
+    await Promise.all([
+      shareGuest.waitForURL(/activity\.html\?id=reg-main/),
+      shareGuest.locator('#btnLogin').click()
+    ]);
+    await shareGuest.waitForSelector('#btn-reg-submit-reg-main');
+    assert.deepEqual(shareGuestErrors, []);
+    await shareGuest.close();
     await st1Page.locator('#btn-reg-submit-reg-main').click();
     await st1Page.waitForSelector('#reg-box-reg-main .reg-code-display');
     const st1Code = (await st1Page.locator('#reg-box-reg-main .reg-code-display').textContent()).trim();

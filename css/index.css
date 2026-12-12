@@ -147,10 +147,14 @@ p { color: var(--text-body); font-size: 0.9375rem; margin: 0 0 1rem 0; line-heig
 
 .page-topbar {
   display: flex;
-  justify-content: flex-start;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   margin-bottom: 1rem;
 }
-.page-back-btn {
+.page-back-btn,
+.page-share-btn {
   width: auto;
   margin: 0;
   padding: 0.5rem 1rem;
