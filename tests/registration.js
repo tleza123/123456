@@ -101,4 +101,22 @@ assert.strictEqual(registration.checkinWindow(ciAct, tAfter), 'closed');
 assert.strictEqual(registration.checkinWindow({ ...ciAct, active: false }, tMid), 'closed');
 assert.strictEqual(registration.checkinWindow({ active: true, regCheckinEnabled: true }, tMid), 'open');
 
+// 4. groups(), groupFor(), groupIcon()
+const grpAct = {
+  regStartNum: 10,
+  regGroupEnabled: true,
+  regGroups: [
+    { name: 'สีแดง', shape: 'heart', color: '#dc2626' },
+    { name: 'สีน้ำเงิน', shape: 'star', color: '#2563eb' }
+  ]
+};
+assert.strictEqual(registration.groups(grpAct).length, 2);
+assert.strictEqual(registration.groups({ regGroupEnabled: false, regGroups: grpAct.regGroups }).length, 0);
+assert.deepEqual(registration.groupFor(grpAct, 10), { name: 'สีแดง', shape: 'heart', color: '#dc2626' });
+assert.deepEqual(registration.groupFor(grpAct, 11), { name: 'สีน้ำเงิน', shape: 'star', color: '#2563eb' });
+assert.deepEqual(registration.groupFor(grpAct, 12), { name: 'สีแดง', shape: 'heart', color: '#dc2626' });
+assert.strictEqual(registration.groupFor({ regGroupEnabled: false }, 10), null);
+const svgHtml = registration.groupIcon({ shape: 'heart', color: '#dc2626' }, 24);
+assert(svgHtml.includes('<svg') && svgHtml.includes('fill="#dc2626"') && svgHtml.includes('width="24"'));
+
 console.log('ALL REGISTRATION UNIT TESTS PASSED!');

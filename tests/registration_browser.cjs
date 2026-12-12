@@ -36,6 +36,11 @@ function createBaseFixture() {
         regPadDigits: 3,
         regStart: '2020-01-01T08:00',
         regEnd: '2099-12-31T23:59',
+        regGroupEnabled: true,
+        regGroups: [
+          { name: 'หัวใจแดง', shape: 'heart', color: '#dc2626' },
+          { name: 'หัวใจน้ำเงิน', shape: 'heart', color: '#2563eb' }
+        ],
         regCheckinEnabled: true,
         regCheckinStart: '2020-01-01T08:00',
         regCheckinEnd: '2099-12-31T23:59',
@@ -87,6 +92,11 @@ function createBaseFixture() {
         regPadDigits: 2,
         regStart: '2020-01-01T08:00',
         regEnd: '2099-12-31T23:59',
+        regGroupEnabled: true,
+        regGroups: [
+          { name: 'หัวใจแดง', shape: 'heart', color: '#dc2626' },
+          { name: 'หัวใจน้ำเงิน', shape: 'heart', color: '#2563eb' }
+        ],
         regCheckinEnabled: true,
         regCheckinStart: '2020-01-01T08:00',
         regCheckinEnd: '2099-12-31T23:59',
@@ -108,6 +118,11 @@ function createBaseFixture() {
         regPadDigits: 2,
         regStart: '2020-01-01T08:00',
         regEnd: '2099-12-31T23:59',
+        regGroupEnabled: true,
+        regGroups: [
+          { name: 'หัวใจแดง', shape: 'heart', color: '#dc2626' },
+          { name: 'หัวใจน้ำเงิน', shape: 'heart', color: '#2563eb' }
+        ],
         regCheckinEnabled: true,
         regCheckinStart: '2099-01-01T08:00',
         regCheckinEnd: '2099-12-31T23:59',
@@ -509,6 +524,8 @@ async function setupPage(browser, initPayload) {
     await st1Page.waitForSelector('#reg-box-reg-main .reg-code-display');
     const st1Code = (await st1Page.locator('#reg-box-reg-main .reg-code-display').textContent()).trim();
     assert.strictEqual(st1Code, 'DE-010');
+    const st1Group = (await st1Page.locator('#reg-box-reg-main .reg-group-badge').textContent()).trim();
+    assert(st1Group.includes('หัวใจแดง'), 'Expected Student 1 group หัวใจแดง, got: ' + st1Group);
 
     // Check responsive layout on mobile 390x844 and desktop 1280x800
     const deskOverflow = await st1Page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
@@ -577,6 +594,8 @@ async function setupPage(browser, initPayload) {
     await st2Page.locator('#btn-reg-submit-reg-main').click();
     await st2Page.waitForSelector('#reg-box-reg-main .reg-code-display');
     assert.strictEqual((await st2Page.locator('#reg-box-reg-main .reg-code-display').textContent()).trim(), 'DE-011');
+    const st2Group = (await st2Page.locator('#reg-box-reg-main .reg-group-badge').textContent()).trim();
+    assert(st2Group.includes('หัวใจน้ำเงิน'), 'Expected Student 2 group หัวใจน้ำเงิน, got: ' + st2Group);
 
     // Geo check-in test on reg-geo: register first, outside radius fails, inside succeeds
     await st2Page.goto(baseUrl + '/activity.html?id=reg-geo');
@@ -656,12 +675,14 @@ async function setupPage(browser, initPayload) {
       rows: currentLoadedResponses.data
     }));
     assert.strictEqual(csvInfo.type, 'registration');
-    assert.deepEqual(csvInfo.headers, ['เลขลงทะเบียน', 'รหัสนักศึกษา', 'ชื่อ', 'เวลาลงทะเบียน', 'สถานะเช็คอิน', 'เวลาเช็คอิน', 'วิธีเช็คอิน']);
+    assert.deepEqual(csvInfo.headers, ['เลขลงทะเบียน', 'รหัสนักศึกษา', 'ชื่อ', 'เวลาลงทะเบียน', 'สถานะเช็คอิน', 'เวลาเช็คอิน', 'วิธีเช็คอิน', 'กลุ่ม']);
     assert.strictEqual(csvInfo.rows.length, 2);
     assert.strictEqual(csvInfo.rows[0][0], 'DE-010');
     assert.strictEqual(csvInfo.rows[0][4], 'เช็คอินแล้ว');
+    assert.strictEqual(csvInfo.rows[0][7], 'หัวใจแดง');
     assert.strictEqual(csvInfo.rows[1][0], 'DE-011');
     assert.strictEqual(csvInfo.rows[1][4], 'ยังไม่เช็คอิน');
+    assert.strictEqual(csvInfo.rows[1][7], 'หัวใจน้ำเงิน');
 
     // Search filter
     await adminRespPage.locator('#regSearchInput').fill('DE-011');

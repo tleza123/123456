@@ -1344,6 +1344,21 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   word-break: break-word;
   margin-bottom: 0.75rem;
 }
+
+.reg-group-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  margin-bottom: 0.875rem;
+  background: #ffffff;
+  border: 2px solid var(--main-blue);
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
 .reg-seat-row {
   display: flex;
   justify-content: space-between;

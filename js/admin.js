@@ -750,6 +750,14 @@
 
           <div style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid #dce2e8;">
             <label class="form-check-row">
+              <input type="checkbox" id="reg-group-enabled-${index}" ${act.regGroupEnabled ? 'checked' : ''} onchange="toggleRegGroupEnabled(${index}, this.checked)">
+              <span>เปิดระบบจับกลุ่มอัตโนมัติด้วยสัญลักษณ์</span>
+            </label>
+            ${act.regGroupEnabled ? renderRegGroupsEditor(act, index) : ''}
+          </div>
+
+          <div style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid #dce2e8;">
+            <label class="form-check-row">
               <input type="checkbox" id="reg-checkin-enabled-${index}" ${act.regCheckinEnabled ? 'checked' : ''} onchange="appActivities[${index}].regCheckinEnabled=this.checked; markActivityChanges(); document.getElementById('type-config-${index}').innerHTML=renderTypeSpecificControls(appActivities[${index}], ${index})">
               <span>เปิดระบบเช็คอินสำหรับผู้ลงทะเบียนแล้ว</span>
             </label>
@@ -1109,6 +1117,88 @@
     updateCheckinMapLink(index);
   }
 
+  function renderRegGroupsEditor(act, index) {
+    const groups = Array.isArray(act.regGroups) ? act.regGroups : [];
+    const shapeOptions = [
+      ['heart', 'หัวใจ'],
+      ['star', 'ดาว'],
+      ['circle', 'วงกลม'],
+      ['square', 'สี่เหลี่ยม'],
+      ['triangle', 'สามเหลี่ยม'],
+      ['diamond', 'ข้าวหลามตัด']
+    ];
+    const rows = groups.map((g, gIdx) => {
+      const safeShape = (g && g.shape) || 'heart';
+      const safeColor = (g && /^#[0-9a-f]{6}$/i.test(g.color)) ? g.color : '#dc2626';
+      const safeName = (g && g.name) || '';
+      const optsHtml = shapeOptions.map(([val, lbl]) =>
+        `<option value="${val}" ${safeShape === val ? 'selected' : ''}>${lbl}</option>`
+      ).join('');
+      return `
+        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem; padding:0.5rem; margin-top:0.5rem; background:#ffffff; border:1px solid #dce2e8; border-radius:0.5rem;">
+          <span id="reg-group-icon-${index}-${gIdx}" style="display:inline-flex; align-items:center; justify-content:center; width:2rem; height:2rem;">${DE06.registration.groupIcon({ shape: safeShape, color: safeColor }, 24)}</span>
+          <input type="text" aria-label="ชื่อกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeName)}" placeholder="ชื่อกลุ่ม เช่น สีแดง" style="flex:1 1 8rem; min-width:7rem; margin:0;" oninput="updateRegGroupField(${index}, ${gIdx}, 'name', this.value)">
+          <select aria-label="สัญลักษณ์กลุ่มที่ ${gIdx + 1}" style="flex:0 1 7.5rem; margin:0;" onchange="updateRegGroupField(${index}, ${gIdx}, 'shape', this.value)">${optsHtml}</select>
+          <input type="color" aria-label="สีกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeColor)}" style="width:2.75rem; height:2.75rem; padding:0.125rem; margin:0; cursor:pointer;" oninput="updateRegGroupField(${index}, ${gIdx}, 'color', this.value)">
+          <button type="button" class="btn-danger btn-sm" onclick="removeRegGroup(${index}, ${gIdx})" ${groups.length <= 1 ? 'disabled' : ''}>ลบ</button>
+        </div>
+      `;
+    }).join('');
+    return `
+      <div style="margin-top:0.5rem;">
+        ${rows}
+        <button type="button" class="btn-secondary btn-sm" style="margin-top:0.5rem;" onclick="addRegGroup(${index})">+ เพิ่มกลุ่ม</button>
+      </div>
+    `;
+  }
+
+  function toggleRegGroupEnabled(index, enabled) {
+    const act = appActivities[index];
+    if (!act) return;
+    act.regGroupEnabled = !!enabled;
+    if (act.regGroupEnabled && (!Array.isArray(act.regGroups) || act.regGroups.length === 0)) {
+      act.regGroups = [
+        { name: 'กลุ่ม 1', shape: 'heart', color: '#dc2626' },
+        { name: 'กลุ่ม 2', shape: 'heart', color: '#2563eb' }
+      ];
+    }
+    markActivityChanges();
+    const el = document.getElementById('type-config-' + index);
+    if (el) el.innerHTML = renderTypeSpecificControls(act, index);
+  }
+
+  function addRegGroup(index) {
+    const act = appActivities[index];
+    if (!act) return;
+    if (!Array.isArray(act.regGroups)) act.regGroups = [];
+    const palette = ['#dc2626', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#ea580c'];
+    const n = act.regGroups.length;
+    act.regGroups.push({ name: 'กลุ่ม ' + (n + 1), shape: 'heart', color: palette[n % palette.length] });
+    markActivityChanges();
+    const el = document.getElementById('type-config-' + index);
+    if (el) el.innerHTML = renderTypeSpecificControls(act, index);
+  }
+
+  function removeRegGroup(index, gIdx) {
+    const act = appActivities[index];
+    if (!act || !Array.isArray(act.regGroups) || act.regGroups.length <= 1) return;
+    act.regGroups.splice(gIdx, 1);
+    markActivityChanges();
+    const el = document.getElementById('type-config-' + index);
+    if (el) el.innerHTML = renderTypeSpecificControls(act, index);
+  }
+
+  function updateRegGroupField(index, gIdx, field, value) {
+    const act = appActivities[index];
+    if (!act || !Array.isArray(act.regGroups) || !act.regGroups[gIdx]) return;
+    act.regGroups[gIdx][field] = value;
+    markActivityChanges();
+    if (field === 'shape' || field === 'color') {
+      const iconEl = document.getElementById('reg-group-icon-' + index + '-' + gIdx);
+      if (iconEl) iconEl.innerHTML = DE06.registration.groupIcon(act.regGroups[gIdx], 24);
+    }
+  }
+
   function updateRegField(index, field, value) {
     const act = appActivities[index];
     if (!act) return;
@@ -1319,6 +1409,8 @@
       if (a.regPadDigits === undefined || a.regPadDigits === '') a.regPadDigits = 3;
       if (a.regStart === undefined) a.regStart = '';
       if (a.regEnd === undefined) a.regEnd = '';
+      if (a.regGroupEnabled === undefined) a.regGroupEnabled = false;
+      if (!Array.isArray(a.regGroups)) a.regGroups = [];
       if (a.regCheckinEnabled === undefined) a.regCheckinEnabled = false;
       if (a.regCheckinStart === undefined) a.regCheckinStart = '';
       if (a.regCheckinEnd === undefined) a.regCheckinEnd = '';
@@ -1396,6 +1488,8 @@
         regPadDigits: 3,
         regStart: '',
         regEnd: '',
+        regGroupEnabled: false,
+        regGroups: [],
         regCheckinEnabled: false,
         regCheckinStart: '',
         regCheckinEnd: '',
@@ -2425,7 +2519,7 @@
         currentLoadedResponses = {
           type: 'registration',
           activityTitle: activity.title,
-          headers: ['เลขลงทะเบียน', 'รหัสนักศึกษา', 'ชื่อ', 'เวลาลงทะเบียน', 'สถานะเช็คอิน', 'เวลาเช็คอิน', 'วิธีเช็คอิน'],
+          headers: ['เลขลงทะเบียน', 'รหัสนักศึกษา', 'ชื่อ', 'เวลาลงทะเบียน', 'สถานะเช็คอิน', 'เวลาเช็คอิน', 'วิธีเช็คอิน', 'กลุ่ม'],
           data: regList.map(rec => [
             rec.regCode,
             rec.studentId,
@@ -2433,7 +2527,8 @@
             rec.registeredAt || '',
             rec.checkedIn ? 'เช็คอินแล้ว' : 'ยังไม่เช็คอิน',
             rec.checkedIn ? (rec.checkedInAt || '') : '',
-            rec.checkedIn ? (rec.checkedInBy === 'admin' ? 'แอดมินเช็คอิน' : 'ตนเอง') : ''
+            rec.checkedIn ? (rec.checkedInBy === 'admin' ? 'แอดมินเช็คอิน' : 'ตนเอง') : '',
+            rec.regGroup && rec.regGroup.name ? rec.regGroup.name : ''
           ])
         };
 
@@ -2501,12 +2596,16 @@
       if (!query) return true;
       return String(rec.regCode || '').toLowerCase().includes(query)
         || String(rec.studentId || '').toLowerCase().includes(query)
-        || String(rec.studentName || '').toLowerCase().includes(query);
+        || String(rec.studentName || '').toLowerCase().includes(query)
+        || String((rec.regGroup && rec.regGroup.name) || '').toLowerCase().includes(query);
     });
     const actId = currentRegView.actId;
     const rowsHtml = filtered.length === 0
-      ? '<tr><td colspan="7" style="text-align:center; color:#64748b; padding:1.5rem;">' + (query ? 'ไม่พบข้อมูลที่ตรงกับคำค้นหา' : 'ยังไม่มีผู้ลงทะเบียน') + '</td></tr>'
+      ? '<tr><td colspan="8" style="text-align:center; color:#64748b; padding:1.5rem;">' + (query ? 'ไม่พบข้อมูลที่ตรงกับคำค้นหา' : 'ยังไม่มีผู้ลงทะเบียน') + '</td></tr>'
       : filtered.map(rec => {
+          const groupCell = rec.regGroup && rec.regGroup.name
+            ? `<span style="display:inline-flex; align-items:center; gap:0.375rem;">${DE06.registration.groupIcon(rec.regGroup, 18)}<span>${escapeHtml(rec.regGroup.name)}</span></span>`
+            : '-';
           const statusHtml = rec.checkedIn
             ? '<span class="checkin-badge checkin-badge-ontime">เช็คอินแล้ว</span>'
             : '<span class="checkin-badge checkin-badge-late">ยังไม่เช็คอิน</span>';
@@ -2525,6 +2624,7 @@
           return `
             <tr>
               <td><span class="checkin-badge checkin-badge-geo">${escapeHtml(rec.regCode || '-')}</span></td>
+              <td>${groupCell}</td>
               <td><b>${escapeHtml(rec.studentId)}</b></td>
               <td>${escapeHtml(rec.studentName || '-')}</td>
               <td style="color:#64748b; white-space:nowrap;">${escapeHtml(rec.registeredAt || '-')}</td>
@@ -2541,6 +2641,7 @@
           <thead>
             <tr>
               <th>เลขลงทะเบียน</th>
+              <th>กลุ่ม</th>
               <th>รหัสนักศึกษา</th>
               <th>ชื่อ</th>
               <th>เวลาลงทะเบียน</th>
@@ -3701,12 +3802,26 @@
             act.checkinLng = Math.round(lng * 1e6) / 1e6;
             act.checkinRadius = Math.round(radius);
           }
+          const regGroupEnabled = !!act.regGroupEnabled;
+          const cleanGroups = (Array.isArray(act.regGroups) ? act.regGroups : [])
+            .map(g => ({
+              name: String((g && g.name) || '').trim(),
+              shape: (g && DE06.registration.shapes[g.shape]) ? g.shape : 'heart',
+              color: (g && /^#[0-9a-f]{6}$/i.test(g.color)) ? g.color : '#133e87'
+            }))
+            .filter(g => g.name);
+          if (regGroupEnabled && cleanGroups.length === 0) {
+            throw new Error('กรุณากำหนดชื่อกลุ่มอย่างน้อย 1 กลุ่ม สำหรับ ' + act.title);
+          }
+
           act.regPrefix = prefix;
           act.regStartNum = startNum;
           act.regEndNum = endNum;
           act.regPadDigits = padDigits;
           act.regStart = regStartStr;
           act.regEnd = regEndStr;
+          act.regGroupEnabled = regGroupEnabled;
+          act.regGroups = cleanGroups;
           act.regCheckinEnabled = ciEnabled;
           act.regCheckinStart = ciStartStr;
           act.regCheckinEnd = ciEndStr;

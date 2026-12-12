@@ -406,6 +406,33 @@
       if (endMs !== null && nowMs >= endMs) return 'closed';
       return 'open';
     },
+    shapes: {
+      heart: '<path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.5 5c2 0 3.5 1.1 5.5 3.2C14 6.1 15.5 5 17.5 5 21 5 23 8.6 21.6 11.8 19.5 16.4 12 21 12 21z"/>',
+      star: '<path d="M12 2.5l2.9 6.2 6.6.7-5 4.5 1.4 6.6L12 17.2l-5.9 3.3 1.4-6.6-5-4.5 6.6-.7z"/>',
+      circle: '<circle cx="12" cy="12" r="9"/>',
+      square: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/>',
+      triangle: '<path d="M12 3l9.5 17h-19z"/>',
+      diamond: '<path d="M12 2.5l9 9.5-9 9.5-9-9.5z"/>'
+    },
+    groups(act) {
+      if (!act || !act.regGroupEnabled || !Array.isArray(act.regGroups)) return [];
+      return act.regGroups.filter(g => g && String(g.name || '').trim());
+    },
+    groupFor(act, num) {
+      const list = registration.groups(act);
+      const start = Number(act && act.regStartNum);
+      const n = Number(num);
+      if (!list.length || !Number.isFinite(n)) return null;
+      const idx = ((n - (Number.isInteger(start) ? start : 1)) % list.length + list.length) % list.length;
+      const g = list[idx];
+      return { name: String(g.name).trim(), shape: registration.shapes[g.shape] ? g.shape : 'heart', color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : '#133e87' };
+    },
+    groupIcon(group, size = 20) {
+      if (!group) return '';
+      const shape = registration.shapes[group.shape] || registration.shapes.heart;
+      const color = /^#[0-9a-f]{6}$/i.test(group.color) ? group.color : '#133e87';
+      return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="' + color + '" aria-hidden="true" style="vertical-align:middle;flex-shrink:0;">' + shape + '</svg>';
+    },
     checkinWindow(act, nowMs = time.now()) {
       if (!act || !act.regCheckinEnabled) return 'disabled';
       if (act.active === false) return 'closed';

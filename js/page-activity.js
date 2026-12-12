@@ -2797,6 +2797,7 @@ function renderRegistrationPass(box, task, rec) {
     '<div class="reg-pass-card">' +
       '<div class="reg-pass-label">หมายเลขลงทะเบียนของคุณ</div>' +
       '<div class="reg-code-display">' + escapeHtml(codeText) + '</div>' +
+      (rec.regGroup && rec.regGroup.name ? '<div class="reg-group-badge" style="border-color:' + escapeHtml(rec.regGroup.color || '#133e87') + ';">' + DE06.registration.groupIcon(rec.regGroup, 28) + '<span>กลุ่ม ' + escapeHtml(stripEmojis(rec.regGroup.name)) + '</span></div>' : '') +
       '<div class="checkin-confirmed-grid">' +
         '<div class="checkin-confirmed-item"><span class="checkin-meta-label">ผู้ลงทะเบียน</span><span class="checkin-meta-value">' + escapeHtml(stripEmojis(rec.studentName || currentStudentName || '-')) + '</span></div>' +
         '<div class="checkin-confirmed-item"><span class="checkin-meta-label">รหัสนักศึกษา</span><span class="checkin-meta-value">' + escapeHtml(rec.studentId || currentStudentId || '-') + '</span></div>' +
@@ -2952,6 +2953,7 @@ async function submitRegistration(actId) {
         formType: 'registration',
         regNumber: assignedNum,
         regCode: regCode,
+        regGroup: DE06.registration.groupFor(task, assignedNum),
         registeredAt: registeredAt,
         timestamp: serverTs,
         checkedIn: false,
@@ -2978,8 +2980,8 @@ async function submitRegistration(actId) {
     syncRowToMasterSheet(
       task,
       createdRecord.regCode,
-      ['เลขลงทะเบียน', 'รหัสนักศึกษา', 'ชื่อ', 'เวลาลงทะเบียน', 'สถานะเช็คอิน', 'เวลาเช็คอิน', 'วิธีเช็คอิน'],
-      [createdRecord.regCode, identity, studentName || '', registeredAt, 'ยังไม่เช็คอิน', '', '']
+      ['เลขลงทะเบียน', 'รหัสนักศึกษา', 'ชื่อ', 'เวลาลงทะเบียน', 'สถานะเช็คอิน', 'เวลาเช็คอิน', 'วิธีเช็คอิน', 'กลุ่ม'],
+      [createdRecord.regCode, identity, studentName || '', registeredAt, 'ยังไม่เช็คอิน', '', '', createdRecord.regGroup ? createdRecord.regGroup.name : '']
     );
     box = document.getElementById('reg-box-' + actId);
     if (box) renderRegistrationPass(box, task, createdRecord);
@@ -3076,8 +3078,8 @@ async function submitRegistrationCheckin(actId) {
     syncRowToMasterSheet(
       task,
       updatedRecord.regCode || String(updatedRecord.regNumber || identity),
-      ['เลขลงทะเบียน', 'รหัสนักศึกษา', 'ชื่อ', 'เวลาลงทะเบียน', 'สถานะเช็คอิน', 'เวลาเช็คอิน', 'วิธีเช็คอิน'],
-      [updatedRecord.regCode || '', identity, updatedRecord.studentName || currentStudentName || '', updatedRecord.registeredAt || '', 'เช็คอินแล้ว', checkedInAt, 'ตนเอง']
+      ['เลขลงทะเบียน', 'รหัสนักศึกษา', 'ชื่อ', 'เวลาลงทะเบียน', 'สถานะเช็คอิน', 'เวลาเช็คอิน', 'วิธีเช็คอิน', 'กลุ่ม'],
+      [updatedRecord.regCode || '', identity, updatedRecord.studentName || currentStudentName || '', updatedRecord.registeredAt || '', 'เช็คอินแล้ว', checkedInAt, 'ตนเอง', updatedRecord.regGroup ? updatedRecord.regGroup.name : '']
     );
     box = document.getElementById('reg-box-' + actId);
     if (box) renderRegistrationPass(box, task, updatedRecord);
