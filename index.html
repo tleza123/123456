@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#133e87">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="media/apple-touch-icon.png">
   <title>DIGITAL ENTREPRENEUR</title>
   <meta name="description" content="DIGITAL ENTREPRENEUR">
   <meta property="og:type" content="website">
@@ -20,18 +24,14 @@
   <meta name="twitter:description" content="DIGITAL ENTREPRENEUR">
   <meta name="twitter:image" content="https://de06.space/media/og-image.png">
 
-  <!-- Resource Hints for Ultra-Fast Loading -->
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
   <link rel="dns-prefetch" href="https://script.google.com">
 
-  <!-- Local WOFF2 Font Preload -->
   <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/ibm-plex-sans-thai-thai-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/ibm-plex-sans-thai-thai-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 
-
-  <!-- Firebase SDK (compat CDN) -->
   <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
   <script defer src="js/runtime.js"></script>
@@ -48,7 +48,6 @@
   <div class="loading-status" id="loading-status">กำลังเชื่อมต่อ Firebase...</div>
 </div>
 
-<!-- Image Lightbox Modal -->
 <div id="lightboxOverlay" class="lightbox-overlay" onclick="closeLightbox()">
   <img id="lightboxImage" class="lightbox-content" src="" alt="Full view" loading="lazy" onclick="event.stopPropagation()">
 </div>
@@ -56,48 +55,44 @@
 <div class="container" id="main-container">
   <div id="configuration-status" class="data-status" role="status" aria-live="polite"></div>
 
-  <!-- 1. LOGIN SECTION -->
-  <div id="login-section" class="section active" style="max-width: 30rem; margin: 0 auto;">
-    <div class="header-badge">DIGITAL ENTREPRENEUR รุ่น 06</div>
-    <h2>เข้าสู่ระบบนักศึกษา</h2>
-    <p>สาขาวิชาผู้ประกอบการดิจิทัล</p>
-    <div style="text-align: left; margin-top: 1.25rem;">
-      <label style="font-size: 0.8125rem; font-weight: 400; color: var(--text-main); margin-left: 0.25rem;">รหัสนักศึกษา</label>
+  <div id="login-section" class="section active" style="max-width: 28rem; margin: 0 auto;">
+    <h2 style="margin: 0 0 0.375rem 0;">เข้าสู่ระบบนักศึกษา</h2>
+    <p style="margin: 0; color: var(--text-muted);">สาขาวิชาผู้ประกอบการดิจิทัล รุ่น 06</p>
+    <div style="text-align: left; margin-top: 1.5rem;">
+      <label for="studentId" style="font-size: 0.875rem; font-weight: 500; color: var(--text-main); display: block; margin-bottom: 0.375rem;">รหัสนักศึกษา</label>
       <input type="text" id="studentId" placeholder="เช่น 693210000-6" autocomplete="username" onkeypress="if(event.key==='Enter') checkStudent()">
     </div>
     <button id="btnLogin" onclick="checkStudent()">เข้าสู่ระบบ →</button>
     <div id="loginError" class="error"></div>
   </div>
 
-  <!-- 2. HOME SECTION -->
   <div id="home-section" class="section">
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 1rem;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.75rem; border-bottom: 1px solid #dce2e8; padding-bottom: 1rem;">
       <div style="text-align: left;">
-        <div class="header-badge" style="margin-bottom: 0.5rem;">DIGITAL ENTREPRENEUR 06</div>
         <h2 style="color: var(--main-blue); margin: 0; font-size: 1.375rem;">ยินดีต้อนรับ, <span id="homeStudentName"></span></h2>
-        <p style="margin: 0.25rem 0 0 0; font-size: 0.8125rem; color: var(--text-muted);">ระบบสารสนเทศและกิจกรรมสาขาวิชา</p>
+        <p style="margin: 0.25rem 0 0 0; font-size: 0.875rem; color: var(--text-muted);">ระบบสารสนเทศและกิจกรรมสาขาวิชา DE 06</p>
       </div>
       <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-        <button class="btn-secondary" onclick="viewMyBooking()" style="width: auto; padding: 0.5rem 1rem; font-size: 0.8125rem; margin: 0; display: inline-flex; align-items: center; gap: 0.375rem;">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        <button class="btn-secondary" onclick="viewMyBooking()" style="width: auto; padding: 0.5rem 1rem; font-size: 0.875rem; margin: 0; display: inline-flex; align-items: center; gap: 0.375rem;">
+          <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
           ประวัติการใช้งาน
         </button>
-        <button class="btn-secondary" onclick="logout()" style="width: auto; padding: 0.5rem 0.875rem; font-size: 0.8125rem; margin: 0; color: #dc2626 !important; border-color: #fecaca !important; background: #fef2f2 !important; display: inline-flex; align-items: center; gap: 0.25rem;">
+        <button class="btn-secondary" onclick="logout()" style="width: auto; padding: 0.5rem 0.875rem; font-size: 0.875rem; margin: 0; color: #dc2626 !important; border-color: #fecaca !important; background: #fef2f2 !important; display: inline-flex; align-items: center; gap: 0.25rem;">
           ออกจากระบบ
         </button>
       </div>
     </div>
 
-    <!-- Dynamic Home Announcement Banner -->
     <div id="home-announcement-container"></div>
+    <div id="home-pwa-bar"></div>
 
     <div style="text-align: left; margin-bottom: 1rem;" id="activitiesHeadingWrapper">
-      <h3 style="font-size: 1.125rem; border-bottom: 0.125rem solid #e2e8f0; padding-bottom: 0.625rem; display: flex; align-items: center; justify-content: space-between; margin: 0;">
+      <h3 style="font-size: 1.125rem; border-bottom: 1px solid #dce2e8; padding-bottom: 0.625rem; display: flex; align-items: center; justify-content: space-between; margin: 0;">
         <span style="display: flex; align-items: center; gap: 0.5rem;">
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
           กิจกรรมที่เปิดดำเนินการ
         </span>
-        <span id="active-tasks-count" style="font-size: 0.8125rem; color: var(--text-muted); font-weight: normal;"></span>
+        <span id="active-tasks-count" style="font-size: 0.8125rem; color: var(--text-muted); font-weight: 400;"></span>
       </h3>
     </div>
     <div id="active-tasks-container">
@@ -105,280 +100,19 @@
         <div class="skeleton-line" style="width: 45%; height: 1.125rem;"></div>
         <div class="skeleton-line" style="width: 80%;"></div>
         <div class="skeleton-line" style="width: 60%;"></div>
-        <div class="skeleton-line" style="width: 100%; height: 2.375rem; margin-top: 0.375rem; border-radius: 0.75rem;"></div>
+        <div class="skeleton-line" style="width: 100%; height: 2.375rem; margin-top: 0.375rem; border-radius: 0.6rem;"></div>
       </div>
       <div class="task-card-skeleton">
         <div class="skeleton-line" style="width: 40%; height: 1.125rem;"></div>
         <div class="skeleton-line" style="width: 85%;"></div>
         <div class="skeleton-line" style="width: 55%;"></div>
-        <div class="skeleton-line" style="width: 100%; height: 2.375rem; margin-top: 0.375rem; border-radius: 0.75rem;"></div>
+        <div class="skeleton-line" style="width: 100%; height: 2.375rem; margin-top: 0.375rem; border-radius: 0.6rem;"></div>
       </div>
     </div>
   </div>
-
-  <!-- 3. CHECK BOOKING SECTION -->
-  <div id="check-booking-section" class="section">
-    <div class="header-badge" style="background:#fef3c7; color:#d97706; border-color:#fde68a;">ข้อมูลของคุณ</div>
-    <h2 style="margin-bottom: 1.25rem;">ประวัติการใช้งาน</h2>
-    <p id="history-status" role="status" aria-live="polite"></p>
-    <button class="btn-secondary history-refresh" onclick="loadUsageHistory()">รีเฟรชประวัติ</button>
-    <div id="booking-details-content">
-      <!-- ข้อมูลการจองจะโหลดมาที่นี่ -->
-    </div>
-    <div class="nav-group" style="margin-top:1.5625rem; max-width: 25rem; margin-left: auto; margin-right: auto;">
-      <button class="btn-secondary" onclick="switchSection('home-section')" style="width:100%;">← กลับหน้าหลัก</button>
-    </div>
-  </div>
-
-  <!-- SHOP SECTION -->
-  <div id="shop-section" class="section">
-    <div class="header-badge" style="background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe;">SHOP • DE 06</div>
-    <h2 style="color:var(--main-blue); margin-bottom: 0.375rem;">ร้านค้าและของที่ระลึกสาขาวิชา</h2>
-    <p style="margin-bottom: 1.5rem; color:var(--text-muted);">เลือกชมและสั่งจองเสื้อช็อป สินค้าสาขา และของที่ระลึกประจำรุ่น DE 06</p>
-
-    <div class="shop-grid" id="shopCatalogContainer">
-      <!-- Product 1: Official Workshop Shirt (Active Booking) -->
-      <div class="product-card">
-        <div>
-          <img src="Pre-order shirt de06 - 3.png" width="1080" height="1350" srcset="media/product-3-320.webp 320w, media/product-3-640.webp 640w, media/product-3-960.webp 960w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="product-thumb" loading="lazy" decoding="async" onclick="openLightbox('07E47613-B049-450F-9185-E6C68EF5604E.jpeg')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
-          <div class="product-tag-row">
-            <span class="product-status-open">เปิดสั่งจอง</span>
-            <span class="product-price-tag">300 - 330 บาท</span>
-          </div>
-          <h3 style="font-size:1rem; margin-bottom:0.375rem; color:var(--main-blue);">เสื้อช็อปสาขาวิชา DE 06</h3>
-          <p style="font-size:0.8125rem; color:var(--text-muted); line-height: 1.6; margin-bottom:0.75rem;">
-            เสื้อช็อปทางการประจำสาขาวิชา Digital Entrepreneur ผ้าคอมทวิวเนื้อดี สวมใส่สบาย ปักโลโก้คมชัด
-          </p>
-        </div>
-        <button class="btn-success" onclick="goToSection('booking-section')" style="width:100%; margin-top:0.5rem;">
-          สั่งจองเสื้อช็อป →
-        </button>
-      </div>
-
-      <!-- Product 2: Activity T-Shirt (Scaffolding Template) -->
-      <div class="product-card">
-        <div>
-          <img src="IMG_3102.jpeg" width="1129" height="1451" srcset="media/product-1-320.webp 320w, media/product-1-640.webp 640w, media/product-1-960.webp 960w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="product-thumb" loading="lazy" decoding="async" onclick="openLightbox('IMG_3102.jpeg')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
-          <div class="product-tag-row">
-            <span class="product-status-soon">เร็วๆ นี้</span>
-            <span class="product-price-tag">199 บาท</span>
-          </div>
-          <h3 style="font-size:1rem; margin-bottom:0.375rem; color:var(--main-blue);">เสื้อยืดกิจกรรมสาขา DE 06</h3>
-          <p style="font-size:0.8125rem; color:var(--text-muted); line-height: 1.6; margin-bottom:0.75rem;">
-            เสื้อยืดคอกลมผ้า Cotton 100% สำหรับใส่ร่วมกิจกรรมโครงการ สัมมนา และค่ายสานสัมพันธ์สาขาวิชา
-          </p>
-        </div>
-        <button class="btn-secondary" disabled style="width:100%; margin-top:0.5rem; opacity:0.75; cursor:not-allowed;">
-          เตรียมเปิดสั่งจองเร็วๆ นี้
-        </button>
-      </div>
-
-      <!-- Product 3: Souvenir & Pin (Scaffolding Template) -->
-      <div class="product-card">
-        <div>
-          <img src="755732903_3416811905158788_5651129749747833900_n.jpg" width="1129" height="1451" srcset="media/product-0-320.webp 320w, media/product-0-640.webp 640w, media/product-0-960.webp 960w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="product-thumb" loading="lazy" decoding="async" onclick="openLightbox('755732903_3416811905158788_5651129749747833900_n.jpg')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
-          <div class="product-tag-row">
-            <span class="product-status-soon">เร็วๆ นี้</span>
-            <span class="product-price-tag">59 บาท</span>
-          </div>
-          <h3 style="font-size:1rem; margin-bottom:0.375rem; color:var(--main-blue);">ของที่ระลึก & เข็มกลัด DE 06</h3>
-          <p style="font-size:0.8125rem; color:var(--text-muted); line-height: 1.6; margin-bottom:0.75rem;">
-            ของที่ระลึก พวงกุญแจอะคริลิค และเข็มกลัดโลหะเคลือบเงา ลายเอกลักษณ์ประจำรุ่น Digital Entrepreneur 06
-          </p>
-        </div>
-        <button class="btn-secondary" disabled style="width:100%; margin-top:0.5rem; opacity:0.75; cursor:not-allowed;">
-          เตรียมเปิดสั่งจองเร็วๆ นี้
-        </button>
-      </div>
-    </div>
-
-    <div class="nav-group" style="margin-top:1.5625rem; max-width: 25rem; margin-left: auto; margin-right: auto;">
-      <button class="btn-secondary" onclick="switchSection('home-section')" style="width:100%;">← กลับหน้าหลัก</button>
-    </div>
-  </div>
-
-  <!-- FORMS & INQUIRIES SECTION -->
-  <div id="forms-section" class="section">
-    <div class="header-badge" style="background:#f0fdf4; color:#15803d; border-color:#bbf7d0;">FORMS • DE 06</div>
-    <h2 style="color:var(--main-blue); margin-bottom: 0.375rem;">แบบฟอร์มและการสอบถาม</h2>
-    <p style="margin-bottom: 1.5rem; color:var(--text-muted);">ส่งคำถามหรือข้อสงสัยถึงสาขาวิชา และร่วมตอบแบบสอบถามต่างๆ ได้ที่นี่</p>
-
-    <!-- Part A: Direct Inquiry Form -->
-    <div class="inquiry-box">
-      <h3 style="margin-bottom: 0.875rem; color:var(--main-blue); font-size: 1.0625rem; display:flex; align-items:center; gap:0.5rem;">
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-        ส่งข้อความสอบถามสาขาวิชา
-      </h3>
-      <form id="inquiryForm" onsubmit="submitInquiry(event)">
-        <div class="form-group-dynamic">
-          <label>หัวข้อที่ต้องการสอบถาม <span style="color:#ef4444;">*</span></label>
-          <select id="inquiryTopic" required>
-            <option value="เสื้อช็อปและการชำระเงิน">สอบถามเรื่องการจองเสื้อช็อปและการชำระเงิน</option>
-            <option value="กิจกรรมและโพลล์">สอบถามเรื่องกิจกรรมและโพลล์สำรวจ</option>
-            <option value="ปัญหาการใช้งานระบบ">แจ้งปัญหาการใช้งานระบบเว็บไซต์</option>
-            <option value="ข้อเสนอแนะทั่วไป">ข้อเสนอแนะหรือเรื่องอื่นๆ</option>
-          </select>
-        </div>
-        <div class="form-group-dynamic">
-          <label>รายละเอียดข้อความสอบถาม <span style="color:#ef4444;">*</span></label>
-          <textarea id="inquiryMessage" placeholder="พิมพ์ข้อความหรือคำถามของคุณที่นี่..." required style="min-height: 6.25rem;"></textarea>
-        </div>
-        <div class="form-group-dynamic">
-          <label>เบอร์โทรศัพท์ หรือ Line ID สำหรับติดต่อกลับ <span style="color:#ef4444;">*</span></label>
-          <input type="text" id="inquiryContact" placeholder="เช่น 0812345678 หรือ Line ID" required>
-        </div>
-        <button type="submit" class="btn-success" id="btnSubmitInquiry" style="width: 100%; margin-top: 0.625rem;">
-          ส่งข้อความสอบถาม →
-        </button>
-        <div id="inquiryMsg" style="margin-top: 0.75rem; font-size: 0.8125rem; text-align: center;"></div>
-      </form>
-    </div>
-
-    <!-- Part B: Active Forms List -->
-    <div style="text-align: left; margin-bottom: 0.875rem;">
-      <h3 style="font-size: 1.0625rem; color:var(--main-blue); border-bottom: 0.125rem solid #e2e8f0; padding-bottom: 0.5rem;">
-        แบบสอบถามที่เปิดรับคำตอบ
-      </h3>
-    </div>
-    <div id="active-forms-list-container">
-      <div style="text-align:center; padding:1.875rem; color:#94a3b8; background:white; border-radius:1.125rem; border:1px dashed #cbd5e1;">ไม่มีแบบสอบถามที่เปิดรับคำตอบในขณะนี้</div>
-    </div>
-
-    <div class="nav-group" style="margin-top:1.5625rem; max-width: 25rem; margin-left: auto; margin-right: auto;">
-      <button class="btn-secondary" onclick="switchSection('home-section')" style="width:100%;">← กลับหน้าหลัก</button>
-    </div>
-  </div>
-
-  <!-- 4. SHIRT BOOKING SECTION -->
-  <div id="booking-section" class="section">
-    <div class="header-badge">STEP 1: เลือกไซส์เสื้อช็อป</div>
-    <h3>ผู้จอง: <span id="studentName" style="color:var(--main-blue-light);"></span></h3>
-
-    <div class="responsive-two-col">
-      <!-- Left Column: Gallery & Description -->
-      <div>
-        <div class="shirt-gallery">
-          <img src="755732903_3416811905158788_5651129749747833900_n.jpg" width="1129" height="1451" srcset="media/product-0-320.webp 320w, media/product-0-640.webp 640w, media/product-0-960.webp 960w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="shirt-preview" loading="lazy" decoding="async" onclick="openLightbox('755732903_3416811905158788_5651129749747833900_n.jpg')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
-          <img src="IMG_3102.jpeg" width="1129" height="1451" srcset="media/product-1-320.webp 320w, media/product-1-640.webp 640w, media/product-1-960.webp 960w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="shirt-preview" loading="lazy" decoding="async" onclick="openLightbox('IMG_3102.jpeg')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
-          <img src="Pre-order shirt de06 - 3.png" width="1080" height="1350" srcset="media/product-3-320.webp 320w, media/product-3-640.webp 640w, media/product-3-960.webp 960w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="shirt-preview" loading="lazy" decoding="async" onclick="openLightbox('07E47613-B049-450F-9185-E6C68EF5604E.jpeg')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
-        </div>
-        <p style="text-align: center; margin: 0 0 0.9375rem; font-weight: 400; color: var(--main-blue);">
-          ราคาตัวละ <span id="show-price" style="color:#d97706; font-size: 1.25rem; font-weight: 700;">0</span> บาท
-          <span style="font-size: 0.75rem; color: #16a34a; font-weight: normal;">จอง 2 ตัวขึ้นไป ลดทันที 10 บาท</span>
-        </p>
-      </div>
-
-      <!-- Right Column: Size Choices & Price Box -->
-      <div>
-        <div class="size-grid-container">
-          <div class="size-row"><label>XS</label><input type="number" id="qty-xs" min="0" placeholder="0" oninput="calculateTotal()"></div>
-          <div class="size-row"><label>S</label><input type="number" id="qty-s" min="0" placeholder="0" oninput="calculateTotal()"></div>
-          <div class="size-row"><label>M</label><input type="number" id="qty-m" min="0" placeholder="0" oninput="calculateTotal()"></div>
-          <div class="size-row"><label>L</label><input type="number" id="qty-l" min="0" placeholder="0" oninput="calculateTotal()"></div>
-          <div class="size-row"><label>XL</label><input type="number" id="qty-xl" min="0" placeholder="0" oninput="calculateTotal()"></div>
-          <div class="size-row"><label>2XL</label><input type="number" id="qty-xxl" min="0" placeholder="0" oninput="calculateTotal()"></div>
-        </div>
-
-        <div style="margin-top: 0.875rem; text-align: left; background: #f8fafc; padding: 0.875rem 1.125rem; border-radius: 0.875rem; border: 1px dashed #cbd5e1;">
-          <label style="font-weight: 400; font-size: 0.8125rem; color: var(--main-blue); display: block; margin-bottom: 0.5rem;">
-            ไซส์ 3XL ขึ้นไป บวกเพิ่ม 30 บาทต่อตัว:
-          </label>
-          <div style="display: flex; gap: 0.5rem;">
-            <input type="text" id="qty-other-text" placeholder="ระบุไซส์ เช่น 3XL, 4XL" style="flex: 2; margin: 0;">
-            <input type="number" id="qty-other-num" min="0" placeholder="จำนวน" style="flex: 1; margin: 0; text-align: center;" oninput="calculateTotal()">
-          </div>
-        </div>
-
-        <div class="price-box">
-          <div style="font-size: 0.875rem; color: #15803d; font-weight: 400;">จำนวนเสื้อรวมทั้งหมด: <span id="total-qty" style="font-weight: 700; font-size: 1.125rem;">0</span> ตัว</div>
-          <div style="font-size: 1.5rem; font-weight: 700; color: #15803d; margin-top: 0.375rem;">ยอดชำระทั้งสิ้น: <span id="total-price">0</span> บาท</div>
-        </div>
-
-        <div class="nav-group">
-          <button class="btn-secondary" onclick="switchSection('home-section')">← กลับหน้าหลัก</button>
-          <button id="btnBook" onclick="submitOrder()">ถัดไป →</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 5. UPLOAD PAYMENT SLIP SECTION -->
-  <div id="upload-section" class="section">
-    <div class="header-badge">STEP 2: ชำระเงิน & ยืนยัน</div>
-    <h2>ชำระเงินผ่านบัญชีธนาคาร</h2>
-
-    <div class="responsive-two-col">
-      <!-- Left Column: Payment QR & Bank Details -->
-      <div>
-        <div class="payment-box" style="margin-top:0;">
-          <div style="font-size: 0.8125rem; color: #b45309; font-weight: 400;">ยอดที่ต้องโอนชำระ</div>
-          <div style="font-size: 2.125rem; font-weight: 700; color: #d97706; margin: 0.25rem 0;"><span id="pay-amount">0</span> บาท</div>
-          <img src="IMG_3131.jpeg" width="885" height="1200" srcset="media/product-2-320.webp 320w, media/product-2-640.webp 640w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="shirt-preview" loading="lazy" decoding="async" style="margin: 0.75rem auto; display:block;" onclick="openLightbox('IMG_3131.jpeg')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
-          <div style="font-size: 0.875rem; font-weight: 400; margin-top: 0.375rem;">ชื่อบัญชี: <span id="show-acc-name" style="color:var(--main-blue);"></span></div>
-          <div style="font-size: 0.875rem; font-weight: 400; margin-top: 0.25rem;">เลขบัญชี / พร้อมเพย์: <span id="show-pp-number" style="color:var(--main-blue);"></span></div>
-          <div style="font-size: 0.875rem; font-weight: 400; margin-top: 0.25rem;">ธนาคารกสิกรไทย</div>
-        </div>
-      </div>
-
-      <!-- Right Column: Contact info & Slip Upload -->
-      <div>
-        <div class="contact-box" style="margin-top:0;">
-          <label>ข้อมูลติดต่อกลับ สำหรับส่งใบเสร็จยืนยัน</label>
-          <input type="tel" id="contact-phone" placeholder="1. เบอร์โทรศัพท์มือถือ" autocomplete="tel">
-          <input type="email" id="contact-email" placeholder="2. อีเมล" autocomplete="email">
-          <!-- Fallback hidden elements for legacy script compatibility -->
-          <input type="hidden" id="transfer-date">
-          <select id="transfer-hour" style="display:none;"><option value="">ชม.</option></select>
-          <select id="transfer-minute" style="display:none;"><option value="">นาที</option></select>
-        </div>
-
-        <div style="text-align: left; margin-top: 0.9375rem; background: white; padding: 1.125rem; border-radius: 1rem; border: 1px solid #e2e8f0; box-shadow: 0 0.125rem 0.5rem rgba(0,0,0,0.02);">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.375rem;">
-            <label style="font-weight: 700; font-size: 0.875rem; color: var(--text-main); margin:0;">แนบรูปภาพสลิปชำระเงิน:</label>
-            <span style="font-size:0.75rem; color:var(--text-muted); background:#f1f5f9; padding:0.125rem 0.5rem; border-radius:0.75rem;">แนบได้หลายใบ</span>
-          </div>
-          <p style="font-size: 0.75rem; color: var(--text-muted); margin: 0.25rem 0 0.75rem 0;">กรณีแบ่งโอนหรือมีหลายสลิป สามารถแนบและระบุวัน-เวลาโอนของแต่ละสลิปได้ทันที การยืนยันสลิปชุดใหม่จะบันทึกทับข้อมูลเดิม</p>
-
-          <!-- Hidden multi-file input -->
-          <input type="file" id="slipFileInput" accept="image/*" multiple style="display:none;" onchange="handleFilesSelected(this)">
-
-          <!-- Upload trigger zone -->
-          <div onclick="document.getElementById('slipFileInput').click()" style="border: 0.125rem dashed #93c5fd; background: #f0f9ff; border-radius: 0.75rem; padding: 1rem; text-align: center; cursor: pointer; transition: transform 160ms ease, opacity 160ms ease;">
-            <div style="color: var(--main-blue); margin-bottom: 0.25rem; display: flex; justify-content: center; align-items: center; gap: 0.5rem; font-weight: 400; font-size: 0.875rem;">
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-              คลิกเพื่อเลือกรูปสลิป เลือกได้หลายรูป
-            </div>
-            <div style="font-size: 0.6875rem; color: #64748b;">รองรับไฟล์รูปภาพ JPG, PNG, WEBP หรือถ่ายรูปสลิป</div>
-          </div>
-
-          <!-- Preview & Slip List Container -->
-          <div id="slipPreviewContainer" style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.75rem;"></div>
-
-          <!-- Add More Button (shown when at least 1 slip exists) -->
-          <button id="btnAddMoreSlip" type="button" class="btn-secondary btn-sm" onclick="document.getElementById('slipFileInput').click()" style="margin-top:0.625rem; width:100%; display:none; justify-content:center; align-items:center; gap:0.375rem; border-style:dashed;">
-            + เพิ่มรูปสลิปอีกใบ
-          </button>
-        </div>
-
-        <button id="btnUpload" class="btn-success" onclick="finalizeOrderFast()" disabled style="margin-top: 0.9375rem;">กรุณาเลือกรูปสลิปก่อน</button>
-        <button class="btn-secondary" style="margin-top: 0.75rem;" onclick="switchSection('booking-section')">← ย้อนกลับไปแก้ไขไซส์เสื้อช็อป</button>
-        <div id="uploadMsg" class="error" style="color: var(--main-blue); margin-top: 0.5rem;"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- 6. DONE SECTION -->
-  <div id="done-section" class="section" style="max-width: 31.25rem; margin: 0 auto;">
-    <p id="receipt-status" class="data-status" role="status"></p>
-    <div class="header-badge" style="background: #dcfce7; color: #16a34a; border-color: #bbf7d0;">สำเร็จ</div>
-    <h2 style="color: #16a34a;">ทำรายการเรียบร้อย!</h2>
-    <p>ระบบได้รับข้อมูลการสั่งจองและสลิปชำระเงินของคุณแล้ว<br>ระบบได้ส่งใบเสร็จยืนยันไปที่อีเมลของคุณเรียบร้อยครับ</p>
-    <div style="margin: 1.5625rem auto; width: 4.75rem; height: 4.75rem; display: flex; align-items: center; justify-content: center; background: #dcfce7; border-radius: 50%; color: #16a34a;"><svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg></div>
-    <button class="btn-success" onclick="switchSection('home-section')">กลับสู่หน้าหลัก</button>
-  </div>
-
 </div>
 
-<script defer src="js/index.js"></script>
+<script defer src="js/student-core.js"></script>
+<script defer src="js/page-home.js"></script>
 </body>
 </html>

@@ -12,15 +12,16 @@ console.log('====================================================');
 console.log('STARTING ADMIN ROLES & SESSION PERSISTENCE VERIFICATION');
 console.log('====================================================');
 
-// --- TEST 1: index.html Session Persistence Code Verification ---
+// --- TEST 1: index.html + student-core.js + page-home.js Session Persistence Code Verification ---
 console.log('\n--- [TEST 1] index.html Session Persistence Checks ---');
 const indexContent = require('./application_source.cjs')(path.join(__dirname, '..', 'index.html'));
 
-assert(indexContent.includes('restoreStudentSession'), 'index.html must define restoreStudentSession');
+assert(indexContent.includes('restoreStudentSession'), 'index.html (student-core.js) must define restoreStudentSession');
+assert(indexContent.includes('requireStudentSession'), 'index.html (student-core.js) must define requireStudentSession');
 assert(indexContent.includes('de06_current_session'), 'index.html must use de06_current_session in localStorage');
 assert(indexContent.includes("DE06.session.getItem('de06_student')"), 'index.html must check sessionStorage as fallback');
-assert(indexContent.includes('DE06.storage.setItem(\'de06_current_session\''), 'index.html must persist session on student login');
-assert(indexContent.includes('DE06.storage.removeItem(\'de06_current_session\')'), 'index.html must clear session on logout');
+assert(indexContent.includes("DE06.storage.setItem('de06_current_session'"), 'index.html must persist session on student login');
+assert(indexContent.includes("DE06.storage.removeItem('de06_current_session')"), 'index.html must clear session on logout');
 
 // Simulate session restore behavior
 const mockLocalStorage = {};

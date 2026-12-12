@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#133e87">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="media/apple-touch-icon.png">
+  <title>DIGITAL ENTREPRENEUR</title>
+  <meta name="description" content="DIGITAL ENTREPRENEUR">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="DIGITAL ENTREPRENEUR">
+  <meta property="og:title" content="DIGITAL ENTREPRENEUR">
+  <meta property="og:description" content="DIGITAL ENTREPRENEUR">
+  <meta property="og:image" content="https://de06.space/media/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="DIGITAL ENTREPRENEUR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="DIGITAL ENTREPRENEUR">
+  <meta name="twitter:description" content="DIGITAL ENTREPRENEUR">
+  <meta name="twitter:image" content="https://de06.space/media/og-image.png">
+
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="dns-prefetch" href="https://script.google.com">
+
+  <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/ibm-plex-sans-thai-thai-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/ibm-plex-sans-thai-thai-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script defer src="js/runtime.js"></script>
+  <script defer src="js/student-core.js"></script>
+
+  <link rel="stylesheet" href="css/index.css">
+  <link rel="stylesheet" href="css/shared.css">
+</head>
+<body>
+
+<div id="lightboxOverlay" class="lightbox-overlay" onclick="closeLightbox()">
+  <img id="lightboxImage" class="lightbox-content" src="" alt="ภาพขยาย" loading="lazy" onclick="event.stopPropagation()">
+</div>
+
+<div class="container" id="main-container">
+  <div id="configuration-status" class="data-status" role="status" aria-live="polite"></div>
+
+  <div class="page-topbar">
+    <button type="button" class="btn-secondary page-back-btn" onclick="switchSection('home-section')">← กลับหน้าหลัก</button>
+  </div>
+
+  <!-- STEP 1: SHIRT BOOKING SECTION -->
+  <div id="booking-section" class="section active">
+    <div class="page-header">
+      <h2>สั่งจองเสื้อช็อปสาขาวิชา</h2>
+      <p class="page-subtitle">ผู้จอง <span id="studentName" class="student-name-accent"></span></p>
+    </div>
+
+    <div class="responsive-two-col">
+      <div>
+        <div class="shirt-gallery">
+          <img src="755732903_3416811905158788_5651129749747833900_n.jpg" width="1129" height="1451" srcset="media/product-0-320.webp 320w, media/product-0-640.webp 640w, media/product-0-960.webp 960w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="shirt-preview" loading="lazy" decoding="async" onclick="openLightbox('755732903_3416811905158788_5651129749747833900_n.jpg')" alt="ภาพประกอบเสื้อช็อป DE 06" role="button" tabindex="0">
+          <img src="IMG_3102.jpeg" width="1129" height="1451" srcset="media/product-1-320.webp 320w, media/product-1-640.webp 640w, media/product-1-960.webp 960w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="shirt-preview" loading="lazy" decoding="async" onclick="openLightbox('IMG_3102.jpeg')" alt="ภาพประกอบเสื้อช็อป DE 06" role="button" tabindex="0">
+          <img src="Pre-order shirt de06 - 3.png" width="1080" height="1350" srcset="media/product-3-320.webp 320w, media/product-3-640.webp 640w, media/product-3-960.webp 960w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="shirt-preview" loading="lazy" decoding="async" onclick="openLightbox('07E47613-B049-450F-9185-E6C68EF5604E.jpeg')" alt="ภาพประกอบเสื้อช็อป DE 06" role="button" tabindex="0">
+        </div>
+        <p class="booking-price-note">
+          ราคาตัวละ <span id="show-price" class="booking-price-num">0</span> บาท
+          <span class="booking-discount-note">จอง 2 ตัวขึ้นไป ลดทันที 10 บาท</span>
+        </p>
+      </div>
+
+      <div>
+        <div class="size-grid-container">
+          <div class="size-row"><label for="qty-xs">XS</label><input type="number" id="qty-xs" min="0" placeholder="0" oninput="calculateTotal()"></div>
+          <div class="size-row"><label for="qty-s">S</label><input type="number" id="qty-s" min="0" placeholder="0" oninput="calculateTotal()"></div>
+          <div class="size-row"><label for="qty-m">M</label><input type="number" id="qty-m" min="0" placeholder="0" oninput="calculateTotal()"></div>
+          <div class="size-row"><label for="qty-l">L</label><input type="number" id="qty-l" min="0" placeholder="0" oninput="calculateTotal()"></div>
+          <div class="size-row"><label for="qty-xl">XL</label><input type="number" id="qty-xl" min="0" placeholder="0" oninput="calculateTotal()"></div>
+          <div class="size-row"><label for="qty-xxl">2XL</label><input type="number" id="qty-xxl" min="0" placeholder="0" oninput="calculateTotal()"></div>
+        </div>
+
+        <div class="custom-size-box">
+          <label for="qty-other-text" class="custom-size-label">ไซส์ 3XL ขึ้นไป บวกเพิ่ม 30 บาทต่อตัว</label>
+          <div class="custom-size-inputs">
+            <input type="text" id="qty-other-text" placeholder="ระบุไซส์ เช่น 3XL, 4XL">
+            <input type="number" id="qty-other-num" min="0" placeholder="จำนวน" oninput="calculateTotal()">
+          </div>
+        </div>
+
+        <div class="price-box">
+          <div class="price-box-qty">จำนวนเสื้อรวมทั้งหมด <span id="total-qty">0</span> ตัว</div>
+          <div class="price-box-total">ยอดชำระทั้งสิ้น <span id="total-price">0</span> บาท</div>
+        </div>
+
+        <div class="nav-group">
+          <button type="button" class="btn-secondary" onclick="switchSection('home-section')">← กลับหน้าหลัก</button>
+          <button type="button" id="btnBook" onclick="submitOrder()">ถัดไป →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: UPLOAD PAYMENT SLIP SECTION -->
+  <div id="upload-section" class="section">
+    <div class="page-header">
+      <h2>ชำระเงินผ่านบัญชีธนาคาร</h2>
+      <p class="page-subtitle">โอนชำระและแนบหลักฐานการโอนเงินเพื่อยืนยันคำสั่งจอง</p>
+    </div>
+
+    <div class="responsive-two-col">
+      <div>
+        <div class="payment-box">
+          <div class="payment-label">ยอดที่ต้องโอนชำระ</div>
+          <div class="payment-amount"><span id="pay-amount">0</span> บาท</div>
+          <img src="IMG_3131.jpeg" width="885" height="1200" srcset="media/product-2-320.webp 320w, media/product-2-640.webp 640w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="shirt-preview payment-qr-img" loading="lazy" decoding="async" onclick="openLightbox('IMG_3131.jpeg')" alt="คิวอาร์โค้ดชำระเงิน DE 06" role="button" tabindex="0">
+          <div class="payment-meta-row"><span>ชื่อบัญชี</span><span id="show-acc-name" class="payment-meta-val"></span></div>
+          <div class="payment-meta-row"><span>เลขบัญชี / พร้อมเพย์</span><span id="show-pp-number" class="payment-meta-val"></span></div>
+          <div class="payment-meta-row"><span>ธนาคาร</span><span class="payment-meta-val">ธนาคารกสิกรไทย</span></div>
+          <button type="button" class="btn-secondary payment-copy-btn" id="btnCopyPromptPay" onclick="copyPromptPay()">คัดลอกเลขพร้อมเพย์</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="contact-box">
+          <label for="contact-phone">ข้อมูลติดต่อกลับสำหรับส่งใบเสร็จยืนยัน</label>
+          <input type="tel" id="contact-phone" placeholder="เบอร์โทรศัพท์มือถือ" autocomplete="tel">
+          <input type="email" id="contact-email" placeholder="อีเมล" autocomplete="email">
+          <input type="hidden" id="transfer-date">
+          <select id="transfer-hour" style="display:none;"><option value="">ชม.</option></select>
+          <select id="transfer-minute" style="display:none;"><option value="">นาที</option></select>
+        </div>
+
+        <div class="slip-upload-card">
+          <div class="slip-upload-head">
+            <label for="slipFileInput" class="slip-upload-title">แนบรูปภาพสลิปชำระเงิน</label>
+            <span class="slip-upload-tag">แนบได้หลายใบ</span>
+          </div>
+          <p class="slip-upload-note">กรณีแบ่งโอนสามารถแนบได้หลายสลิปและระบุวันเวลาโอนของแต่ละใบ</p>
+
+          <input type="file" id="slipFileInput" accept="image/*" multiple style="display:none;" onchange="handleFilesSelected(this)">
+
+          <div class="slip-dropzone" role="button" tabindex="0" onclick="document.getElementById('slipFileInput').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('slipFileInput').click();}">
+            <div class="slip-dropzone-title">
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+              เลือกรูปสลิป
+            </div>
+            <div class="slip-dropzone-sub">รองรับไฟล์ JPG, PNG, WEBP</div>
+          </div>
+
+          <div id="slipPreviewContainer" class="slip-preview-list"></div>
+
+          <button id="btnAddMoreSlip" type="button" class="btn-secondary slip-add-more-btn" onclick="document.getElementById('slipFileInput').click()">
+            + เพิ่มรูปสลิปอีกใบ
+          </button>
+        </div>
+
+        <button type="button" id="btnUpload" class="btn-success" onclick="finalizeOrderFast()" disabled>กรุณาเลือกรูปสลิปก่อน</button>
+        <button type="button" class="btn-secondary booking-back-step-btn" onclick="switchSection('booking-section')">← ย้อนกลับไปแก้ไขไซส์เสื้อช็อป</button>
+        <div id="uploadMsg" class="error booking-upload-msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: DONE SECTION -->
+  <div id="done-section" class="section done-section-wrap">
+    <p id="receipt-status" class="data-status" role="status"></p>
+    <div class="done-icon-circle">
+      <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+    </div>
+    <h2 class="done-heading">ทำรายการเรียบร้อย</h2>
+    <p>ระบบได้รับข้อมูลการสั่งจองและสลิปชำระเงินของคุณแล้ว</p>
+    <button type="button" class="btn-success" onclick="switchSection('home-section')">กลับสู่หน้าหลัก</button>
+  </div>
+</div>
+
+<script defer src="js/page-booking.js"></script>
+</body>
+</html>

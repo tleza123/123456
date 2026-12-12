@@ -1,8 +1,8 @@
 const fs = require('fs');
+const path = require('path');
 const vm = require('vm');
 const assert = require('assert');
-const html = require('./application_source.cjs')('index.html');
-const code = html.slice(html.indexOf('  var usageHistory ='), html.indexOf('  async function goToReuploadSlips()'));
+const code = fs.readFileSync(path.join(__dirname, '..', 'js', 'page-history.js'), 'utf8');
 const elements = {};
 const element = id => elements[id] ||= { innerHTML: '', textContent: '', setAttribute() {} };
 const ctx = vm.createContext({ URL, console, currentStudentId: 'one', allTasks: [], document: { getElementById: element }, stripEmojis: s => s,

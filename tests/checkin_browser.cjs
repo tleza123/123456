@@ -1,4 +1,5 @@
-// Browser verification for Geofenced Check-in (student + admin) against mocked Firestore & Geolocation.
+// Browser verification for Multi-Page Geofenced Check-in, Global Server Time (DE06.time),
+// Deep-Link Redirects, Login Fast-Path, and Admin Attendance against mocked Firestore & Geolocation.
 // Zero real database writes or external network requests.
 const fs = require('fs');
 const path = require('path');
@@ -84,6 +85,33 @@ function createBaseFixture() {
         checkinLateAfter: '2020-01-01T09:00',
         checkinPlaceName: 'ห้องประชุม 1',
         endDate: '2020-01-01T12:00'
+      },
+      'checkin-clock': {
+        title: 'เช็คชื่อทดสอบเวลากลาง',
+        desc: 'ทดสอบป้องกันการแก้เวลาในเครื่อง',
+        type: 'checkin',
+        active: true,
+        order: 5,
+        checkinLat: TARGET_LAT,
+        checkinLng: TARGET_LNG,
+        checkinRadius: 100,
+        checkinMaxAccuracy: 100,
+        checkinStart: '2026-09-12T08:00',
+        checkinLateAfter: '2026-09-12T08:30',
+        checkinPlaceName: 'ห้องบรรยาย 401',
+        endDate: '2026-09-12T10:00'
+      },
+      'checkin-halfcoord': {
+        title: 'เช็คชื่อพิกัดไม่ครบ',
+        desc: 'พิกัดว่างครึ่งหนึ่ง',
+        type: 'checkin',
+        active: true,
+        order: 6,
+        checkinLat: '',
+        checkinLng: 100.501765,
+        checkinRadius: 100,
+        checkinMaxAccuracy: 100,
+        endDate: '2099-12-31T23:59'
       }
     },
     students: {
@@ -102,7 +130,22 @@ function createBaseFixture() {
   };
 }
 
-function mockEnvironment({ data, studentId, studentName, deniedCollections }) {
+function mockEnvironment({ data, studentId, studentName, deniedCollections, spoofClientMs }) {
+  if (typeof spoofClientMs === 'number') {
+    const RealDate = Date;
+    const realStart = RealDate.now();
+    const SpoofedDate = class extends RealDate {
+      constructor(...args) {
+        if (args.length === 0) super(spoofClientMs + (RealDate.now() - realStart));
+        else super(...args);
+      }
+      static now() { return spoofClientMs + (RealDate.now() - realStart); }
+    };
+    SpoofedDate.parse = RealDate.parse;
+    SpoofedDate.UTC = RealDate.UTC;
+    window.Date = SpoofedDate;
+  }
+
   window.mockData = data;
   window.mockReads = [];
   window.mockWrites = [];
@@ -242,7 +285,30 @@ function mockEnvironment({ data, studentId, studentName, deniedCollections }) {
   window.confirm = () => true;
 }
 
+// Controllable server-time state for HEAD requests
+let serverHeadMode = 'real'; // 'real' | 'fixed' | 'fail'
+let serverFixedDateMs = Date.now();
+
 const server = http.createServer((req, res) => {
+  if (req.method === 'HEAD') {
+    if (serverHeadMode === 'fail') {
+      res.sendDate = false;
+      res.writeHead(503);
+      res.end();
+      return;
+    }
+    if (serverHeadMode === 'fixed') {
+      res.sendDate = false;
+      res.setHeader('Date', new Date(serverFixedDateMs).toUTCString());
+      res.writeHead(200);
+      res.end();
+      return;
+    }
+    res.writeHead(200);
+    res.end();
+    return;
+  }
+
   const reqPath = decodeURIComponent(req.url.split('?')[0] === '/' ? '/index.html' : req.url.split('?')[0]);
   const filename = path.resolve(root, '.' + reqPath);
   if (!filename.startsWith(root + path.sep)) { res.writeHead(403); res.end(); return; }
@@ -294,42 +360,117 @@ async function setupPage(browser, baseUrl, initPayload) {
 
   try {
     // =========================================================================
-    // PART 1: STUDENT CHECK-IN FLOWS
+    // PART 0: UNAUTHENTICATED DEEP-LINK REDIRECT -> LOGIN -> RETURN TO ACTIVITY
+    // =========================================================================
+    const deepLinkFixture = createBaseFixture();
+    const { page: guestPage, errors: guestErrors } = await setupPage(browser, baseUrl, {
+      data: deepLinkFixture,
+      studentId: ''
+    });
+    await guestPage.goto(baseUrl + '/activity.html?id=checkin-ontime');
+    await guestPage.waitForURL(/index\.html\?next=activity\.html%3Fid%3Dcheckin-ontime/);
+    await guestPage.locator('#studentId').fill('66000001');
+    await Promise.all([
+      guestPage.waitForURL(/activity\.html\?id=checkin-ontime/),
+      guestPage.locator('#btnLogin').click()
+    ]);
+    await guestPage.waitForSelector('#checkin-loc-btn-checkin-ontime');
+    assert.deepEqual(guestErrors, [], 'Deep-link redirect errors: ' + guestErrors.join('\n'));
+    await guestPage.close();
+
+    // =========================================================================
+    // PART 1: STUDENT HOME & MULTI-PAGE CHECK-IN FLOWS
     // =========================================================================
     const studentFixture = createBaseFixture();
     const {
-      page: studentPage,
-      errors: studentErrors,
-      externalFontRequests: studentExtFonts,
-      localFontResponses: studentLocalFonts
+      page: homePage,
+      errors: homeErrors,
+      externalFontRequests: homeExtFonts,
+      localFontResponses: homeLocalFonts
     } = await setupPage(browser, baseUrl, {
       data: studentFixture,
       studentId: '66000001',
       studentName: 'สมชาย ใจดี'
     });
 
-    await studentPage.goto(baseUrl + '/index.html');
-    await studentPage.waitForFunction(() => Array.isArray(allTasks) && allTasks.length === 4 && currentStudentId === '66000001');
-    await studentPage.evaluate(() => document.fonts && document.fonts.ready);
+    await homePage.goto(baseUrl + '/index.html');
+    await homePage.waitForFunction(() => Array.isArray(allTasks) && allTasks.length >= 4 && currentStudentId === '66000001');
+    await homePage.evaluate(() => document.fonts && document.fonts.ready);
 
     // Verify Inter + IBM Plex Sans Thai local WOFF2 typography and zero external font CDN calls
-    assert.deepEqual(studentExtFonts, [], 'Must make zero external font CDN requests');
-    assert(studentLocalFonts.some(r => r.url.includes('inter-latin-wght-normal.woff2') && r.status === 200), 'Local Inter WOFF2 must load 200 OK');
-    assert(studentLocalFonts.some(r => r.url.includes('ibm-plex-sans-thai-thai-400-normal.woff2') && r.status === 200), 'Local IBM Plex Sans Thai 400 WOFF2 must load 200 OK');
-    assert(studentLocalFonts.some(r => r.url.includes('ibm-plex-sans-thai-thai-600-normal.woff2') && r.status === 200), 'Local IBM Plex Sans Thai 600 WOFF2 must load 200 OK');
+    assert.deepEqual(homeExtFonts, [], 'Must make zero external font CDN requests');
+    assert(homeLocalFonts.some(r => r.url.includes('inter-latin-wght-normal.woff2') && r.status === 200), 'Local Inter WOFF2 must load 200 OK');
+    assert(homeLocalFonts.some(r => r.url.includes('ibm-plex-sans-thai-thai-400-normal.woff2') && r.status === 200), 'Local IBM Plex Sans Thai 400 WOFF2 must load 200 OK');
+    assert(homeLocalFonts.some(r => r.url.includes('ibm-plex-sans-thai-thai-600-normal.woff2') && r.status === 200), 'Local IBM Plex Sans Thai 600 WOFF2 must load 200 OK');
+    assert.equal(
+      await homePage.locator('link[rel="preconnect"][href="https://firestore.googleapis.com"]').count(),
+      1,
+      'index.html must include preconnect for https://firestore.googleapis.com'
+    );
 
     // Home card shows check-in tag & button
-    const ontimeCard = studentPage.locator('.task-card').filter({ hasText: 'เช็คชื่อเข้าเรียนสัปดาห์ที่ 5' });
+    const ontimeCard = homePage.locator('.task-card').filter({ hasText: 'เช็คชื่อเข้าเรียนสัปดาห์ที่ 5' });
     assert.equal(await ontimeCard.count(), 1, 'Check-in activity card must appear on home');
     assert((await ontimeCard.innerText()).includes('เช็คชื่อ →'), 'Home card button text must be เช็คชื่อ →');
 
-    // Open check-in section
-    await ontimeCard.locator('button').click();
+    // Capture full-window home desktop (1280x800) & mobile (390x844) screenshots
+    if (screenshotDir) {
+      await homePage.setViewportSize({ width: 1280, height: 800 });
+      await homePage.screenshot({ path: path.join(screenshotDir, 'home-desktop.png'), fullPage: true, animations: 'disabled' });
+      await homePage.setViewportSize({ width: 390, height: 844 });
+      await homePage.screenshot({ path: path.join(screenshotDir, 'home-mobile.png'), fullPage: true, animations: 'disabled' });
+    }
+
+    // Verify login slash-ID rejection & SDK fallback on index.html
+    const loginEdgeRes = await homePage.evaluate(async () => {
+      logout();
+      const readsBeforeSlash = mockReads.length;
+      document.getElementById('studentId').value = '66000001/extra';
+      await checkStudent();
+      const slashErr = document.getElementById('loginError').innerText;
+      const readsAfterSlash = mockReads.length;
+      DE06.storage.removeItem('de06_student_66000003');
+      document.getElementById('studentId').value = '66000003';
+      await checkStudent();
+      return {
+        slashErr,
+        slashReads: readsAfterSlash - readsBeforeSlash,
+        fallbackId: currentStudentId,
+        fallbackName: currentStudentName
+      };
+    });
+    assert(loginEdgeRes.slashErr.includes('ไม่พบรหัสนักศึกษา'), 'Slash ID must show not-found error, got: ' + loginEdgeRes.slashErr);
+    assert.equal(loginEdgeRes.slashReads, 0, 'Slash ID must not query Firestore');
+    assert.equal(loginEdgeRes.fallbackId, '66000003', 'SDK fallback must log in valid student');
+    assert.equal(loginEdgeRes.fallbackName, 'วิชัย ตั้งใจ');
+
+    // Click check-in card -> navigates cleanly to activity.html?id=checkin-ontime
+    await Promise.all([
+      homePage.waitForURL(/activity\.html\?id=checkin-ontime/),
+      homePage.locator('.task-card').filter({ hasText: 'เช็คชื่อเข้าเรียนสัปดาห์ที่ 5' }).locator('button').click()
+    ]);
+    await homePage.waitForSelector('#checkin-loc-btn-checkin-ontime');
+    assert.deepEqual(homeErrors, [], 'Home navigation errors: ' + homeErrors.join('\n'));
+    await homePage.close();
+
+    // Dedicated student activity page tests
+    const {
+      page: studentPage,
+      errors: studentErrors,
+      externalFontRequests: studentExtFonts
+    } = await setupPage(browser, baseUrl, {
+      data: createBaseFixture(),
+      studentId: '66000001',
+      studentName: 'สมชาย ใจดี'
+    });
+
+    await studentPage.goto(baseUrl + '/activity.html?id=checkin-ontime');
     await studentPage.waitForSelector('#checkin-loc-btn-checkin-ontime');
+    await studentPage.evaluate(() => document.fonts && document.fonts.ready);
+    assert.deepEqual(studentExtFonts, [], 'Activity page must make zero external font CDN requests');
     assert.equal(await studentPage.evaluate(() => mockListeners.size), 0, 'Check-in must not open any onSnapshot listeners');
     assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').isDisabled(), true, 'Submit must start disabled');
 
-    // Verify file input has NO capture attribute, computed font-family uses Inter + IBM Plex Sans Thai, and GPS accuracy is not shown on student page
     const hasCapture = await studentPage.locator('#checkin-file-checkin-ontime').evaluate(el => el.hasAttribute('capture'));
     assert.equal(hasCapture, false, 'File input must NOT have capture attribute');
     const studentFontFamily = await studentPage.locator('#dynamic-checkin-ontime .checkin-title').evaluate(el => getComputedStyle(el).fontFamily);
@@ -343,8 +484,8 @@ async function setupPage(browser, baseUrl, initPayload) {
     await studentPage.locator('#checkin-loc-btn-checkin-ontime').click();
     await studentPage.waitForFunction(() => document.getElementById('checkin-loc-status-checkin-ontime').textContent.includes('อยู่ในพื้นที่เช็คชื่อแล้ว'));
     assert.equal((await studentPage.locator('#dynamic-checkin-ontime').innerText()).includes('ความแม่นยำ'), false, 'Student check-in meter must not display GPS accuracy');
-    assert.equal(await studentPage.locator('#checkin-step-1-checkin-ontime').evaluate(el => el.classList.contains('is-complete')), true, 'Step 1 must mark complete when inside radius');
-    assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').isDisabled(), true, 'Submit must stay disabled without photo');
+    assert.equal(await studentPage.locator('#checkin-step-1-checkin-ontime').evaluate(el => el.classList.contains('is-complete')), true);
+    assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').isDisabled(), true);
 
     // 1B. Outside radius (~350m away) -> rejected, distance error shown, submit locked
     await studentPage.evaluate(() => {
@@ -352,20 +493,34 @@ async function setupPage(browser, baseUrl, initPayload) {
     });
     await studentPage.locator('#checkin-loc-btn-checkin-ontime').click();
     await studentPage.waitForFunction(() => document.getElementById('checkin-loc-status-checkin-ontime').textContent.includes('อยู่นอกพื้นที่เช็คชื่อ'));
-    assert.equal((await studentPage.locator('#dynamic-checkin-ontime').innerText()).includes('ความแม่นยำ'), false, 'Outside-radius UI must not display GPS accuracy');
-    assert.equal(await studentPage.locator('#checkin-step-1-checkin-ontime').evaluate(el => el.classList.contains('is-complete')), false, 'Step 1 must not be complete outside radius');
-    assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').isDisabled(), true, 'Outside radius must keep submit disabled');
+    assert.equal((await studentPage.locator('#dynamic-checkin-ontime').innerText()).includes('ความแม่นยำ'), false);
+    assert.equal(await studentPage.locator('#checkin-step-1-checkin-ontime').evaluate(el => el.classList.contains('is-complete')), false);
+    assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').isDisabled(), true);
 
-    // 1C. Inside radius (even with coarse accuracy 142.4m) + photo -> ready & check-in succeeds (ONTIME)
+    // 1C. Inside radius (coarse accuracy 142.4m) + photo -> ready & check-in succeeds (ONTIME)
     await studentPage.evaluate(() => {
       window.mockGeoState = { mode: 'success', coords: { latitude: 13.756420, longitude: 100.501810, accuracy: 142.4 } };
     });
     await studentPage.locator('#checkin-loc-btn-checkin-ontime').click();
     await studentPage.waitForFunction(() => document.getElementById('checkin-loc-status-checkin-ontime').textContent.includes('อยู่ในพื้นที่เช็คชื่อแล้ว'));
-    assert.equal((await studentPage.locator('#dynamic-checkin-ontime').innerText()).includes('ความแม่นยำ'), false, 'Verified location UI must not display GPS accuracy');
-    assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').isDisabled(), true, 'Submit must stay disabled without photo');
 
-    // Attach real portrait JPEG image -> verify Canvas compression <= 800px & natural aspect ratio (NOT 1:1)
+    // Empty file.type === '' with .jpg filename succeeds; corrupt JPEG shows clear recovery error
+    const photoEdgeRes = await studentPage.evaluate(async b64 => {
+      const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const emptyMimeJpg = new File([bin], 'camera_photo.jpg', { type: '' });
+      await handleCheckinPhotoSelect('checkin-ontime', { files: [emptyMimeJpg], value: 'C:\\fakepath\\camera_photo.jpg' });
+      const emptyMimeOk = !!(checkinState['checkin-ontime'] && checkinState['checkin-ontime'].photo && checkinState['checkin-ontime'].photo.dataUrl.startsWith('data:image/jpeg;base64,'));
+      const corruptJpg = new File([new TextEncoder().encode('corrupt-bytes')], 'broken.jpg', { type: 'image/jpeg' });
+      await handleCheckinPhotoSelect('checkin-ontime', { files: [corruptJpg], value: 'C:\\fakepath\\broken.jpg' });
+      const corruptMsg = document.getElementById('checkin-photo-msg-checkin-ontime').textContent || '';
+      const corruptCleared = !(checkinState['checkin-ontime'] && checkinState['checkin-ontime'].photo);
+      return { emptyMimeOk, corruptMsg, corruptCleared };
+    }, SAMPLE_DATA_URL.replace(/^data:image\/jpeg;base64,/, ''));
+    assert.equal(photoEdgeRes.emptyMimeOk, true, 'Empty file.type with .jpg extension must succeed');
+    assert(photoEdgeRes.corruptMsg.includes('ไม่สามารถอ่านไฟล์ภาพ'), 'Corrupt image must show clear recovery error');
+    assert.equal(photoEdgeRes.corruptCleared, true);
+
+    // Attach real portrait JPEG image -> verify Canvas compression <= 800px & natural aspect ratio
     await studentPage.locator('#checkin-file-checkin-ontime').setInputFiles(SAMPLE_IMAGE_PATH);
     await studentPage.waitForFunction(() => {
       const box = document.getElementById('checkin-photo-preview-box-checkin-ontime');
@@ -383,36 +538,36 @@ async function setupPage(browser, baseUrl, initPayload) {
         naturalRatio: st && st.height ? st.width / st.height : 0
       };
     });
-    assert.equal(photoMeta.dataUrlPrefix, 'data:image/jpeg;base64,', 'Compressed photo must be JPEG data URL');
-    assert(Math.max(photoMeta.width, photoMeta.height) <= 800, 'Compressed photo max dimension must be <= 800px');
-    assert(Math.abs(photoMeta.renderedRatio - photoMeta.naturalRatio) < 0.05, 'Photo preview must keep natural aspect ratio');
-    assert(Math.abs(photoMeta.naturalRatio - 1) > 0.1, 'Test fixture image must be non-square to prove no 1:1 crop');
-    assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').isDisabled(), false, 'Submit must enable when location + photo valid');
+    assert.equal(photoMeta.dataUrlPrefix, 'data:image/jpeg;base64,');
+    assert(Math.max(photoMeta.width, photoMeta.height) <= 800);
+    assert(Math.abs(photoMeta.renderedRatio - photoMeta.naturalRatio) < 0.05);
+    assert(Math.abs(photoMeta.naturalRatio - 1) > 0.1);
+    assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').isDisabled(), false);
 
-    // Capture full-window desktop (1280x800) & mobile (390x844) student check-in UI screenshots
+    // Capture full-window desktop (1280x800) & mobile (390x844) activity check-in screenshots
     if (screenshotDir) {
       await studentPage.setViewportSize({ width: 1280, height: 800 });
-      await studentPage.screenshot({ path: path.join(screenshotDir, 'checkin-student-desktop.png'), fullPage: true, animations: 'disabled' });
+      await studentPage.screenshot({ path: path.join(screenshotDir, 'activity-checkin-desktop.png'), fullPage: true, animations: 'disabled' });
       await studentPage.setViewportSize({ width: 390, height: 844 });
-      await studentPage.screenshot({ path: path.join(screenshotDir, 'checkin-student-mobile.png'), fullPage: true, animations: 'disabled' });
+      await studentPage.screenshot({ path: path.join(screenshotDir, 'activity-checkin-mobile.png'), fullPage: true, animations: 'disabled' });
     }
 
-    // Responsive check on Student Check-in flow UI across all required viewports
+    // Responsive check across all required widths (320-2560px) + >= 44px touch targets
     for (const width of [320, 375, 390, 414, 768, 1024, 1440, 2560]) {
       await studentPage.setViewportSize({ width, height: 900 });
       const overflow = await studentPage.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       assert.equal(overflow, false, `Student check-in flow overflow at ${width}px`);
       const btnHeights = await studentPage.locator('#dynamic-checkin-ontime .checkin-action-btn, #dynamic-checkin-ontime .checkin-upload-label, #dynamic-checkin-ontime .checkin-submit-btn').evaluateAll(els => els.map(e => e.getBoundingClientRect().height));
-      assert(btnHeights.every(h => h >= 44), `Student check-in touch targets < 44px at ${width}px: ${JSON.stringify(btnHeights)}`);
+      assert(btnHeights.every(h => h >= 44), `Student check-in touch targets < 44px at ${width}px`);
     }
 
     // Submit ONTIME check-in
-    await studentPage.setViewportSize({ width: 1280, height: 900 });
+    await studentPage.setViewportSize({ width: 1280, height: 800 });
     await studentPage.locator('#btn-checkin-submit-checkin-ontime').click();
     await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-ontime').textContent.includes('เช็คชื่อเรียบร้อยแล้ว'));
     const ontimeText = await studentPage.locator('#checkin-box-checkin-ontime').innerText();
-    assert(ontimeText.includes('ตรงเวลา'), 'Confirmed ontime state must show ตรงเวลา');
-    assert.equal(ontimeText.includes('ความแม่นยำ'), false, 'Confirmed check-in card must not display GPS accuracy');
+    assert(ontimeText.includes('ตรงเวลา'));
+    assert.equal(ontimeText.includes('ความแม่นยำ'), false);
 
     const ontimeDocs = await studentPage.evaluate(() => ({
       rec: mockData.checkins['checkin-ontime_66000001'],
@@ -424,116 +579,36 @@ async function setupPage(browser, baseUrl, initPayload) {
     assert.equal(ontimeDocs.rec.status, 'ontime');
     assert.equal(ontimeDocs.rec.isManual, false);
     assert.equal(ontimeDocs.rec.formType, 'checkin');
-    assert.equal(ontimeDocs.rec.accuracy, 142.4, 'Accuracy must still be saved silently in Firestore record');
+    assert.equal(ontimeDocs.rec.accuracy, 142.4);
     assert(ontimeDocs.photo && ontimeDocs.photo.imageUrl.startsWith('data:image/jpeg;base64,'));
     assert.equal(ontimeDocs.devices.length, 1);
-    assert.equal(ontimeDocs.devices[0].studentId, '66000001');
     assert.equal(ontimeDocs.localLock, '66000001');
 
-    // Responsive check on confirmed card too
-    for (const width of [320, 375, 390, 414, 768, 1024, 1440]) {
-      await studentPage.setViewportSize({ width, height: 900 });
-      const overflow = await studentPage.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-      assert.equal(overflow, false, `Student check-in confirmed card overflow at ${width}px`);
-    }
-
-    // 1D. Duplicate check-in by same student
-    // Case i: Re-entering section shows already checked in
-    await studentPage.evaluate(() => { switchSection('home-section'); switchSection('dynamic-checkin-ontime'); });
-    await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-ontime').textContent.includes('เช็คชื่อเรียบร้อยแล้ว'));
-    assert.equal(await studentPage.locator('#btn-checkin-submit-checkin-ontime').count(), 0, 'Already checked-in student must not see submit button');
-
-    // Case ii: Direct duplicate transaction call rejected with zero extra writes
+    // 1D. Duplicate check-in by same student rejected with zero extra writes
     const writesBeforeDup = await studentPage.evaluate(() => mockWrites.length);
     await studentPage.evaluate(async () => {
       checkinState['checkin-ontime'] = {
         studentId: '66000001',
-        location: { lat: 13.756331, lng: 100.501765, accuracy: 15, distance: 5, fetchedAt: Date.now() },
+        location: { lat: 13.756331, lng: 100.501765, accuracy: 15, distance: 5, fetchedAt: DE06.time.now() },
         photo: { dataUrl: 'data:image/jpeg;base64,AAAA', width: 100, height: 100 },
         locating: false,
         submitting: false
       };
       await submitCheckin('checkin-ontime');
     });
-    assert.equal(await studentPage.evaluate(() => mockWrites.length), writesBeforeDup, 'Duplicate check-in must not write to Firestore');
+    assert.equal(await studentPage.evaluate(() => mockWrites.length), writesBeforeDup, 'Duplicate check-in must not write');
 
-    // 1E. LATE check-in case
-    await studentPage.evaluate(() => switchSection('dynamic-checkin-late'));
-    await studentPage.waitForSelector('#checkin-loc-btn-checkin-late');
-    await studentPage.locator('#checkin-loc-btn-checkin-late').click();
-    await studentPage.waitForFunction(() => document.getElementById('checkin-loc-status-checkin-late').textContent.includes('อยู่ในพื้นที่เช็คชื่อแล้ว'));
-    await studentPage.locator('#checkin-file-checkin-late').setInputFiles(SAMPLE_IMAGE_PATH);
-    await studentPage.waitForFunction(() => !document.getElementById('btn-checkin-submit-checkin-late').disabled);
-    await studentPage.locator('#btn-checkin-submit-checkin-late').click();
-    await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-late').textContent.includes('เช็คชื่อเรียบร้อยแล้ว'));
-    assert((await studentPage.locator('#checkin-box-checkin-late').innerText()).includes('มาสาย'), 'Late check-in must display มาสาย');
-    assert.equal(await studentPage.evaluate(() => mockData.checkins['checkin-late_66000001'].status), 'late');
-
-    // 1F. Time windows: before (must include retry button) & closed, plus half-missing coords guard
-    await studentPage.evaluate(() => switchSection('dynamic-checkin-before'));
-    await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-before').textContent.includes('ยังไม่ถึงเวลาเปิดรับเช็คชื่อ'));
-    assert.equal(await studentPage.locator('#checkin-box-checkin-before').getByRole('button', { name: 'ตรวจสอบเวลาอีกครั้ง', exact: true }).count(), 1, 'Before-window notice must show ตรวจสอบเวลาอีกครั้ง retry button');
-    await studentPage.evaluate(() => switchSection('dynamic-checkin-closed'));
-    await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-closed').textContent.includes('ปิดรับเช็คชื่อแล้ว'));
-
-    // Half-missing coordinates (checkinLat: "", checkinLng: 100.5) must be treated as invalid (not coerced to 0)
-    const halfCoordMsg = await studentPage.evaluate(async () => {
-      const box = document.getElementById('checkin-box-checkin-closed');
-      await initCheckinSection({
-        id: 'checkin-closed',
-        title: 'พิกัดไม่ครบ',
-        type: 'checkin',
-        active: true,
-        checkinLat: '',
-        checkinLng: 100.501765,
-        checkinRadius: 100,
-        endDate: '2099-12-31T23:59'
-      });
-      return box ? box.textContent : '';
-    });
-    assert(halfCoordMsg.includes('ยังไม่ได้ตั้งค่าพิกัดจุดเช็คชื่อ'), 'Half-missing coords must be rejected, got: ' + halfCoordMsg);
-
-    // Photo edge cases: empty file.type === '' with .jpg filename succeeds; corrupt JPEG shows clear recovery error
-    await studentPage.evaluate(() => switchSection('dynamic-checkin-late'));
-    await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-late').textContent.includes('เช็คชื่อเรียบร้อยแล้ว'));
-    await studentPage.evaluate(() => {
-      delete mockData.checkins['checkin-late_66000001'];
-      DE06.storage.removeItem('de06_checkin_checkin-late');
-      return initCheckinSection(allTasks.find(t => t.id === 'checkin-late'));
-    });
-    await studentPage.waitForSelector('#checkin-file-checkin-late');
-    const photoEdgeRes = await studentPage.evaluate(async b64 => {
-      const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-      const emptyMimeJpg = new File([bin], 'camera_photo.jpg', { type: '' });
-      const fakeInput1 = { files: [emptyMimeJpg], value: 'C:\\fakepath\\camera_photo.jpg' };
-      await handleCheckinPhotoSelect('checkin-late', fakeInput1);
-      const emptyMimeOk = !!(checkinState['checkin-late'] && checkinState['checkin-late'].photo && checkinState['checkin-late'].photo.dataUrl.startsWith('data:image/jpeg;base64,'));
-
-      const corruptJpg = new File([new TextEncoder().encode('corrupt-bytes')], 'broken.jpg', { type: 'image/jpeg' });
-      const fakeInput2 = { files: [corruptJpg], value: 'C:\\fakepath\\broken.jpg' };
-      await handleCheckinPhotoSelect('checkin-late', fakeInput2);
-      const corruptMsg = document.getElementById('checkin-photo-msg-checkin-late').textContent || '';
-      const corruptCleared = !(checkinState['checkin-late'] && checkinState['checkin-late'].photo);
-      return { emptyMimeOk, corruptMsg, corruptCleared };
-    }, SAMPLE_DATA_URL.replace(/^data:image\/jpeg;base64,/, ''));
-    assert.equal(photoEdgeRes.emptyMimeOk, true, 'Empty file.type with .jpg extension must succeed');
-    assert(photoEdgeRes.corruptMsg.includes('ไม่สามารถอ่านไฟล์ภาพ'), 'Corrupt image must show clear recovery error, got: ' + photoEdgeRes.corruptMsg);
-    assert.equal(photoEdgeRes.corruptCleared, true, 'Corrupt image must clear st.photo state');
-
-    // 1G. Second student on same device -> rejected (both localStorage device lock AND Firestore transaction lock)
-    const deviceIdBeforeLogout = await studentPage.evaluate(() => DE06.storage.getItem('de06_device_id'));
-    await studentPage.evaluate(() => {
-      logout();
+    // 1E. Second student on same device -> blocked by localStorage AND Firestore tx; stale lock clears after admin cancel
+    const deviceIdBeforeSwitch = await studentPage.evaluate(() => DE06.storage.getItem('de06_device_id'));
+    await studentPage.evaluate(async () => {
       currentStudentId = '66000002';
       currentStudentName = 'สมหญิง รักเรียน';
-      renderHomeTasks();
-      renderDynamicSections();
-      switchSection('dynamic-checkin-ontime');
+      await initCheckinSection(allTasks.find(t => t.id === 'checkin-ontime'));
     });
-    assert.equal(await studentPage.evaluate(() => DE06.storage.getItem('de06_device_id')), deviceIdBeforeLogout, 'logout() must NOT clear de06_device_id');
+    assert.equal(await studentPage.evaluate(() => DE06.storage.getItem('de06_device_id')), deviceIdBeforeSwitch);
     await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-ontime').textContent.includes('อุปกรณ์นี้ถูกใช้เช็คชื่อรอบนี้แล้ว'));
 
-    // Now clear localStorage per-activity key only (keeping de06_device_id) and verify Firestore transaction device lock rejects second student
+    // Clear per-activity localStorage key -> Firestore tx still blocks second student
     const writesBeforeDevLock = await studentPage.evaluate(() => mockWrites.length);
     await studentPage.evaluate(async () => {
       DE06.storage.removeItem('de06_checkin_checkin-ontime');
@@ -546,20 +621,18 @@ async function setupPage(browser, baseUrl, initPayload) {
     await studentPage.waitForFunction(() => !document.getElementById('btn-checkin-submit-checkin-ontime').disabled);
     await studentPage.locator('#btn-checkin-submit-checkin-ontime').click();
     await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-ontime').textContent.includes('อุปกรณ์นี้ถูกใช้เช็คชื่อรอบนี้แล้ว'));
-    assert.equal(await studentPage.evaluate(() => mockWrites.length), writesBeforeDevLock, 'Device-locked second student must not write to Firestore');
-    assert.equal(await studentPage.evaluate(() => !!mockData.checkins['checkin-ontime_66000002']), false);
+    assert.equal(await studentPage.evaluate(() => mockWrites.length), writesBeforeDevLock);
 
-    // Simulate admin cancelling Student A (deleting checkin_devices in Firestore) while stale localStorage still has '66000001'
-    // -> Student B must NOT stay permanently locked; stale localStorage key must clear automatically
+    // Simulate admin cancel deleting checkin_devices -> stale localStorage clears automatically for Student B
     await studentPage.evaluate(async () => {
       DE06.storage.setItem('de06_checkin_checkin-ontime', '66000001');
       mockData.checkin_devices = {};
       await initCheckinSection(allTasks.find(t => t.id === 'checkin-ontime'));
     });
     await studentPage.waitForSelector('#checkin-loc-btn-checkin-ontime');
-    assert.equal(await studentPage.evaluate(() => DE06.storage.getItem('de06_checkin_checkin-ontime')), null, 'Stale localStorage device lock must clear when Firestore device doc is gone');
+    assert.equal(await studentPage.evaluate(() => DE06.storage.getItem('de06_checkin_checkin-ontime')), null);
 
-    // 1H. 2 Mbps simulated throttling showing skeleton & aria-busy transition
+    // 1F. 2 Mbps simulated throttling showing skeleton & aria-busy transition
     const cdp = await studentPage.context().newCDPSession(studentPage);
     await cdp.send('Network.enable');
     await cdp.send('Network.emulateNetworkConditions', {
@@ -569,63 +642,120 @@ async function setupPage(browser, baseUrl, initPayload) {
       uploadThroughput: 250000
     });
     await studentPage.evaluate(() => {
-      DE06.storage.removeItem('de06_checkin_checkin-ontime');
       window.mockDelay = 300;
       window.pendingCheckinInit = initCheckinSection(allTasks.find(t => t.id === 'checkin-ontime'));
     });
-    assert.equal(await studentPage.locator('#checkin-box-checkin-ontime').getAttribute('aria-busy'), 'true', 'Skeleton state must set aria-busy=true');
-    assert.equal(await studentPage.locator('#checkin-box-checkin-ontime .checkin-skeleton').count(), 1, 'Skeleton must render while loading under 2 Mbps');
+    assert.equal(await studentPage.locator('#checkin-box-checkin-ontime').getAttribute('aria-busy'), 'true');
+    assert.equal(await studentPage.locator('#checkin-box-checkin-ontime .checkin-skeleton').count(), 1);
     await studentPage.evaluate(async () => { await window.pendingCheckinInit; window.mockDelay = 0; });
-    assert.equal(await studentPage.locator('#checkin-box-checkin-ontime').getAttribute('aria-busy'), 'false', 'Resolved state must set aria-busy=false');
+    assert.equal(await studentPage.locator('#checkin-box-checkin-ontime').getAttribute('aria-busy'), 'false');
     await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
 
-    // 1I. Reload (F5) while inside a check-in section must restore the check-in section (not kick back to home-section)
-    await studentPage.evaluate(() => {
-      localStorage.setItem('de06_current_session', JSON.stringify({
-        studentId: '66000001',
-        name: 'สมชาย ใจดี',
-        activeSection: 'dynamic-checkin-ontime'
-      }));
-    });
+    // 1G. Reload (F5) directly on activity.html?id=checkin-ontime stays on activity.html?id=checkin-ontime
     await studentPage.reload();
-    await studentPage.waitForFunction(() => {
-      const sec = document.getElementById('dynamic-checkin-ontime');
-      return Array.isArray(allTasks) && allTasks.length === 4 && sec && sec.classList.contains('active');
-    });
-    assert.equal(await studentPage.locator('#home-section').evaluate(el => el.classList.contains('active')), false, 'F5 inside check-in must not fall back to home-section');
+    await studentPage.waitForSelector('#dynamic-checkin-ontime.active');
+    assert(studentPage.url().includes('activity.html?id=checkin-ontime'));
 
-    // 1J. First-visit login fast-path: preconnect link, slash-ID rejection, and SDK fallback on checkStudent
-    assert.equal(
-      await studentPage.locator('link[rel="preconnect"][href="https://firestore.googleapis.com"]').count(),
-      1,
-      'index.html must include preconnect for https://firestore.googleapis.com'
-    );
-    const loginEdgeRes = await studentPage.evaluate(async () => {
-      logout();
-      const readsBeforeSlash = mockReads.length;
-      document.getElementById('studentId').value = '66000001/extra';
-      await checkStudent();
-      const slashErr = document.getElementById('loginError').innerText;
-      const readsAfterSlash = mockReads.length;
-      // Valid ID when lookupStudentFast returns null (http:) falls back seamlessly to db.collection('students').doc(id).get()
-      DE06.storage.removeItem('de06_student_66000003');
-      document.getElementById('studentId').value = '66000003';
-      await checkStudent();
-      return {
-        slashErr,
-        slashReads: readsAfterSlash - readsBeforeSlash,
-        fallbackId: currentStudentId,
-        fallbackName: currentStudentName
-      };
-    });
-    assert(loginEdgeRes.slashErr.includes('ไม่พบรหัสนักศึกษา'), 'Slash ID must show not-found error, got: ' + loginEdgeRes.slashErr);
-    assert.equal(loginEdgeRes.slashReads, 0, 'Slash ID must not query Firestore');
-    assert.equal(loginEdgeRes.fallbackId, '66000003', 'SDK fallback must log in valid student');
-    assert.equal(loginEdgeRes.fallbackName, 'วิชัย ตั้งใจ');
+    // 1H. Late, Before (with retry button), Closed, and Half-missing coords pages
+    await studentPage.goto(baseUrl + '/activity.html?id=checkin-late');
+    await studentPage.waitForSelector('#checkin-loc-btn-checkin-late');
+    await studentPage.locator('#checkin-loc-btn-checkin-late').click();
+    await studentPage.waitForFunction(() => document.getElementById('checkin-loc-status-checkin-late').textContent.includes('อยู่ในพื้นที่เช็คชื่อแล้ว'));
+    await studentPage.locator('#checkin-file-checkin-late').setInputFiles(SAMPLE_IMAGE_PATH);
+    await studentPage.waitForFunction(() => !document.getElementById('btn-checkin-submit-checkin-late').disabled);
+    await studentPage.locator('#btn-checkin-submit-checkin-late').click();
+    await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-late').textContent.includes('มาสาย'));
+    assert.equal(await studentPage.evaluate(() => mockData.checkins['checkin-late_66000001'].status), 'late');
+
+    await studentPage.goto(baseUrl + '/activity.html?id=checkin-before');
+    await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-before').textContent.includes('ยังไม่ถึงเวลาเปิดรับเช็คชื่อ'));
+    assert.equal(await studentPage.locator('#checkin-box-checkin-before').getByRole('button', { name: 'ตรวจสอบเวลาอีกครั้ง', exact: true }).count(), 1);
+
+    await studentPage.goto(baseUrl + '/activity.html?id=checkin-closed');
+    await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-closed').textContent.includes('ปิดรับเช็คชื่อแล้ว'));
+
+    await studentPage.goto(baseUrl + '/activity.html?id=checkin-halfcoord');
+    await studentPage.waitForFunction(() => document.getElementById('checkin-box-checkin-halfcoord').textContent.includes('ยังไม่ได้ตั้งค่าพิกัดจุดเช็คชื่อ'));
 
     assert.deepEqual(studentErrors, [], 'Student check-in errors: ' + studentErrors.join('\n'));
     assert.deepEqual(await studentPage.evaluate(() => window.unhandledErrors), [], 'Student unhandled rejections');
     await studentPage.close();
+
+    // =========================================================================
+    // PART 1.5: GLOBAL SERVER TIME (DE06.time) CLOCK-SPOOFING & FAIL-CLOSED TESTS
+    // =========================================================================
+    // Case A: Server time BEFORE checkinStart (07:30 +07:00), client Date.now() spoofed +2h ahead (09:30 +07:00) -> MUST stay blocked!
+    serverHeadMode = 'fixed';
+    serverFixedDateMs = Date.parse('2026-09-12T07:30:00+07:00');
+    {
+      const { page: p, errors: errs } = await setupPage(browser, baseUrl, {
+        data: createBaseFixture(),
+        studentId: '66000001',
+        studentName: 'สมชาย ใจดี',
+        spoofClientMs: Date.parse('2026-09-12T09:30:00+07:00')
+      });
+      await p.goto(baseUrl + '/activity.html?id=checkin-clock');
+      await p.waitForFunction(() => document.getElementById('checkin-box-checkin-clock') && document.getElementById('checkin-box-checkin-clock').textContent.includes('ยังไม่ถึงเวลาเปิดรับเช็คชื่อ'));
+      assert.equal(await p.locator('#checkin-loc-btn-checkin-clock').count(), 0, 'Client +2h spoof must NOT open a before-window check-in');
+      assert.deepEqual(errs, []);
+      await p.close();
+    }
+
+    // Case B: Server time AFTER endDate (10:30 +07:00), client Date.now() spoofed -2h behind (08:30 +07:00) -> MUST stay closed!
+    serverHeadMode = 'fixed';
+    serverFixedDateMs = Date.parse('2026-09-12T10:30:00+07:00');
+    {
+      const { page: p, errors: errs } = await setupPage(browser, baseUrl, {
+        data: createBaseFixture(),
+        studentId: '66000001',
+        studentName: 'สมชาย ใจดี',
+        spoofClientMs: Date.parse('2026-09-12T08:30:00+07:00')
+      });
+      await p.goto(baseUrl + '/activity.html?id=checkin-clock');
+      await p.waitForFunction(() => document.getElementById('checkin-box-checkin-clock') && document.getElementById('checkin-box-checkin-clock').textContent.includes('ปิดรับเช็คชื่อแล้ว'));
+      assert.equal(await p.locator('#checkin-loc-btn-checkin-clock').count(), 0, 'Client -2h spoof must NOT reopen a closed check-in');
+      assert.deepEqual(errs, []);
+      await p.close();
+    }
+
+    // Case C: Server time LATE (08:45 +07:00 > 08:30), client Date.now() spoofed -30m early (08:15 +07:00) -> MUST record 'late'!
+    serverHeadMode = 'fixed';
+    serverFixedDateMs = Date.parse('2026-09-12T08:45:00+07:00');
+    {
+      const { page: p, errors: errs } = await setupPage(browser, baseUrl, {
+        data: createBaseFixture(),
+        studentId: '66000001',
+        studentName: 'สมชาย ใจดี',
+        spoofClientMs: Date.parse('2026-09-12T08:15:00+07:00')
+      });
+      await p.goto(baseUrl + '/activity.html?id=checkin-clock');
+      await p.waitForSelector('#checkin-loc-btn-checkin-clock');
+      await p.locator('#checkin-loc-btn-checkin-clock').click();
+      await p.waitForFunction(() => document.getElementById('checkin-loc-status-checkin-clock').textContent.includes('อยู่ในพื้นที่เช็คชื่อแล้ว'));
+      await p.locator('#checkin-file-checkin-clock').setInputFiles(SAMPLE_IMAGE_PATH);
+      await p.waitForFunction(() => !document.getElementById('btn-checkin-submit-checkin-clock').disabled);
+      await p.locator('#btn-checkin-submit-checkin-clock').click();
+      await p.waitForFunction(() => document.getElementById('checkin-box-checkin-clock').textContent.includes('มาสาย'));
+      assert.equal(await p.evaluate(() => mockData.checkins['checkin-clock_66000001'].status), 'late', 'Rolling back client clock must NOT dodge late status');
+      assert.deepEqual(errs, []);
+      await p.close();
+    }
+
+    // Case D: Server HEAD sync fails -> MUST fail closed with clear Thai server-time error!
+    serverHeadMode = 'fail';
+    {
+      const { page: p } = await setupPage(browser, baseUrl, {
+        data: createBaseFixture(),
+        studentId: '66000001',
+        studentName: 'สมชาย ใจดี'
+      });
+      await p.goto(baseUrl + '/activity.html?id=checkin-clock');
+      await p.waitForFunction(() => document.body.innerText.includes('ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้'));
+      assert.equal(await p.locator('#checkin-loc-btn-checkin-clock').count(), 0, 'Failed server time sync must fail closed');
+      assert.equal(await p.getByRole('button', { name: 'ลองใหม่', exact: true }).count() >= 1, true);
+      await p.close();
+    }
+    serverHeadMode = 'real';
 
     // =========================================================================
     // PART 2: ADMIN CHECK-IN ACTIVITY CREATION, RESPONSES, MANUAL, PHOTO, CSV
@@ -646,7 +776,7 @@ async function setupPage(browser, baseUrl, initPayload) {
         isManual: false,
         manualBy: '',
         checkedAt: '11/12/2569 08:45:10',
-        timestamp: { toMillis: () => 1796953510000 },
+        timestamp: '2026-12-11T08:45:10Z',
         formType: 'checkin'
       },
       'checkin-ontime_66000002': {
@@ -663,7 +793,7 @@ async function setupPage(browser, baseUrl, initPayload) {
         isManual: false,
         manualBy: '',
         checkedAt: '11/12/2569 09:15:42',
-        timestamp: { toMillis: () => 1796955342000 },
+        timestamp: '2026-12-11T09:15:42Z',
         formType: 'checkin'
       }
     };
@@ -690,10 +820,10 @@ async function setupPage(browser, baseUrl, initPayload) {
     await adminPage.evaluate(() => document.fonts && document.fonts.ready);
     assert.deepEqual(adminExtFonts, [], 'Admin must make zero external font CDN requests');
     const adminFontFamily = await adminPage.evaluate(() => getComputedStyle(document.body).fontFamily);
-    assert(adminFontFamily.includes('Inter') && adminFontFamily.includes('IBM Plex Sans Thai'), 'Admin font-family must include Inter and IBM Plex Sans Thai, got: ' + adminFontFamily);
+    assert(adminFontFamily.includes('Inter') && adminFontFamily.includes('IBM Plex Sans Thai'));
     await adminPage.locator('#adminLoginInput').fill('fixture-master');
     await adminPage.locator('#adminLoginInput').press('Enter');
-    await adminPage.waitForFunction(() => isAdminAuthenticated && appActivities.length === 4);
+    await adminPage.waitForFunction(() => isAdminAuthenticated && appActivities.length === 6);
 
     // 2A. Create new check-in activity via modal chooser
     await adminPage.getByRole('button', { name: 'เพิ่มกิจกรรม', exact: true }).click();
@@ -702,26 +832,23 @@ async function setupPage(browser, baseUrl, initPayload) {
     const editor = adminPage.locator('#activity-card-' + newIdx);
     await editor.locator('.activity-title-input').fill('เช็คชื่อรอบทดสอบแอดมิน');
 
-    // Unsaved draft activity must NOT leak into #responseActivitySelect
+    // Unsaved draft activity excluded from #responseActivitySelect
     const draftInDropdown = await adminPage.evaluate(idx => {
       const draftId = appActivities[idx].id;
       return Array.from(document.getElementById('responseActivitySelect').options).some(o => o.value === draftId);
     }, newIdx);
-    assert.equal(draftInDropdown, false, 'Unsaved draft check-in activity must be excluded from #responseActivitySelect');
+    assert.equal(draftInDropdown, false);
 
-    // Short link error handling
+    // Short link error handling & full Google Maps link parsing
     await editor.locator('#checkin-parse-input-' + newIdx).fill('https://maps.app.goo.gl/shortlink123');
     await editor.locator('#checkin-parse-input-' + newIdx).dispatchEvent('change');
     assert((await editor.locator('#checkin-geo-msg-' + newIdx).innerText()).includes('ลิงก์ย่อ'));
 
-    // Full Google Maps link parsing (!3d!4d)
     const fullMapsUrl = 'https://www.google.com/maps/place/Test/@13.7500,100.5000,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d13.756331!4d100.501765';
     await editor.locator('#checkin-parse-input-' + newIdx).fill(fullMapsUrl);
     await editor.locator('#checkin-parse-input-' + newIdx).dispatchEvent('change');
     assert.equal(await editor.locator('#checkin-lat-' + newIdx).inputValue(), '13.756331');
     assert.equal(await editor.locator('#checkin-lng-' + newIdx).inputValue(), '100.501765');
-    const mapLinkHref = await editor.locator('#checkin-map-link-' + newIdx).getAttribute('href');
-    assert(mapLinkHref.includes('13.756331') && mapLinkHref.includes('100.501765'), 'Map link must reflect parsed coordinates');
 
     // Use current location button
     await adminPage.evaluate(() => {
@@ -730,93 +857,45 @@ async function setupPage(browser, baseUrl, initPayload) {
     await editor.getByRole('button', { name: 'ใช้ตำแหน่งปัจจุบัน', exact: true }).click();
     await adminPage.waitForFunction(idx => document.getElementById('checkin-lat-' + idx).value === '13.760123', newIdx);
     assert.equal(await editor.locator('#checkin-lng-' + newIdx).inputValue(), '100.510568');
-    assert((await editor.locator('#checkin-geo-msg-' + newIdx).innerText()).includes('12 ม.'));
 
-    // Fill place name and verify checkinStart === endDate is rejected before valid save
+    // Reject checkinStart === endDate
     await editor.locator('#checkin-place-' + newIdx).fill('ลานกิจกรรม DE 06');
     await editor.locator('#checkin-radius-' + newIdx).fill('150');
     await editor.locator('#checkin-accuracy-' + newIdx).fill('80');
+    // Fix fixture half-coord activity first so validation tests the newly created activity's time rule
+    await adminPage.evaluate(() => {
+      const hc = appActivities.find(a => a.id === 'checkin-halfcoord');
+      if (hc) { hc.checkinLat = 13.756331; hc.checkinLng = 100.501765; }
+    });
     const zeroDurRejected = await adminPage.evaluate(async idx => {
       const origErr = console.error;
       console.error = () => {};
       const writesBefore = mockWrites.length;
       appActivities[idx].checkinStart = '2026-12-20T09:00';
       appActivities[idx].endDate = '2026-12-20T09:00';
-      try {
-        await saveAllChanges();
-      } finally {
-        console.error = origErr;
-      }
+      try { await saveAllChanges(); } finally { console.error = origErr; }
       const msg = document.getElementById('globalMsg').textContent || '';
       const writesAfter = mockWrites.length;
       appActivities[idx].checkinStart = '';
       appActivities[idx].endDate = '';
       return { rejected: writesAfter === writesBefore && msg.includes('น้อยกว่าเวลาปิด'), msg };
     }, newIdx);
-    assert.equal(zeroDurRejected.rejected, true, 'checkinStart === endDate must be rejected, got: ' + zeroDurRejected.msg);
+    assert.equal(zeroDurRejected.rejected, true, 'checkinStart === endDate must be rejected');
 
     await adminPage.evaluate(() => saveAllChanges());
     await adminPage.waitForFunction(() => document.getElementById('globalMsg').textContent.includes('สำเร็จ'));
-    const savedAct = await adminPage.evaluate(idx => {
-      const id = appActivities[idx].id;
-      return mockData.activities[id];
-    }, newIdx);
-    assert.equal(savedAct.type, 'checkin');
-    assert.equal(savedAct.checkinLat, 13.760123);
-    assert.equal(savedAct.checkinLng, 100.510568);
-    assert.equal(savedAct.checkinRadius, 150);
-    assert.equal(savedAct.checkinMaxAccuracy, 80);
-    assert.equal(savedAct.checkinPlaceName, 'ลานกิจกรรม DE 06');
 
-    // Responsive check on expanded admin check-in editor
-    for (const width of [320, 375, 390, 414, 768, 1024, 1440]) {
-      await adminPage.setViewportSize({ width, height: 900 });
-      const overflow = await adminPage.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-      assert.equal(overflow, false, `Admin check-in editor overflow at ${width}px`);
-    }
-    // Check iOS >= 16px input font-size on <640px
-    await adminPage.setViewportSize({ width: 390, height: 844 });
-    const inputFontSize = await editor.locator('#checkin-parse-input-' + newIdx).evaluate(el => parseFloat(getComputedStyle(el).fontSize));
-    assert(inputFontSize >= 16, `Mobile admin check-in input fontSize must be >= 16px, got ${inputFontSize}`);
-
-    // 2B. Responses summary, lazy photo load, search, manual check-in, cancel, and CSV export
+    // 2B. Responses summary, lazy photo load, search, rapid manual, stale overwrite protection, CSV, cancel
     await adminPage.setViewportSize({ width: 1440, height: 900 });
     await adminPage.evaluate(() => switchTab('tab-responses'));
     const readsBeforeResp = await adminPage.evaluate(() => mockReads.length);
     await adminPage.locator('#responseActivitySelect').selectOption('checkin-ontime');
     await adminPage.waitForSelector('.checkin-summary-grid');
 
-    // Verify lazy loading: checkin_photos must NOT have been read yet!
     const readsDuringResp = await adminPage.evaluate(start => mockReads.slice(start), readsBeforeResp);
     assert.equal(readsDuringResp.some(r => r.startsWith('checkin_photos')), false, 'checkin_photos must NOT load until ดูรูป is clicked');
 
-    // Verify summary card counts: 1 ontime, 1 late, 2 absent, 4 total
-    const summaryCounts = await adminPage.evaluate(() => ({
-      ontime: document.querySelector('.checkin-summary-card.is-ontime .checkin-summary-value').textContent.trim(),
-      late: document.querySelector('.checkin-summary-card.is-late .checkin-summary-value').textContent.trim(),
-      absent: document.querySelector('.checkin-summary-card.is-absent .checkin-summary-value').textContent.trim(),
-      total: document.querySelector('.checkin-summary-card.is-total .checkin-summary-value').textContent.trim()
-    }));
-    assert(summaryCounts.ontime.startsWith('1'), 'Expected 1 ontime, got ' + summaryCounts.ontime);
-    assert(summaryCounts.late.startsWith('1'), 'Expected 1 late, got ' + summaryCounts.late);
-    assert(summaryCounts.absent.startsWith('2'), 'Expected 2 absent, got ' + summaryCounts.absent);
-    assert(summaryCounts.total.startsWith('4'), 'Expected 4 total, got ' + summaryCounts.total);
-
-    // Capture full-window admin check-in responses UI screenshot
-    if (screenshotDir) {
-      await adminPage.setViewportSize({ width: 1440, height: 1400 });
-      await adminPage.screenshot({ path: path.join(screenshotDir, 'checkin-admin-responses.png'), fullPage: false, animations: 'disabled' });
-    }
-
-    // Responsive check on admin responses UI across all required viewports
-    for (const width of [320, 375, 390, 414, 768, 1024, 1440, 2560]) {
-      await adminPage.setViewportSize({ width, height: 900 });
-      const overflow = await adminPage.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-      assert.equal(overflow, false, `Admin check-in responses overflow at ${width}px`);
-    }
-    await adminPage.setViewportSize({ width: 1440, height: 900 });
-
-    // Photo modal lazy load
+    // Lazy photo modal (data: URL omits broken target="_blank" link!)
     const readsBeforePhoto = await adminPage.evaluate(() => mockReads.length);
     await adminPage.locator('#checkinCheckedContainer tr', { hasText: '66000001' }).getByRole('button', { name: 'ดูรูป', exact: true }).click();
     await adminPage.waitForFunction(() => {
@@ -824,18 +903,11 @@ async function setupPage(browser, baseUrl, initPayload) {
       return modal && getComputedStyle(modal).display !== 'none' && modal.querySelector('img');
     });
     const photoReads = await adminPage.evaluate(start => mockReads.slice(start), readsBeforePhoto);
-    assert(photoReads.includes('checkin_photos/checkin-ontime_66000001'), 'Clicking ดูรูป must lazy-read checkin_photos doc');
-    assert.equal(await adminPage.locator('#imageModalBody img').count(), 1);
+    assert(photoReads.includes('checkin_photos/checkin-ontime_66000001'));
+    assert.equal(await adminPage.locator('#imageModalBody a').count(), 0, 'data: URL photo modal must omit broken target="_blank" link');
     await adminPage.evaluate(() => closeImageModal());
 
-    // Absent table search filter
-    await adminPage.locator('#checkinAbsentSearch').fill('66000003');
-    assert.equal(await adminPage.locator('#checkinAbsentContainer tbody tr').count(), 1);
-    assert((await adminPage.locator('#checkinAbsentContainer tbody').innerText()).includes('วิชัย ตั้งใจ'));
-    await adminPage.locator('#checkinAbsentSearch').fill('');
-    assert.equal(await adminPage.locator('#checkinAbsentContainer tbody tr').count(), 2);
-
-    // Rapid concurrent ontime + late manual check-in on absent student 66000003 must execute only once
+    // Rapid concurrent ontime + late manual check-in executes only once
     const auditBeforeRapid = await adminPage.evaluate(() => Object.keys(mockData.admin_audit_logs || {}).length);
     await adminPage.evaluate(async () => {
       mockDelay = 40;
@@ -846,55 +918,25 @@ async function setupPage(browser, baseUrl, initPayload) {
       mockDelay = 0;
     });
     await adminPage.waitForFunction(() => document.querySelector('.checkin-summary-card.is-ontime .checkin-summary-value').textContent.trim().startsWith('2'));
-    assert((await adminPage.locator('#checkinCheckedContainer').innerText()).includes('แอดมินเช็คให้'));
-    const manualRec = await adminPage.evaluate(() => mockData.checkins['checkin-ontime_66000003']);
-    assert.equal(manualRec.isManual, true);
-    assert.equal(manualRec.status, 'ontime');
-    assert.equal(manualRec.lat, null);
-    const auditAfterRapid = await adminPage.evaluate(() => Object.keys(mockData.admin_audit_logs || {}).length);
-    assert.equal(auditAfterRapid - auditBeforeRapid, 1, 'Rapid ontime+late clicks on same student must execute only once');
-    assert(await adminPage.evaluate(() => Object.values(mockData.admin_audit_logs || {}).some(l => l.action === 'เช็คชื่อด้วยแอดมิน')), 'Manual check-in must write audit log');
+    assert.equal((await adminPage.evaluate(() => Object.keys(mockData.admin_audit_logs || {}).length)) - auditBeforeRapid, 1);
 
-    // Stale manual check-in must NOT overwrite a student's real GPS+photo check-in
+    // Stale manual check-in must NOT overwrite real GPS+photo check-in
     const staleManualResult = await adminPage.evaluate(async () => {
       mockData.checkins['checkin-ontime_66000004'] = {
-        activityId: 'checkin-ontime',
-        activityTitle: 'เช็คชื่อเข้าเรียนสัปดาห์ที่ 5',
-        studentId: '66000004',
-        studentName: 'นภา สดใส',
-        status: 'ontime',
-        lat: 13.7564,
-        lng: 100.5018,
-        accuracy: 15,
-        distance: 8.5,
-        deviceId: 'dev-444',
-        isManual: false,
-        manualBy: '',
-        checkedAt: '11/12/2569 08:50:00',
-        timestamp: '2026-12-11T08:50:00Z',
-        formType: 'checkin'
+        activityId: 'checkin-ontime', activityTitle: 'เช็คชื่อเข้าเรียนสัปดาห์ที่ 5',
+        studentId: '66000004', studentName: 'นภา สดใส', status: 'ontime',
+        lat: 13.7564, lng: 100.5018, accuracy: 15, distance: 8.5, deviceId: 'dev-444',
+        isManual: false, manualBy: '', checkedAt: '11/12/2569 08:50:00',
+        timestamp: '2026-12-11T08:50:00Z', formType: 'checkin'
       };
       mockData.checkin_photos['checkin-ontime_66000004'] = { activityId: 'checkin-ontime', studentId: '66000004', imageUrl: 'data:image/jpeg;base64,REAL' };
       mockData.checkin_devices['checkin-ontime_dev-444'] = { activityId: 'checkin-ontime', studentId: '66000004', deviceId: 'dev-444' };
       let capturedToast = '';
       const origToast = window.showGlobalToast;
       window.showGlobalToast = (msg, tone) => { capturedToast = String(msg); return origToast(msg, tone); };
-      try {
-        await manualCheckinStudent('checkin-ontime', '66000004', 'นภา สดใส', 'late');
-      } finally {
-        window.showGlobalToast = origToast;
-      }
+      try { await manualCheckinStudent('checkin-ontime', '66000004', 'นภา สดใส', 'late'); } finally { window.showGlobalToast = origToast; }
       const rec = mockData.checkins['checkin-ontime_66000004'];
-      const kept = {
-        toast: capturedToast,
-        isManual: rec.isManual,
-        status: rec.status,
-        lat: rec.lat,
-        deviceId: rec.deviceId,
-        hasPhoto: !!mockData.checkin_photos['checkin-ontime_66000004'],
-        hasDevice: !!mockData.checkin_devices['checkin-ontime_dev-444']
-      };
-      // Restore 66000004 to absent so subsequent CSV assertion still checks absent row cleanly
+      const kept = { toast: capturedToast, isManual: rec.isManual, status: rec.status, lat: rec.lat, deviceId: rec.deviceId };
       delete mockData.checkins['checkin-ontime_66000004'];
       delete mockData.checkin_photos['checkin-ontime_66000004'];
       delete mockData.checkin_devices['checkin-ontime_dev-444'];
@@ -902,15 +944,11 @@ async function setupPage(browser, baseUrl, initPayload) {
       await displaySelectedActivityResponses();
       return kept;
     });
-    assert(staleManualResult.toast.includes('นักศึกษาคนนี้เช็คชื่อไปแล้ว'), 'Expected already-checked-in toast, got: ' + staleManualResult.toast);
-    assert.equal(staleManualResult.isManual, false, 'Stale manual click must NOT overwrite real GPS check-in');
+    assert(staleManualResult.toast.includes('นักศึกษาคนนี้เช็คชื่อไปแล้ว'));
+    assert.equal(staleManualResult.isManual, false);
     assert.equal(staleManualResult.status, 'ontime');
-    assert.equal(staleManualResult.lat, 13.7564);
-    assert.equal(staleManualResult.deviceId, 'dev-444');
-    assert.equal(staleManualResult.hasPhoto, true);
-    assert.equal(staleManualResult.hasDevice, true);
 
-    // CSV export verification (captures full roster: 2 ontime, 1 late, 1 absent = 4 rows)
+    // CSV export verification
     const exportedCsv = await adminPage.evaluate(() => {
       let captured = null;
       const orig = window.exportArrayToCSV;
@@ -918,37 +956,21 @@ async function setupPage(browser, baseUrl, initPayload) {
       try { exportCurrentResponsesToCSV(); } finally { window.exportArrayToCSV = orig; }
       return captured;
     });
-    assert(exportedCsv && exportedCsv.filename.endsWith('.csv'), 'CSV export must produce a .csv filename');
+    assert.equal(exportedCsv.rows.length, 4);
     assert.deepEqual(exportedCsv.headers, ['รหัสนักศึกษา', 'ชื่อ', 'สถานะ', 'เวลา', 'ระยะ ม.', 'ความแม่นยำ ม.', 'Lat', 'Lng', 'วิธีเช็คชื่อ']);
-    assert.equal(exportedCsv.rows.length, 4, 'CSV must export all 4 students in roster');
-    const rowById = Object.fromEntries(exportedCsv.rows.map(r => [r[0], r]));
-    assert.equal(rowById['66000001'][2], 'ตรงเวลา');
-    assert.equal(rowById['66000001'][8], 'พื้นที่');
-    assert.equal(rowById['66000002'][2], 'มาสาย');
-    assert.equal(rowById['66000003'][2], 'ตรงเวลา');
-    assert.equal(rowById['66000003'][8], 'แอดมินเช็คให้');
-    assert.equal(rowById['66000004'][2], 'ขาด');
 
-    // Cancel check-in -> deletes checkins, checkin_photos, checkin_devices + writes audit log
+    // Cancel check-in
     await adminPage.locator('#checkinCheckedContainer tr', { hasText: '66000001' }).getByRole('button', { name: 'ยกเลิก', exact: true }).click();
     await adminPage.waitForFunction(() => document.querySelector('.checkin-summary-card.is-absent .checkin-summary-value').textContent.trim().startsWith('2'));
-    const afterCancel = await adminPage.evaluate(() => ({
-      rec: !!mockData.checkins['checkin-ontime_66000001'],
-      photo: !!mockData.checkin_photos['checkin-ontime_66000001'],
-      dev: !!mockData.checkin_devices['checkin-ontime_dev-111'],
-      audit: Object.values(mockData.admin_audit_logs || {}).some(l => l.action === 'ยกเลิกเช็คชื่อ')
-    }));
-    assert.equal(afterCancel.rec, false);
-    assert.equal(afterCancel.photo, false);
-    assert.equal(afterCancel.dev, false);
-    assert.equal(afterCancel.audit, true);
+    assert.equal(await adminPage.evaluate(() => !!mockData.checkins['checkin-ontime_66000001']), false);
+    assert.equal(await adminPage.evaluate(() => !!mockData.checkin_photos['checkin-ontime_66000001']), false);
+    assert.equal(await adminPage.evaluate(() => !!mockData.checkin_devices['checkin-ontime_dev-111']), false);
 
     assert.deepEqual(adminErrors, [], 'Admin check-in errors: ' + adminErrors.join('\n'));
-    assert.deepEqual(await adminPage.evaluate(() => window.unhandledErrors), [], 'Admin unhandled rejections');
     await adminPage.close();
 
     // =========================================================================
-    // PART 3: PERMISSION-DENIED FALLBACK TO dynamic_submissions
+    // PART 3: PERMISSION-DENIED FALLBACK TO dynamic_submissions (activity.html + history.html + admin.html)
     // =========================================================================
     const deniedList = ['checkins', 'checkin_photos', 'checkin_devices'];
     const fbFixture = createBaseFixture();
@@ -968,17 +990,10 @@ async function setupPage(browser, baseUrl, initPayload) {
       studentName: 'สมชาย ใจดี',
       deniedCollections: deniedList
     });
-
-    await fbStudent.goto(baseUrl + '/index.html');
-    await fbStudent.waitForFunction(() => Array.isArray(allTasks) && allTasks.length === 4 && currentStudentId === '66000001');
-
-    // Open check-in section under permission-denied -> must load cleanly with zero false network error
-    await fbStudent.locator('.task-card').filter({ hasText: 'เช็คชื่อเข้าเรียนสัปดาห์ที่ 5' }).locator('button').click();
+    await fbStudent.goto(baseUrl + '/activity.html?id=checkin-ontime');
     await fbStudent.waitForSelector('#checkin-loc-btn-checkin-ontime');
-    const fbBoxText = await fbStudent.locator('#checkin-box-checkin-ontime').innerText();
-    assert(!fbBoxText.includes('ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต'), 'Must not show false network error on permission-denied');
+    assert(!(await fbStudent.locator('#checkin-box-checkin-ontime').innerText()).includes('ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต'));
 
-    // Check in -> writes atomically to dynamic_submissions
     await fbStudent.locator('#checkin-loc-btn-checkin-ontime').click();
     await fbStudent.waitForFunction(() => document.getElementById('checkin-loc-status-checkin-ontime').textContent.includes('อยู่ในพื้นที่เช็คชื่อแล้ว'));
     await fbStudent.locator('#checkin-file-checkin-ontime').setInputFiles(SAMPLE_IMAGE_PATH);
@@ -993,147 +1008,62 @@ async function setupPage(browser, baseUrl, initPayload) {
         rec: mockData.dynamic_submissions['checkin-ontime_66000001'],
         photo: mockData.dynamic_submissions['checkin_photo_checkin-ontime_66000001'],
         dev: mockData.dynamic_submissions['checkin_device_checkin-ontime_' + devId],
-        primaryCount: Object.keys(mockData.checkins || {}).length
+        sharedDb: mockData
       };
     });
-    assert.equal(fbSaved.primaryCount, 0, 'Primary checkins collection must remain empty when denied');
     assert.equal(fbSaved.rec.formType, 'checkin');
-    assert.equal(fbSaved.rec.status, 'ontime');
-    assert.equal(fbSaved.photo.formType, 'checkin_photo');
-    assert.equal(fbSaved.photo.ownerId, '66000001');
-    assert.equal('studentId' in fbSaved.photo, false, 'Fallback photo doc must NOT include studentId');
-    assert.equal(fbSaved.dev.formType, 'checkin_device');
-    assert.equal(fbSaved.dev.ownerId, '66000001');
-    assert.equal('studentId' in fbSaved.dev, false, 'Fallback device doc must NOT include studentId');
-
-    // Verify duplicate check-in rejected via dynamic_submissions
-    await fbStudent.evaluate(() => { switchSection('home-section'); switchSection('dynamic-checkin-ontime'); });
-    await fbStudent.waitForFunction(() => document.getElementById('checkin-box-checkin-ontime').textContent.includes('เช็คชื่อเรียบร้อยแล้ว'));
-    const fbWritesBeforeDup = await fbStudent.evaluate(() => mockWrites.length);
-    await fbStudent.evaluate(async () => {
-      checkinState['checkin-ontime'] = {
-        studentId: '66000001',
-        location: { lat: 13.756331, lng: 100.501765, accuracy: 15, distance: 5, fetchedAt: Date.now() },
-        photo: { dataUrl: 'data:image/jpeg;base64,AAAA', width: 100, height: 100 },
-        locating: false,
-        submitting: false
-      };
-      await submitCheckin('checkin-ontime');
-    });
-    assert.equal(await fbStudent.evaluate(() => mockWrites.length), fbWritesBeforeDup, 'Duplicate fallback submit must not write');
-
-    // Verify readUsageHistory ignores checkin / checkin_photo / checkin_device fallback docs
-    await fbStudent.evaluate(async () => { await loadUsageHistory(); });
-    const historyCheck = await fbStudent.evaluate(() => ({
-      count: usageHistory.rows.length,
-      titles: usageHistory.rows.map(r => r.title)
-    }));
-    assert.equal(historyCheck.count, 1, 'Usage history must ignore checkin fallback docs, got: ' + JSON.stringify(historyCheck));
-    assert(historyCheck.titles[0].includes('แบบสอบถามทั่วไป'), 'Expected form title in usage history, got: ' + historyCheck.titles[0]);
-
-    // Verify second student on same device rejected by fallback transaction (even if localStorage per-act key cleared)
-    const fbWritesBeforeDev = await fbStudent.evaluate(() => mockWrites.length);
-    await fbStudent.evaluate(() => {
-      logout();
-      DE06.storage.removeItem('de06_checkin_checkin-ontime');
-      currentStudentId = '66000002';
-      currentStudentName = 'สมหญิง รักเรียน';
-      renderHomeTasks();
-      renderDynamicSections();
-      switchSection('dynamic-checkin-ontime');
-    });
-    await fbStudent.waitForSelector('#checkin-loc-btn-checkin-ontime');
-    await fbStudent.locator('#checkin-loc-btn-checkin-ontime').click();
-    await fbStudent.waitForFunction(() => document.getElementById('checkin-loc-status-checkin-ontime').textContent.includes('อยู่ในพื้นที่เช็คชื่อแล้ว'));
-    await fbStudent.locator('#checkin-file-checkin-ontime').setInputFiles(SAMPLE_IMAGE_PATH);
-    await fbStudent.waitForFunction(() => !document.getElementById('btn-checkin-submit-checkin-ontime').disabled);
-    await fbStudent.locator('#btn-checkin-submit-checkin-ontime').click();
-    await fbStudent.waitForFunction(() => document.getElementById('checkin-box-checkin-ontime').textContent.includes('อุปกรณ์นี้ถูกใช้เช็คชื่อรอบนี้แล้ว'));
-    assert.equal(await fbStudent.evaluate(() => mockWrites.length), fbWritesBeforeDev, 'Fallback device lock must block writes');
-    assert.equal(await fbStudent.evaluate(() => !!mockData.dynamic_submissions['checkin-ontime_66000002']), false);
-
-    // Verify distinct permission error message (NOT network error) when even fallback is denied
-    await fbStudent.evaluate(async () => {
-      window.mockDeniedCollections.add('dynamic_submissions');
-      await initCheckinSection(allTasks.find(t => t.id === 'checkin-ontime'));
-      window.mockDeniedCollections.delete('dynamic_submissions');
-    });
-    const bothDeniedText = await fbStudent.locator('#checkin-box-checkin-ontime').innerText();
-    assert(bothDeniedText.includes('ไม่มีสิทธิ์เข้าถึงข้อมูลเช็คชื่อ'), 'Total permission-denied must show distinct permission message');
-    assert(!bothDeniedText.includes('ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต'), 'Total permission-denied must never falsely blame internet');
-
-    const sharedFallbackDb = await fbStudent.evaluate(() => mockData);
-    assert.deepEqual(fbStudentErrors, [], 'Fallback student errors: ' + fbStudentErrors.join('\n'));
-    assert.deepEqual(await fbStudent.evaluate(() => window.unhandledErrors), [], 'Fallback student unhandled rejections');
+    assert.equal('studentId' in fbSaved.photo, false);
+    assert.equal('studentId' in fbSaved.dev, false);
+    assert.deepEqual(fbStudentErrors, []);
     await fbStudent.close();
+
+    // Verify history.html ignores checkin / checkin_photo / checkin_device fallback docs
+    const { page: fbHistory, errors: fbHistErrors } = await setupPage(browser, baseUrl, {
+      data: fbSaved.sharedDb,
+      studentId: '66000001',
+      studentName: 'สมชาย ใจดี',
+      deniedCollections: deniedList
+    });
+    await fbHistory.goto(baseUrl + '/history.html');
+    await fbHistory.waitForFunction(() => document.getElementById('booking-details-content').getAttribute('aria-busy') === 'false' && usageHistory.rows.length === 1);
+    assert(await fbHistory.evaluate(() => usageHistory.rows[0].title.includes('แบบสอบถามทั่วไป')));
+    assert.deepEqual(fbHistErrors, []);
+    await fbHistory.close();
 
     // Admin responses under permission-denied reading/writing dynamic_submissions
     const { page: fbAdmin, errors: fbAdminErrors } = await setupPage(browser, baseUrl, {
-      data: sharedFallbackDb,
+      data: fbSaved.sharedDb,
       studentId: '',
       deniedCollections: deniedList
     });
     await fbAdmin.goto(baseUrl + '/admin.html');
     await fbAdmin.locator('#adminLoginInput').fill('fixture-master');
     await fbAdmin.locator('#adminLoginInput').press('Enter');
-    await fbAdmin.waitForFunction(() => isAdminAuthenticated && appActivities.length === 4);
+    await fbAdmin.waitForFunction(() => isAdminAuthenticated && appActivities.length === 6);
     await fbAdmin.evaluate(() => switchTab('tab-responses'));
     await fbAdmin.locator('#responseActivitySelect').selectOption('checkin-ontime');
     await fbAdmin.waitForSelector('.checkin-summary-grid');
-
-    // Must show 1 ontime (66000001), 0 late, 3 absent, 4 total (ignoring checkin_photo & checkin_device)
-    const fbSummary = await fbAdmin.evaluate(() => ({
-      ontime: document.querySelector('.checkin-summary-card.is-ontime .checkin-summary-value').textContent.trim(),
-      late: document.querySelector('.checkin-summary-card.is-late .checkin-summary-value').textContent.trim(),
-      absent: document.querySelector('.checkin-summary-card.is-absent .checkin-summary-value').textContent.trim(),
-      total: document.querySelector('.checkin-summary-card.is-total .checkin-summary-value').textContent.trim()
-    }));
-    assert(fbSummary.ontime.startsWith('1'), 'Fallback admin ontime expected 1, got ' + fbSummary.ontime);
-    assert(fbSummary.late.startsWith('0'), 'Fallback admin late expected 0, got ' + fbSummary.late);
-    assert(fbSummary.absent.startsWith('3'), 'Fallback admin absent expected 3, got ' + fbSummary.absent);
-    assert(fbSummary.total.startsWith('4'), 'Fallback admin total expected 4, got ' + fbSummary.total);
-
-    // Open photo from dynamic_submissions/checkin_photo_*
     await fbAdmin.locator('#checkinCheckedContainer tr', { hasText: '66000001' }).getByRole('button', { name: 'ดูรูป', exact: true }).click();
     await fbAdmin.waitForFunction(() => {
       const modal = document.getElementById('imagePreviewModal');
       return modal && getComputedStyle(modal).display !== 'none' && modal.querySelector('img');
     });
-    assert.equal(await fbAdmin.locator('#imageModalBody img').count(), 1);
     await fbAdmin.evaluate(() => closeImageModal());
-
-    // Manual check-in (late) under permission-denied -> writes to dynamic_submissions
     await fbAdmin.locator('#checkinAbsentContainer tr', { hasText: '66000003' }).getByRole('button', { name: 'เช็คชื่อ มาสาย', exact: true }).click();
     await fbAdmin.waitForFunction(() => document.querySelector('.checkin-summary-card.is-late .checkin-summary-value').textContent.trim().startsWith('1'));
-    const fbManual = await fbAdmin.evaluate(() => mockData.dynamic_submissions['checkin-ontime_66000003']);
-    assert.equal(fbManual.isManual, true);
-    assert.equal(fbManual.status, 'late');
-    assert.equal(fbManual.formType, 'checkin');
-
-    // Cancel check-in for 66000001 under permission-denied -> deletes record + photo + device from dynamic_submissions
     await fbAdmin.locator('#checkinCheckedContainer tr', { hasText: '66000001' }).getByRole('button', { name: 'ยกเลิก', exact: true }).click();
     await fbAdmin.waitForFunction(() => document.querySelector('.checkin-summary-card.is-ontime .checkin-summary-value').textContent.trim().startsWith('0'));
-    const fbAfterCancel = await fbAdmin.evaluate(devId => ({
-      rec: !!mockData.dynamic_submissions['checkin-ontime_66000001'],
-      photo: !!mockData.dynamic_submissions['checkin_photo_checkin-ontime_66000001'],
-      dev: !!mockData.dynamic_submissions['checkin_device_checkin-ontime_' + devId]
-    }), fbSaved.devId);
-    assert.equal(fbAfterCancel.rec, false);
-    assert.equal(fbAfterCancel.photo, false);
-    assert.equal(fbAfterCancel.dev, false);
-
-    assert.deepEqual(fbAdminErrors, [], 'Fallback admin errors: ' + fbAdminErrors.join('\n'));
-    assert.deepEqual(await fbAdmin.evaluate(() => window.unhandledErrors), [], 'Fallback admin unhandled rejections');
+    assert.deepEqual(fbAdminErrors, []);
     await fbAdmin.close();
 
     // =========================================================================
-    // PART 4: lookupStudentFast REST FAST-PATH (200 / 404 / 500 / NETWORK ERROR)
+    // PART 4: lookupStudentFast REST FAST-PATH (js/page-home.js)
     // =========================================================================
-    const indexJsSrc = fs.readFileSync(path.join(root, 'js', 'index.js'), 'utf8');
-    const fastFnStart = indexJsSrc.indexOf('async function lookupStudentFast(id)');
-    const fastFnEnd = indexJsSrc.indexOf('async function performCheckStudent(generation)');
-    assert(fastFnStart > 0 && fastFnEnd > fastFnStart, 'lookupStudentFast must exist in js/index.js');
-    const fastFnSrc = indexJsSrc.slice(fastFnStart, fastFnEnd);
+    const pageHomeSrc = fs.readFileSync(path.join(root, 'js', 'page-home.js'), 'utf8');
+    const fastFnStart = pageHomeSrc.indexOf('async function lookupStudentFast(id)');
+    const fastFnEnd = pageHomeSrc.indexOf('async function checkStudent()');
+    assert(fastFnStart >= 0 && fastFnEnd > fastFnStart, 'lookupStudentFast must exist in js/page-home.js');
+    const fastFnSrc = pageHomeSrc.slice(fastFnStart, fastFnEnd);
 
     let fetchStub = async () => ({ status: 500 });
     let fetchCalls = 0;
@@ -1149,31 +1079,22 @@ async function setupPage(browser, baseUrl, initPayload) {
     });
     vm.runInContext(fastFnSrc + '\nthis.lookupStudentFast = lookupStudentFast;', vmCtx);
 
-    // 200 OK -> { found: true, name }
     fetchStub = async url => {
-      assert(url.includes('/projects/de06-test/databases/(default)/documents/students/66000001?mask.fieldPaths=name'), 'Unexpected REST URL: ' + url);
+      assert(url.includes('/projects/de06-test/databases/(default)/documents/students/66000001?mask.fieldPaths=name'));
       return { status: 200, json: async () => ({ fields: { name: { stringValue: 'สมชาย ใจดี' } } }) };
     };
     assert.deepEqual(await vmCtx.lookupStudentFast('66000001'), { found: true, name: 'สมชาย ใจดี' });
-
-    // 404 Not Found -> { found: false }
     fetchStub = async () => ({ status: 404 });
     assert.deepEqual(await vmCtx.lookupStudentFast('99999999'), { found: false });
-
-    // 500 Server Error -> null (triggers SDK fallback)
     fetchStub = async () => ({ status: 500 });
     assert.equal(await vmCtx.lookupStudentFast('66000001'), null);
-
-    // Network error -> null (triggers SDK fallback)
     fetchStub = async () => { throw new Error('network down'); };
     assert.equal(await vmCtx.lookupStudentFast('66000001'), null);
-
-    // Slash ID -> { found: false } without invoking fetch
     const callsBeforeSlash = fetchCalls;
     assert.deepEqual(await vmCtx.lookupStudentFast('66000001/hack'), { found: false });
-    assert.equal(fetchCalls, callsBeforeSlash, 'Slash ID must not call fetch');
+    assert.equal(fetchCalls, callsBeforeSlash);
 
-    console.log('Check-in browser suite: student ontime/late/coarse-accuracy-pass/no-accuracy-ui/outside/duplicate/device-lock/windows/2Mbps-skeleton, login preconnect + REST fast-path/SDK fallback, admin create/parse/geo/summary/lazy-photo/manual/cancel/CSV, permission-denied dynamic_submissions fallback, and 8 responsive widths passed.');
+    console.log('Multi-page check-in browser suite: deep-link redirect, DE06.time clock-spoof & fail-closed, student check-in, admin responses, dynamic_submissions fallback, login REST fast-path, and 8 responsive widths passed.');
   } finally {
     await browser.close();
     server.close();

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#133e87">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="media/apple-touch-icon.png">
+  <title>DIGITAL ENTREPRENEUR</title>
+  <meta name="description" content="DIGITAL ENTREPRENEUR">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="DIGITAL ENTREPRENEUR">
+  <meta property="og:title" content="DIGITAL ENTREPRENEUR">
+  <meta property="og:description" content="DIGITAL ENTREPRENEUR">
+  <meta property="og:image" content="https://de06.space/media/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="DIGITAL ENTREPRENEUR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="DIGITAL ENTREPRENEUR">
+  <meta name="twitter:description" content="DIGITAL ENTREPRENEUR">
+  <meta name="twitter:image" content="https://de06.space/media/og-image.png">
+
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="dns-prefetch" href="https://script.google.com">
+
+  <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/ibm-plex-sans-thai-thai-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/ibm-plex-sans-thai-thai-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script defer src="js/runtime.js"></script>
+  <script defer src="js/student-core.js"></script>
+
+  <link rel="stylesheet" href="css/index.css">
+  <link rel="stylesheet" href="css/shared.css">
+</head>
+<body>
+
+<div id="lightboxOverlay" class="lightbox-overlay" onclick="closeLightbox()">
+  <img id="lightboxImage" class="lightbox-content" src="" alt="ภาพขยาย" loading="lazy" onclick="event.stopPropagation()">
+</div>
+
+<div class="container" id="main-container">
+  <div id="configuration-status" class="data-status" role="status" aria-live="polite"></div>
+
+  <div class="page-topbar">
+    <button type="button" class="btn-secondary page-back-btn" onclick="switchSection('home-section')">← กลับหน้าหลัก</button>
+  </div>
+
+  <div id="check-booking-section" class="section active">
+    <div class="page-header">
+      <h2>ประวัติการใช้งาน</h2>
+      <p id="history-status" class="page-subtitle" role="status" aria-live="polite"></p>
+    </div>
+
+    <div class="history-toolbar">
+      <button type="button" class="btn-secondary history-refresh" onclick="loadUsageHistory()">รีเฟรชประวัติ</button>
+    </div>
+
+    <div id="booking-details-content"></div>
+
+    <div class="page-footer-nav">
+      <button type="button" class="btn-secondary" onclick="switchSection('home-section')">← กลับหน้าหลัก</button>
+    </div>
+  </div>
+</div>
+
+<script defer src="js/page-history.js"></script>
+</body>
+</html>

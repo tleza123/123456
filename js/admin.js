@@ -1,5 +1,5 @@
 // =============================================
-  // ️ Firebase Initialization (Optimized)
+  //  Firebase Initialization (Optimized)
   // =============================================
   firebase.initializeApp({
     apiKey: "AIzaSyBzlyOGkiO0QZ9C37Psv1K4zPfJuUtq6G0",
@@ -12,6 +12,7 @@
 
   const db = firebase.firestore();
   db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+  const API_URL = 'https://script.google.com/macros/s/AKfycbwBLZoIb9BpTV_HgLyn1zx0ot74Rl6A_OJfM2M-k9NtLRQlzQ8u6kCCTSba_bd9C9eJTg/exec';
 
   let appConfig = {};
   let appActivities = [];
@@ -204,8 +205,13 @@
     DE06.session.removeItem('de06_admin_id');
     DE06.session.removeItem('de06_admin_name');
     DE06.session.removeItem('de06_admin_logged_session');
+    DE06.session.removeItem('de06_push_secret');
 
     document.getElementById('adminLoginInput').value = '';
+    const pushSecretEl = document.getElementById('push_secret');
+    if (pushSecretEl) pushSecretEl.value = '';
+    const adminPassEl = document.getElementById('cfg_adminPass');
+    if (adminPassEl) adminPassEl.value = '';
     DE06.session.setItem('de06_admin_signed_out', 'true');
     document.getElementById('adminPanel').style.display = 'none';
     document.getElementById('headerLogoutBtn').style.display = 'none';
@@ -232,7 +238,18 @@
       document.getElementById('cfg_promptpay').value = appConfig.PROMPTPAY_NUMBER || '';
       document.getElementById('cfg_accountName').value = appConfig.ACCOUNT_NAME || '';
       document.getElementById('cfg_folder').value = appConfig.FOLDER_ID || '';
-      document.getElementById('cfg_adminPass').value = appConfig.ADMIN_PASSWORD || '';
+      document.getElementById('cfg_adminPass').value = currentAdminRole === 'master' ? (appConfig.ADMIN_PASSWORD || '') : '';
+      const masterSheetInput = document.getElementById('cfg_masterSheetUrl');
+      if (masterSheetInput) masterSheetInput.value = appConfig.MASTER_SHEET_URL || '';
+      const vapidInput = document.getElementById('cfg_vapidPublicKey');
+      if (vapidInput) vapidInput.value = appConfig.VAPID_PUBLIC_KEY || '';
+      const pushWorkerInput = document.getElementById('cfg_pushWorkerUrl');
+      if (pushWorkerInput) pushWorkerInput.value = appConfig.PUSH_WORKER_URL || '';
+      updateMasterSheetLink();
+      const pushSecretInput = document.getElementById('push_secret');
+      if (pushSecretInput && !pushSecretInput.value) {
+        pushSecretInput.value = DE06.session.getItem('de06_push_secret') || '';
+      }
 
       const ann = appConfig.HOME_ANNOUNCEMENT || {};
       document.getElementById('ann_enable').checked = !!ann.enabled;
@@ -292,9 +309,8 @@
     DE06.invalidate('admin:');
     await loadInitialData();
     const active = document.querySelector('.tab-pane.active')?.id;
-    if (active === 'tab-bookings') await loadBookingsData(true);
-    else if (active === 'tab-responses') await displaySelectedActivityResponses();
-    else if (active === 'tab-inquiries') await loadInquiriesData();
+    if (active === 'tab-responses') await loadResponsesData();
+    else if (active === 'tab-announcement') await loadPushSubscriberCount();
     else if (active === 'tab-logs') await Promise.all([loadAdminAuditLogs(), loadAdminLogs()]);
   }
 
@@ -304,14 +320,31 @@
   const tabScroll = {};
   let tabScrollFrame = null;
   function switchTab(tabId) {
+    let targetResponseView = '';
+    if (tabId === 'tab-bookings') {
+      tabId = 'tab-responses';
+      targetResponseView = '__bookings__';
+    } else if (tabId === 'tab-inquiries') {
+      tabId = 'tab-responses';
+      targetResponseView = '__inquiries__';
+    }
+
     if ((tabId === 'tab-admins' || tabId === 'tab-logs') && currentAdminRole !== 'master') {
       alert('สิทธิ์ไม่เพียงพอ เฉพาะแอดมินหลักเดิมเท่านั้นที่สามารถเข้าถึงส่วนนี้ได้');
       return;
     }
 
     const previous = document.querySelector('.tab-pane.active');
-    if (previous && previous.id === tabId) return;
-    if (tabId !== 'tab-bookings') stopBookingsListeners();
+    if (previous && previous.id === tabId) {
+      if (targetResponseView) {
+        populateActivityDropdowns();
+        const sel = document.getElementById('responseActivitySelect');
+        if (sel) sel.value = targetResponseView;
+        displaySelectedActivityResponses();
+      }
+      return;
+    }
+    if (tabId !== 'tab-responses') stopBookingsListeners();
     if (previous) { tabScroll[previous.id] = DE06.scrollTop; previous.classList.remove('active'); }
     const activeButton = document.querySelector('.nav-tab.active'); if (activeButton) activeButton.classList.remove('active');
 
@@ -325,11 +358,13 @@
 
     if (tabId === 'tab-responses') {
       populateActivityDropdowns();
+      if (targetResponseView) {
+        const sel = document.getElementById('responseActivitySelect');
+        if (sel) sel.value = targetResponseView;
+      }
       displaySelectedActivityResponses();
-    } else if (tabId === 'tab-bookings') {
-      loadBookingsData(false);
-    } else if (tabId === 'tab-inquiries') {
-      loadInquiriesData();
+    } else if (tabId === 'tab-announcement') {
+      loadPushSubscriberCount();
     } else if (tabId === 'tab-admins') {
       renderStudentAdminsList();
     } else if (tabId === 'tab-logs') {
@@ -361,6 +396,7 @@
   document.addEventListener('change', event => { if (event.target.closest('#activitiesContainer')) markActivityChanges(); });
   function renderActivitiesList() {
     const container = document.getElementById('activitiesContainer');
+    container.querySelectorAll('.activities-hidden-divider').forEach(el => el.remove());
     Array.from(container.children).forEach(card => { const index = Number(card.id.replace('activity-card-', '')); if (!card.classList.contains('task-card-admin') || index >= appActivities.length) card.remove(); });
 
     if (appActivities.length === 0) {
@@ -368,16 +404,23 @@
       return;
     }
 
+    const firstHiddenIdx = appActivities.findIndex(a => a && a.active === false);
+    const hiddenCount = appActivities.filter(a => a && a.active === false).length;
+
     appActivities.forEach((act, index) => {
+      const isHidden = act.active === false;
+      const isSaved = loadedActivityDocuments.has(act.id);
+      const canMoveUp = index > 0 && ((appActivities[index - 1].active !== false) === !isHidden);
+      const canMoveDown = index < appActivities.length - 1 && ((appActivities[index + 1].active !== false) === !isHidden);
       const existing = document.getElementById('activity-card-' + index);
-      const signature = DE06.fingerprint(act);
+      const signature = DE06.fingerprint(act) + '|i:' + index + '|s:' + (isSaved ? 1 : 0) + '|u:' + (canMoveUp ? 1 : 0) + '|d:' + (canMoveDown ? 1 : 0);
       if (existing && existing.dataset.signature === signature) return;
       const focused = existing && existing.contains(document.activeElement) ? document.activeElement : null;
       const controls = existing ? Array.from(existing.querySelectorAll('input, select, textarea, button')) : [];
       const focusIndex = controls.indexOf(focused);
       const selection = focused && typeof focused.selectionStart === 'number' ? [focused.selectionStart, focused.selectionEnd] : null;
       const card = document.createElement('div');
-      card.className = 'task-card-admin';
+      card.className = 'task-card-admin' + (isHidden ? ' is-hidden-activity' : '');
       card.id = 'activity-card-' + index;
       card.dataset.signature = signature;
 
@@ -393,6 +436,7 @@
       };
 
       const currentType = act.type || 'announcement';
+      const canShare = isSaved && ['form', 'checkin', 'poll', 'comment', 'product', 'announcement'].includes(currentType);
 
       card.innerHTML = `
         <div class="task-card-header">
@@ -400,33 +444,35 @@
             <span style="font-size: 1.25rem;">${escapeHtml(DE06.stripEmojis(act.icon || ''))}</span>
             <span>กิจกรรมที่ ${index + 1}: ${escapeHtml(act.title || 'ไม่มีชื่อ')}</span>
             <span class="task-type-badge">${typeLabels[currentType] || currentType}</span>
-            <span class="task-type-badge" style="background:${act.active !== false ? '#dcfce7' : '#f1f5f9'}; color:${act.active !== false ? '#15803d' : '#64748b'}; border:1px solid ${act.active !== false ? '#bbf7d0' : '#cbd5e1'};">
-              ${act.active !== false ? 'เปิดดำเนินการ' : 'ปิดรับชั่วคราว'}
+            <span class="task-type-badge" style="background:${!isHidden ? '#ecfdf5' : '#f1f5f9'}; color:${!isHidden ? '#065f46' : '#526173'}; border:1px solid ${!isHidden ? '#a7f3d0' : '#cbd5e1'};">
+              ${!isHidden ? 'เปิดดำเนินการ' : 'ซ่อนอยู่'}
             </span>
           </div>
           <div style="display:flex; gap:0.375rem; align-items:center;">
-            <button class="btn-secondary btn-sm" onclick="duplicateActivity(${index})" title="คัดลอกกิจกรรมนี้">คัดลอก</button>
-            <button class="btn-secondary btn-sm" onclick="moveActivity(${index}, -1)" ${index === 0 ? 'disabled' : ''} aria-label="เลื่อนกิจกรรมขึ้น">ขึ้น</button>
-            <button class="btn-secondary btn-sm" onclick="moveActivity(${index}, 1)" ${index === appActivities.length - 1 ? 'disabled' : ''} aria-label="เลื่อนกิจกรรมลง">ลง</button>
-            <button class="btn-danger btn-sm" onclick="removeActivity(${index})">ลบ</button>
+            ${canShare ? `<button type="button" class="btn-secondary btn-sm" onclick="copyActivityShareLink(${DE06.arg(act.id)})">คัดลอกลิงก์</button>` : ''}
+            <button type="button" class="${isHidden ? 'btn-sm' : 'btn-secondary btn-sm'}" onclick="toggleHideActivity(${index})">${isHidden ? 'แสดง' : 'ซ่อน'}</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="duplicateActivity(${index})" title="คัดลอกกิจกรรมนี้">คัดลอก</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="moveActivity(${index}, -1)" ${!canMoveUp ? 'disabled' : ''} aria-label="เลื่อนกิจกรรมขึ้น">ขึ้น</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="moveActivity(${index}, 1)" ${!canMoveDown ? 'disabled' : ''} aria-label="เลื่อนกิจกรรมลง">ลง</button>
+            <button type="button" class="btn-danger btn-sm" onclick="removeActivity(${index})">ลบ</button>
           </div>
         </div>
 
         <details class="activity-editor" ${existing?.querySelector('.activity-editor')?.open || editingActivityId === act.id ? 'open' : ''} ontoggle="if(this.open) editingActivityId=appActivities[${index}].id">
         <summary>แก้ไขรายละเอียด</summary>
         <div class="activity-editor-body">
-        <div style="display:flex; justify-content:space-between; align-items:center; background:${act.active !== false ? '#f0fdf4' : '#f8fafc'}; padding:0.625rem 0.875rem; border-radius:0.625rem; margin-bottom:0.875rem; border:1px solid ${act.active !== false ? '#bbf7d0' : '#e2e8f0'};">
+        <div style="display:flex; justify-content:space-between; align-items:center; background:${!isHidden ? '#ecfdf5' : '#f8fafc'}; padding:0.625rem 0.875rem; border-radius:0.625rem; margin-bottom:0.875rem; border:1px solid ${!isHidden ? '#a7f3d0' : '#dce2e8'};">
           <div>
-            <span style="font-weight:700; font-size:0.875rem; color:${act.active !== false ? '#15803d' : '#64748b'};">
-              สถานะ: ${act.active !== false ? 'เปิดดำเนินการ แสดงที่หน้าหลัก' : 'ปิดรับชั่วคราว ซ่อนจากหน้าหลัก'}
+            <span style="font-weight:600; font-size:0.875rem; color:${!isHidden ? '#065f46' : '#526173'};">
+              สถานะ: ${!isHidden ? 'เปิดดำเนินการ แสดงที่หน้าหลัก' : 'ซ่อนจากหน้าหลัก'}
             </span>
-            <div style="font-size:0.75rem; color:#64748b; margin-top:0.125rem;">
-              ${act.active !== false ? 'กิจกรรมนี้กำลังแสดงที่หน้าแรก ให้นักศึกษาเข้าร่วมได้' : 'ซ่อนกิจกรรมนี้จากหน้าแรกชั่วคราว ข้อมูลและการตั้งค่าทั้งหมดยังคงอยู่'}
+            <div style="font-size:0.75rem; color:#526173; margin-top:0.125rem;">
+              ${!isHidden ? 'กิจกรรมนี้กำลังแสดงที่หน้าแรก ให้นักศึกษาเข้าร่วมได้' : 'ซ่อนกิจกรรมนี้จากหน้าแรกชั่วคราว ข้อมูลและการตั้งค่าทั้งหมดยังคงอยู่'}
             </div>
           </div>
-          <label style="display:inline-flex; align-items:center; cursor:pointer; gap:0.5rem; margin:0; font-weight:700; font-size:0.8125rem; color:${act.active !== false ? '#15803d' : '#64748b'};">
-            <input type="checkbox" ${act.active !== false ? 'checked' : ''} onchange="toggleActivityActive(${index}, this.checked)" style="width:1.125rem; height:1.125rem; cursor:pointer; accent-color:#16a34a;">
-            ${act.active !== false ? 'เปิดให้เข้าร่วม' : 'ปิดชั่วคราว'}
+          <label style="display:inline-flex; align-items:center; cursor:pointer; gap:0.5rem; margin:0; font-weight:600; font-size:0.8125rem; color:${!isHidden ? '#065f46' : '#526173'};">
+            <input type="checkbox" ${!isHidden ? 'checked' : ''} onchange="toggleActivityActive(${index}, this.checked)" style="width:1.125rem; height:1.125rem; cursor:pointer; accent-color:#059669;">
+            ${!isHidden ? 'เปิดให้เข้าร่วม' : 'ซ่อนอยู่'}
           </label>
         </div>
 
@@ -441,7 +487,7 @@
         <input type="text" value="${escapeHtml(act.desc || '')}" oninput="appActivities[${index}].desc=this.value" placeholder="รายละเอียดสั้นๆ...">
 
         <!-- Direct Image Upload for Activity Banner -->
-        <label>รูปภาพหน้าปกหรือแบนเนอร์กิจกรรม:</label>
+        <label>รูปภาพหน้าปกหรือแบนเนอร์กิจกรรม</label>
         <div style="display:flex; gap:0.75rem; align-items:center; margin-bottom:0.875rem; background:#f8fafc; padding:0.625rem 0.875rem; border-radius:0.75rem; border:0.09375rem dashed #cbd5e1; flex-wrap:wrap;">
           <label class="upload-btn-label">
             <span>อัปโหลดรูปภาพ</span>
@@ -466,8 +512,8 @@
           </div>
         </div>
 
-        <label style="color: var(--main-blue); margin-top: 0.375rem; font-weight: 700;">
-          รูปแบบกิจกรรม:
+        <label style="color: var(--main-blue); margin-top: 0.375rem; font-weight: 600;">
+          รูปแบบกิจกรรม
         </label>
         <select onchange="changeActivityType(${index}, this.value)">
           <option value="poll" ${currentType === 'poll' ? 'selected' : ''}>ระบบโหวต</option>
@@ -493,6 +539,16 @@
         if (next && next.tagName === focused.tagName && next.type === focused.type) { next.focus({ preventScroll: true }); if (selection && next.setSelectionRange) next.setSelectionRange(...selection); }
       }
     });
+
+    if (firstHiddenIdx >= 0 && hiddenCount > 0) {
+      const firstHiddenCard = document.getElementById('activity-card-' + firstHiddenIdx);
+      if (firstHiddenCard) {
+        const divider = document.createElement('div');
+        divider.className = 'activities-hidden-divider';
+        divider.innerHTML = `<span>กิจกรรมที่ซ่อนไว้</span><span>${hiddenCount} รายการ</span>`;
+        container.insertBefore(divider, firstHiddenCard);
+      }
+    }
   }
 
   // Type Specific Controls Renderer
@@ -584,7 +640,7 @@
               return `
                 <div class="poll-opt-row">
                   <div style="display:flex; align-items:center; gap:0.5rem; width:100%;">
-                    <span style="font-weight:700; color:#64748b; width:1.375rem;">${optIdx + 1}.</span>
+                    <span style="font-weight:600; color:#64748b; width:1.375rem;">${optIdx + 1}.</span>
                     <input type="text" value="${escapeHtml(opt)}" oninput="appActivities[${index}].pollOptions[${optIdx}]=this.value" placeholder="ข้อความตัวเลือกที่ ${optIdx + 1}" style="flex:2;">
                     <button class="btn-danger btn-sm" onclick="removePollOption(${index}, ${optIdx})" aria-label="ลบตัวเลือกที่ ${optIdx + 1}" style="padding:0.5rem 0.625rem;">ลบ</button>
                   </div>
@@ -667,41 +723,162 @@
       `;
     }
 
-    // 4. Form Builder
+    // 4. Form Builder (Phase 2: 11 question types, sections, branching, quota)
     if (type === 'form') {
       if (!act.formQuestions || !Array.isArray(act.formQuestions) || act.formQuestions.length === 0) {
-        act.formQuestions = [{ label: 'คำถามที่ 1', type: 'text', required: true }];
+        act.formQuestions = [{ id: 'q_1', label: 'คำถามที่ 1', type: 'text', required: true }];
       }
+      act.formQuestions.forEach((q, qIdx) => {
+        if (!q.id) q.id = 'q_' + (qIdx + 1) + '_' + Math.random().toString(36).slice(2, 6);
+      });
+      const sections = act.formQuestions.filter(q => q.type === 'section');
+      const maxResp = act.formMaxResponsesPerStudent === undefined || act.formMaxResponsesPerStudent === '' ? 1 : act.formMaxResponsesPerStudent;
+      let questionCounter = 0;
+
       return `
         <div class="type-options-box">
-          <label style="color: var(--main-blue); font-size:0.875rem; margin-bottom:0.625rem;"> ข้อคำถามในแบบฟอร์ม:</label>
-          <div id="form-questions-list-${index}">
-            ${act.formQuestions.map((q, qIdx) => `
-              <div style="background:white; padding:0.625rem; border-radius:0.5rem; border:1px solid #e2e8f0; margin-bottom:0.625rem;">
-                <div class="field-row">
-                  <div style="flex:2;">
-                    <label>คำถามที่ ${qIdx + 1}</label>
-                    <input type="text" value="${escapeHtml(q.label || '')}" oninput="appActivities[${index}].formQuestions[${qIdx}].label=this.value" placeholder="พิมพ์หัวข้อคำถาม..." style="margin-bottom:0.375rem;">
-                  </div>
-                  <div style="flex:1;">
-                    <label>ประเภทคำตอบ</label>
-                    <select onchange="appActivities[${index}].formQuestions[${qIdx}].type=this.value" style="margin-bottom:0.375rem;">
-                      <option value="text" ${q.type === 'text' ? 'selected' : ''}>ข้อความสั้น</option>
-                      <option value="textarea" ${q.type === 'textarea' ? 'selected' : ''}>ข้อความยาว</option>
-                      <option value="number" ${q.type === 'number' ? 'selected' : ''}>ตัวเลข</option>
-                    </select>
-                  </div>
-                </div>
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.25rem;">
-                  <label style="display:flex; align-items:center; gap:0.375rem; margin:0; font-size:0.75rem;">
-                    <input type="checkbox" ${q.required !== false ? 'checked' : ''} onchange="appActivities[${index}].formQuestions[${qIdx}].required=this.checked" style="width:auto; margin:0;"> บังคับตอบ
-                  </label>
-                  <button class="btn-danger btn-sm" onclick="removeFormQuestion(${index}, ${qIdx})">ลบคำถามนี้</button>
-                </div>
+          <div class="form-builder-settings">
+            <div class="field-row">
+              <div>
+                <label>จำนวนครั้งที่ตอบได้ต่อคน</label>
+                <input type="number" min="0" step="1" aria-label="จำนวนครั้งที่ตอบได้ต่อคน" value="${escapeHtml(String(maxResp))}" placeholder="0 คือไม่จำกัด" oninput="updateFormSetting(${index}, 'formMaxResponsesPerStudent', this.value)" style="margin-bottom:0.375rem;">
               </div>
-            `).join('')}
+              <div>
+                <label>ข้อความยืนยันหลังส่ง</label>
+                <input type="text" aria-label="ข้อความยืนยันหลังส่ง" value="${escapeHtml(act.formConfirmationMsg || '')}" placeholder="บันทึกคำตอบเรียบร้อยแล้ว" oninput="updateFormSetting(${index}, 'formConfirmationMsg', this.value)" style="margin-bottom:0.375rem;">
+              </div>
+            </div>
+            <label style="display:inline-flex; align-items:center; gap:0.5rem; margin:0.25rem 0 0 0; cursor:pointer;">
+              <input type="checkbox" ${act.formAllowEditResponse ? 'checked' : ''} onchange="updateFormSetting(${index}, 'formAllowEditResponse', this.checked)" style="width:auto; margin:0;">
+              อนุญาตให้นักศึกษาแก้ไขคำตอบเดิมได้
+            </label>
           </div>
-          <button class="btn-secondary btn-sm" onclick="addFormQuestion(${index})">+ เพิ่มคำถามใหม่</button>
+
+          <label style="color: var(--main-blue); font-size:0.875rem; font-weight:600; margin-bottom:0.625rem;">ข้อคำถามและส่วนแบ่งหน้า</label>
+          <div id="form-questions-list-${index}">
+            ${act.formQuestions.map((q, qIdx) => {
+              const qType = q.type || 'text';
+              const isSection = qType === 'section';
+              if (!isSection) questionCounter++;
+              const hasOptions = ['radio', 'checkbox', 'select'].includes(qType);
+              const canBranch = qType === 'radio' || qType === 'select';
+              const opts = Array.isArray(q.options) && q.options.length ? q.options : ['ตัวเลือก 1', 'ตัวเลือก 2'];
+              const branches = q.branchTargets && typeof q.branchTargets === 'object' ? q.branchTargets : {};
+              return `
+                <div class="form-q-card${isSection ? ' is-section-break' : ''}">
+                  <div class="form-q-header">
+                    <span class="form-q-title">${isSection ? 'ส่วนแบ่งหน้าใหม่' : ('คำถามที่ ' + questionCounter)}</span>
+                    <div class="checkin-action-group">
+                      <button type="button" class="btn-secondary btn-sm" onclick="moveFormQuestion(${index}, ${qIdx}, -1)" ${qIdx === 0 ? 'disabled' : ''}>ขึ้น</button>
+                      <button type="button" class="btn-secondary btn-sm" onclick="moveFormQuestion(${index}, ${qIdx}, 1)" ${qIdx === act.formQuestions.length - 1 ? 'disabled' : ''}>ลง</button>
+                      <button type="button" class="btn-danger btn-sm" onclick="removeFormQuestion(${index}, ${qIdx})">ลบคำถามนี้</button>
+                    </div>
+                  </div>
+                  <div class="field-row">
+                    <div style="flex:2;">
+                      <label>${isSection ? 'ชื่อส่วน' : ('หัวข้อคำถามที่ ' + questionCounter)}</label>
+                      <input type="text" value="${escapeHtml(q.label || '')}" oninput="appActivities[${index}].formQuestions[${qIdx}].label=this.value" placeholder="${isSection ? 'เช่น ข้อมูลเพิ่มเติม' : 'พิมพ์หัวข้อคำถาม...'}" style="margin-bottom:0.375rem;">
+                    </div>
+                    <div style="flex:1;">
+                      <label>ประเภทคำตอบ</label>
+                      <select onchange="appActivities[${index}].formQuestions[${qIdx}].type=this.value; onFormQuestionTypeChanged(${index}, ${qIdx})" style="margin-bottom:0.375rem;">
+                        <option value="text" ${qType === 'text' ? 'selected' : ''}>ข้อความสั้น</option>
+                        <option value="textarea" ${qType === 'textarea' ? 'selected' : ''}>ข้อความยาว</option>
+                        <option value="number" ${qType === 'number' ? 'selected' : ''}>ตัวเลข</option>
+                        <option value="radio" ${qType === 'radio' ? 'selected' : ''}>ตัวเลือกเดียว</option>
+                        <option value="checkbox" ${qType === 'checkbox' ? 'selected' : ''}>หลายตัวเลือก</option>
+                        <option value="select" ${qType === 'select' ? 'selected' : ''}>รายการเลือก</option>
+                        <option value="date" ${qType === 'date' ? 'selected' : ''}>วันที่</option>
+                        <option value="time" ${qType === 'time' ? 'selected' : ''}>เวลา</option>
+                        <option value="scale" ${qType === 'scale' ? 'selected' : ''}>สเกลคะแนน</option>
+                        <option value="image_upload" ${qType === 'image_upload' ? 'selected' : ''}>อัปโหลดรูปภาพ</option>
+                        <option value="section" ${qType === 'section' ? 'selected' : ''}>แบ่งส่วนหน้าใหม่</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <label>คำอธิบายเพิ่มเติม</label>
+                  <input type="text" value="${escapeHtml(q.description || '')}" oninput="updateFormQuestionField(${index}, ${qIdx}, 'description', this.value)" placeholder="คำอธิบายสั้นสำหรับข้อนี้" style="margin-bottom:0.5rem;">
+
+                  ${!isSection ? `
+                    <div style="display:flex; align-items:center; gap:0.625rem; flex-wrap:wrap; margin-bottom:0.5rem;">
+                      <label class="upload-btn-label" style="font-size:0.75rem; padding:0.375rem 0.625rem;">
+                        <span>แนบรูปประกอบคำถาม</span>
+                        <input type="file" accept="image/*" style="display:none;" onchange="handleFormQuestionImageUpload(${index}, ${qIdx}, this)">
+                      </label>
+                      ${q.imageUrl ? `
+                        <img src="${DE06.image(q.imageUrl)}" class="img-preview-thumb" loading="lazy" style="width:2.5rem; height:2.5rem;" onclick="openImageModal(${DE06.arg(q.imageUrl)}, ${DE06.arg(q.label || 'รูปประกอบคำถาม')})" alt="รูปประกอบคำถาม" role="button" tabindex="0">
+                        <button type="button" class="btn-danger btn-sm" onclick="removeFormQuestionImage(${index}, ${qIdx})">ลบรูป</button>
+                      ` : ''}
+                    </div>
+                  ` : ''}
+
+                  ${hasOptions ? `
+                    <div style="background:#f8fafc; border:1px solid #dce2e8; border-radius:0.5rem; padding:0.625rem; margin-bottom:0.5rem;">
+                      <label style="color:var(--main-blue); font-weight:600;">รายการตัวเลือก</label>
+                      ${opts.map((optText, optIdx) => `
+                        <div class="form-opt-row">
+                          <input type="text" value="${escapeHtml(optText)}" oninput="updateFormOption(${index}, ${qIdx}, ${optIdx}, this.value)" placeholder="ตัวเลือกที่ ${optIdx + 1}">
+                          ${canBranch ? `
+                            <select aria-label="ข้ามไปยังส่วน" onchange="updateFormBranchTarget(${index}, ${qIdx}, ${optIdx}, this.value)">
+                              <option value="" ${!branches[String(optIdx)] ? 'selected' : ''}>ไปส่วนถัดไปตามปกติ</option>
+                              ${sections.map(sec => `<option value="${escapeHtml(sec.id)}" ${branches[String(optIdx)] === sec.id ? 'selected' : ''}>ไปส่วน: ${escapeHtml(sec.label || sec.id)}</option>`).join('')}
+                              <option value="__submit__" ${branches[String(optIdx)] === '__submit__' ? 'selected' : ''}>ส่งแบบฟอร์มทันที</option>
+                            </select>
+                          ` : ''}
+                          <button type="button" class="btn-danger btn-sm" onclick="removeFormOption(${index}, ${qIdx}, ${optIdx})">ลบ</button>
+                        </div>
+                      `).join('')}
+                      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-top:0.375rem;">
+                        <button type="button" class="btn-secondary btn-sm" onclick="addFormOption(${index}, ${qIdx})">+ เพิ่มตัวเลือก</button>
+                        ${qType !== 'select' ? `
+                          <label style="display:inline-flex; align-items:center; gap:0.375rem; margin:0; cursor:pointer;">
+                            <input type="checkbox" ${q.allowOther ? 'checked' : ''} onchange="updateFormQuestionField(${index}, ${qIdx}, 'allowOther', this.checked)" style="width:auto; margin:0;">
+                            เพิ่มช่อง อื่นๆ
+                          </label>
+                        ` : ''}
+                      </div>
+                    </div>
+                  ` : ''}
+
+                  ${qType === 'scale' ? `
+                    <div class="field-row" style="margin-bottom:0.375rem;">
+                      <div>
+                        <label>ค่าต่ำสุด</label>
+                        <input type="number" min="0" max="5" value="${escapeHtml(String(q.scaleMin ?? 1))}" oninput="updateFormQuestionField(${index}, ${qIdx}, 'scaleMin', Number(this.value))" style="margin-bottom:0.375rem;">
+                      </div>
+                      <div>
+                        <label>ค่าสูงสุด</label>
+                        <input type="number" min="2" max="10" value="${escapeHtml(String(q.scaleMax ?? 5))}" oninput="updateFormQuestionField(${index}, ${qIdx}, 'scaleMax', Number(this.value))" style="margin-bottom:0.375rem;">
+                      </div>
+                    </div>
+                    <div class="field-row" style="margin-bottom:0.375rem;">
+                      <div>
+                        <label>คำอธิบายค่าต่ำสุด</label>
+                        <input type="text" value="${escapeHtml(q.scaleMinLabel || '')}" placeholder="เช่น น้อยที่สุด" oninput="updateFormQuestionField(${index}, ${qIdx}, 'scaleMinLabel', this.value)" style="margin-bottom:0.375rem;">
+                      </div>
+                      <div>
+                        <label>คำอธิบายค่าสูงสุด</label>
+                        <input type="text" value="${escapeHtml(q.scaleMaxLabel || '')}" placeholder="เช่น มากที่สุด" oninput="updateFormQuestionField(${index}, ${qIdx}, 'scaleMaxLabel', this.value)" style="margin-bottom:0.375rem;">
+                      </div>
+                    </div>
+                  ` : ''}
+
+                  ${!isSection ? `
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.25rem;">
+                      <label style="display:inline-flex; align-items:center; gap:0.375rem; margin:0; font-size:0.8125rem; cursor:pointer;">
+                        <input type="checkbox" ${q.required !== false ? 'checked' : ''} onchange="updateFormQuestionField(${index}, ${qIdx}, 'required', this.checked)" style="width:auto; margin:0;"> บังคับตอบ
+                      </label>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div class="checkin-action-group" style="margin-top:0.5rem;">
+            <button type="button" class="btn-secondary btn-sm" onclick="addFormQuestion(${index})">+ เพิ่มคำถามใหม่</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="addFormSection(${index})">+ เพิ่มส่วนแบ่งหน้า</button>
+          </div>
         </div>
       `;
     }
@@ -854,50 +1031,22 @@
   }
 
   // =============================================
-  // ️ Direct Image Upload Handlers (Smart Client-side Compression)
+  //  Direct Image Upload Handlers
   // =============================================
-  function compressImageFile(file, maxDimension, quality, callback) {
-    if (!file || !/^image\/(jpeg|png|webp|gif)$/.test(file.type) || file.size > 12 * 1024 * 1024) { showGlobalToast('กรุณาเลือกภาพขนาดไม่เกิน 12 MB', 'error'); return; }
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      const img = new Image();
-      img.onload = function() {
-        let width = img.width;
-        let height = img.height;
-        if (width > maxDimension || height > maxDimension) {
-          if (width > height) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          } else {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
-        callback(dataUrl, { width, height });
-      };
-      img.onerror = () => showGlobalToast('ไฟล์ภาพไม่ถูกต้อง', 'error');
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function handleActivityImageUpload(actIdx, input) {
+  async function handleActivityImageUpload(actIdx, input) {
     const file = input.files[0];
     if (!file) return;
     const activity = appActivities[actIdx]; const identity = currentAdminId;
     showGlobalToast('กำลังประมวลผลรูปภาพ...', 'loading');
-    compressImageFile(file, 1000, 0.8, function(dataUrl, dimensions) {
+    try {
+      const compressed = await DE06.compress(file, 1000, 0.8);
       if (!isAdminAuthenticated || identity !== currentAdminId || !appActivities.includes(activity)) return;
-      activity.imageUrl = dataUrl; activity.imageWidth = dimensions.width; activity.imageHeight = dimensions.height;
+      activity.imageUrl = compressed.dataUrl; activity.imageWidth = compressed.width; activity.imageHeight = compressed.height;
       renderActivitiesList();
       showGlobalToast('อัปโหลดรูปภาพหน้าปกเรียบร้อย', 'success');
-    });
+    } catch (err) {
+      showGlobalToast(err && err.message ? err.message : 'ไฟล์ภาพไม่ถูกต้อง', 'error');
+    }
   }
 
   function removeActivityImage(actIdx) {
@@ -905,18 +1054,21 @@
     renderActivitiesList();
   }
 
-  function handlePollOptionImageUpload(actIdx, optIdx, input) {
+  async function handlePollOptionImageUpload(actIdx, optIdx, input) {
     const file = input.files[0];
     if (!file) return;
     const activity = appActivities[actIdx]; const identity = currentAdminId; const option = activity.pollOptions?.[optIdx];
     showGlobalToast('กำลังประมวลผลรูปภาพตัวเลือก...', 'loading');
-    compressImageFile(file, 600, 0.8, function(dataUrl) {
+    try {
+      const compressed = await DE06.compress(file, 600, 0.8);
       if (!isAdminAuthenticated || identity !== currentAdminId || !appActivities.includes(activity) || activity.pollOptions?.[optIdx] !== option) return;
       if (!activity.pollOptionImages) activity.pollOptionImages = [];
-      activity.pollOptionImages[optIdx] = dataUrl;
+      activity.pollOptionImages[optIdx] = compressed.dataUrl;
       renderActivitiesList();
       showGlobalToast('อัปโหลดรูปตัวเลือกที่ ' + (optIdx + 1) + ' เรียบร้อย', 'success');
-    });
+    } catch (err) {
+      showGlobalToast(err && err.message ? err.message : 'ไฟล์ภาพไม่ถูกต้อง', 'error');
+    }
   }
 
   function removePollOptionImage(actIdx, optIdx) {
@@ -929,13 +1081,50 @@
   // =============================================
   //  Activity Modifiers
   // =============================================
-  function toggleActivityActive(index, isChecked) {
+  function reindexActivityOrders() {
+    appActivities.forEach((act, idx) => { act.order = idx + 1; });
+  }
+
+  function applyActivityVisibilityChange(index, makeActive) {
+    const act = appActivities[index];
+    if (!act) return;
+    act.active = makeActive;
+    appActivities.splice(index, 1);
+    if (!makeActive) {
+      appActivities.push(act);
+    } else {
+      const firstHiddenIdx = appActivities.findIndex(a => a && a.active === false);
+      if (firstHiddenIdx >= 0) appActivities.splice(firstHiddenIdx, 0, act);
+      else appActivities.push(act);
+    }
+    reindexActivityOrders();
     markActivityChanges();
-    if (appActivities[index]) {
-      appActivities[index].active = isChecked;
-      recordAuditLog('เปลี่ยนสถานะกิจกรรม', (isChecked ? 'เปิดให้เข้าร่วม' : 'ปิดรับชั่วคราว') + ' กิจกรรม: ' + (appActivities[index].title || index));
-      renderActivitiesList();
-      showGlobalToast(isChecked ? 'เปิดให้เข้าร่วมกิจกรรมแล้ว' : 'ปิดรับกิจกรรมชั่วคราวแล้ว', 'success');
+    recordAuditLog('เปลี่ยนสถานะกิจกรรม', (makeActive ? 'แสดงกิจกรรม' : 'ซ่อนกิจกรรม') + ': ' + (act.title || act.id));
+    renderActivitiesList();
+    populateActivityDropdowns();
+    showGlobalToast(makeActive ? 'แสดงกิจกรรมในหน้าหลักแล้ว' : 'ซ่อนกิจกรรมและย้ายลงด้านล่างแล้ว', 'success');
+  }
+
+  function toggleHideActivity(index) {
+    const act = appActivities[index];
+    if (!act) return;
+    applyActivityVisibilityChange(index, act.active === false);
+  }
+
+  function toggleActivityActive(index, isChecked) {
+    applyActivityVisibilityChange(index, !!isChecked);
+  }
+
+  function copyActivityShareLink(actId) {
+    const url = 'https://de06.space/activity.html?id=' + encodeURIComponent(actId);
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(url).then(() => {
+        showGlobalToast('คัดลอกลิงก์กิจกรรมเรียบร้อย: ' + url, 'success');
+      }).catch(() => {
+        prompt('คัดลอกลิงก์กิจกรรม:', url);
+      });
+    } else {
+      prompt('คัดลอกลิงก์กิจกรรม:', url);
     }
   }
 
@@ -986,8 +1175,11 @@
     } else if (actType === 'form') {
       newAct.title = 'แบบสอบถามและรับสมัครใหม่';
       newAct.desc = 'กรอกข้อมูลและส่งแบบฟอร์มออนไลน์';
+      newAct.formMaxResponsesPerStudent = 1;
+      newAct.formAllowEditResponse = false;
+      newAct.formConfirmationMsg = 'บันทึกคำตอบเรียบร้อยแล้ว';
       newAct.formQuestions = [
-        { label: 'ข้อเสนอแนะหรือรายละเอียด', type: 'text', required: true }
+        { id: 'q_1', label: 'ข้อเสนอแนะหรือรายละเอียด', type: 'text', required: true }
       ];
     } else if (actType === 'comment') {
       newAct.title = 'กระดานพูดคุยแลกเปลี่ยน';
@@ -1014,14 +1206,18 @@
       newAct.desc = 'รายละเอียดข่าวสารและประกาศสำคัญ';
     }
 
-    appActivities.push(newAct); markActivityChanges();
+    const firstHiddenIdx = appActivities.findIndex(a => a && a.active === false);
+    const insertIdx = firstHiddenIdx >= 0 ? firstHiddenIdx : appActivities.length;
+    appActivities.splice(insertIdx, 0, newAct);
+    reindexActivityOrders();
+    markActivityChanges();
     recordAuditLog('เพิ่มกิจกรรม', 'เพิ่มกิจกรรมใหม่: ' + newAct.title);
     renderActivitiesList();
     requestAnimationFrame(() => {
-      const lastCard = document.getElementById('activity-card-' + (appActivities.length - 1));
-      if (lastCard) {
-        lastCard.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
-        if (!lastCard.contains(document.activeElement)) lastCard.querySelector('.activity-title-input')?.focus({ preventScroll: true });
+      const targetCard = document.getElementById('activity-card-' + insertIdx);
+      if (targetCard) {
+        targetCard.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+        if (!targetCard.contains(document.activeElement)) targetCard.querySelector('.activity-title-input')?.focus({ preventScroll: true });
       }
     });
   }
@@ -1034,13 +1230,16 @@
     editingActivityId = newId; markActivityChanges();
     cloned.id = newId;
     cloned.title = (cloned.title || 'กิจกรรม') + ' สำเนา';
+    delete cloned.sheetUrl;
+    delete cloned.sheetGid;
+    delete cloned.sheetTabName;
     if (cloned.type === 'booking') {
       cloned.action = "goToSection('booking-section')";
     } else {
       cloned.action = "goToSection('dynamic-" + newId + "')";
     }
-    cloned.order = appActivities.length + 1;
     appActivities.splice(index + 1, 0, cloned);
+    reindexActivityOrders();
     recordAuditLog('คัดลอกกิจกรรม', 'คัดลอกกิจกรรม: ' + cloned.title);
     renderActivitiesList();
     showGlobalToast('คัดลอกกิจกรรมสำเร็จ สามารถปรับแต่งรายละเอียดได้ทันที', 'success');
@@ -1062,12 +1261,14 @@
   }
 
   function moveActivity(index, direction) {
-    markActivityChanges();
     const targetIdx = index + direction;
     if (targetIdx < 0 || targetIdx >= appActivities.length) return;
+    if ((appActivities[index].active !== false) !== (appActivities[targetIdx].active !== false)) return;
+    markActivityChanges();
     const temp = appActivities[index];
     appActivities[index] = appActivities[targetIdx];
     appActivities[targetIdx] = temp;
+    reindexActivityOrders();
     renderActivitiesList();
   }
 
@@ -1091,24 +1292,152 @@
     renderActivitiesList();
   }
 
+  function updateFormSetting(actIdx, field, value) {
+    if (!appActivities[actIdx]) return;
+    appActivities[actIdx][field] = value;
+    markActivityChanges();
+  }
+
+  function updateFormQuestionField(actIdx, qIdx, field, value) {
+    if (!appActivities[actIdx] || !appActivities[actIdx].formQuestions || !appActivities[actIdx].formQuestions[qIdx]) return;
+    appActivities[actIdx].formQuestions[qIdx][field] = value;
+    markActivityChanges();
+  }
+
+  function onFormQuestionTypeChanged(actIdx, qIdx) {
+    const q = appActivities[actIdx]?.formQuestions?.[qIdx];
+    if (!q) return;
+    if (['radio', 'checkbox', 'select'].includes(q.type) && (!Array.isArray(q.options) || q.options.length === 0)) {
+      q.options = ['ตัวเลือก 1', 'ตัวเลือก 2'];
+    }
+    if (q.type === 'scale') {
+      if (q.scaleMin == null) q.scaleMin = 1;
+      if (q.scaleMax == null) q.scaleMax = 5;
+    }
+    if (q.type === 'section') q.required = false;
+    markActivityChanges();
+    renderActivitiesList();
+  }
+
   function addFormQuestion(actIdx) {
     markActivityChanges();
     if (!appActivities[actIdx].formQuestions) appActivities[actIdx].formQuestions = [];
+    const nextNum = appActivities[actIdx].formQuestions.filter(q => q.type !== 'section').length + 1;
     appActivities[actIdx].formQuestions.push({
-      label: 'คำถามที่ ' + (appActivities[actIdx].formQuestions.length + 1),
+      id: 'q_' + Date.now().toString(36) + '_' + nextNum,
+      label: 'คำถามที่ ' + nextNum,
       type: 'text',
       required: true
     });
     renderActivitiesList();
   }
 
-  function removeFormQuestion(actIdx, qIdx) {
+  function addFormSection(actIdx) {
     markActivityChanges();
-    if (appActivities[actIdx].formQuestions.length <= 1) {
-      alert('แบบฟอร์มต้องมีคำถามอย่างน้อย 1 ข้อครับ');
+    if (!appActivities[actIdx].formQuestions) appActivities[actIdx].formQuestions = [];
+    const nextSec = appActivities[actIdx].formQuestions.filter(q => q.type === 'section').length + 2;
+    appActivities[actIdx].formQuestions.push({
+      id: 'sec_' + Date.now().toString(36) + '_' + nextSec,
+      label: 'ส่วนที่ ' + nextSec,
+      description: '',
+      type: 'section',
+      required: false
+    });
+    renderActivitiesList();
+  }
+
+  function moveFormQuestion(actIdx, qIdx, direction) {
+    const list = appActivities[actIdx]?.formQuestions;
+    const targetIdx = qIdx + direction;
+    if (!Array.isArray(list) || targetIdx < 0 || targetIdx >= list.length) return;
+    markActivityChanges();
+    const tmp = list[qIdx];
+    list[qIdx] = list[targetIdx];
+    list[targetIdx] = tmp;
+    renderActivitiesList();
+  }
+
+  function removeFormQuestion(actIdx, qIdx) {
+    if (!appActivities[actIdx]?.formQuestions || appActivities[actIdx].formQuestions.length <= 1) {
+      alert('แบบฟอร์มต้องมีคำถามอย่างน้อย 1 ข้อ');
       return;
     }
+    markActivityChanges();
     appActivities[actIdx].formQuestions.splice(qIdx, 1);
+    renderActivitiesList();
+  }
+
+  function addFormOption(actIdx, qIdx) {
+    const q = appActivities[actIdx]?.formQuestions?.[qIdx];
+    if (!q) return;
+    markActivityChanges();
+    if (!Array.isArray(q.options)) q.options = [];
+    q.options.push('ตัวเลือกที่ ' + (q.options.length + 1));
+    renderActivitiesList();
+  }
+
+  function updateFormOption(actIdx, qIdx, optIdx, value) {
+    const q = appActivities[actIdx]?.formQuestions?.[qIdx];
+    if (!q) return;
+    if (!Array.isArray(q.options)) q.options = ['ตัวเลือก 1', 'ตัวเลือก 2'];
+    q.options[optIdx] = value;
+    markActivityChanges();
+  }
+
+  function removeFormOption(actIdx, qIdx, optIdx) {
+    const q = appActivities[actIdx]?.formQuestions?.[qIdx];
+    if (!q || !Array.isArray(q.options) || q.options.length <= 1) {
+      alert('ต้องมีตัวเลือกอย่างน้อย 1 ข้อ');
+      return;
+    }
+    markActivityChanges();
+    q.options.splice(optIdx, 1);
+    if (q.branchTargets && typeof q.branchTargets === 'object') {
+      const nextBranches = {};
+      Object.entries(q.branchTargets).forEach(([k, v]) => {
+        const idx = Number(k);
+        if (idx < optIdx) nextBranches[String(idx)] = v;
+        else if (idx > optIdx) nextBranches[String(idx - 1)] = v;
+      });
+      q.branchTargets = nextBranches;
+    }
+    renderActivitiesList();
+  }
+
+  function updateFormBranchTarget(actIdx, qIdx, optIdx, target) {
+    const q = appActivities[actIdx]?.formQuestions?.[qIdx];
+    if (!q) return;
+    if (!q.branchTargets || typeof q.branchTargets !== 'object') q.branchTargets = {};
+    if (target) q.branchTargets[String(optIdx)] = target;
+    else delete q.branchTargets[String(optIdx)];
+    markActivityChanges();
+  }
+
+  async function handleFormQuestionImageUpload(actIdx, qIdx, input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    const activity = appActivities[actIdx];
+    const q = activity?.formQuestions?.[qIdx];
+    const identity = currentAdminId;
+    if (!q) return;
+    showGlobalToast('กำลังประมวลผลรูปประกอบคำถาม...', 'loading');
+    try {
+      const compressed = await DE06.compress(file, 800, 0.8);
+      if (!isAdminAuthenticated || identity !== currentAdminId || !appActivities.includes(activity)) return;
+      q.imageUrl = compressed.dataUrl;
+      markActivityChanges();
+      renderActivitiesList();
+      showGlobalToast('อัปโหลดรูปประกอบคำถามเรียบร้อย', 'success');
+    } catch (err) {
+      showGlobalToast(err && err.message ? err.message : 'ไฟล์ภาพไม่ถูกต้อง', 'error');
+    }
+  }
+
+  function removeFormQuestionImage(actIdx, qIdx) {
+    const q = appActivities[actIdx]?.formQuestions?.[qIdx];
+    if (!q) return;
+    q.imageUrl = '';
+    markActivityChanges();
     renderActivitiesList();
   }
 
@@ -1116,22 +1445,46 @@
     const annTarget = document.getElementById('ann_target_activity');
     const curVal = annTarget.dataset.ready === 'true' ? annTarget.value : (appConfig.HOME_ANNOUNCEMENT && appConfig.HOME_ANNOUNCEMENT.target) || '';
     annTarget.dataset.ready = 'true';
-    annTarget.innerHTML = `
-      <option value="">-- ไม่ต้องมีปุ่มลิงก์ --</option>
-      <option value="booking-section" ${curVal === 'booking-section' ? 'selected' : ''}> ไปที่หน้าระบบจองเสื้อช็อป</option>
-    `;
-    appActivities.forEach(act => {
-      if (act.type !== 'booking' || curVal === 'dynamic-' + act.id) annTarget.innerHTML += `<option value="dynamic-${escapeHtml(act.id)}" ${curVal === 'dynamic-' + act.id ? 'selected' : ''}>${escapeHtml(act.title)}</option>`;
-    });
+    const buildTargetOptions = (selectedVal, emptyLabel) => {
+      let html = `
+        <option value="">${emptyLabel}</option>
+        <option value="booking-section" ${selectedVal === 'booking-section' ? 'selected' : ''}>ไปที่หน้าระบบจองเสื้อช็อป</option>
+      `;
+      appActivities.forEach(act => {
+        if (act.type !== 'booking' || selectedVal === 'dynamic-' + act.id) {
+          html += `<option value="dynamic-${escapeHtml(act.id)}" ${selectedVal === 'dynamic-' + act.id ? 'selected' : ''}>${escapeHtml(act.title)}</option>`;
+        }
+      });
+      return html;
+    };
+    annTarget.innerHTML = buildTargetOptions(curVal, '-- ไม่ต้องมีปุ่มลิงก์ --');
+
+    const pushTarget = document.getElementById('push_target');
+    if (pushTarget) {
+      const curPushVal = pushTarget.value;
+      pushTarget.innerHTML = buildTargetOptions(curPushVal, 'หน้าหลักนักศึกษา');
+    }
 
     const resSelect = document.getElementById('responseActivitySelect');
     const curResVal = resSelect.value;
-    resSelect.innerHTML = '<option value="">-- กรุณาเลือกกิจกรรม --</option>';
-    appActivities.forEach(act => {
-      if (['poll', 'comment', 'form', 'product', 'checkin'].includes(act.type) && loadedActivityDocuments.has(act.id)) {
-        resSelect.innerHTML += `<option value="${escapeHtml(act.id)}" ${curResVal === act.id ? 'selected' : ''}>${escapeHtml(act.title)}</option>`;
-      }
-    });
+    const savedResponseActivities = appActivities.filter(act =>
+      ['poll', 'comment', 'form', 'product', 'checkin'].includes(act.type) && loadedActivityDocuments.has(act.id)
+    );
+    let selectHtml = '<option value="">-- กรุณาเลือกข้อมูลหรือกิจกรรม --</option>';
+    selectHtml += `<optgroup label="ระบบหลัก">
+      <option value="__bookings__" ${curResVal === '__bookings__' ? 'selected' : ''}>การจองเสื้อช็อปและสลิป</option>
+      <option value="__inquiries__" ${curResVal === '__inquiries__' ? 'selected' : ''}>ข้อความสอบถาม</option>
+    </optgroup>`;
+    if (savedResponseActivities.length > 0) {
+      selectHtml += '<optgroup label="กิจกรรมที่สร้างไว้">';
+      savedResponseActivities.forEach(act => {
+        const label = act.title + (act.active === false ? ' · ซ่อนอยู่' : '');
+        selectHtml += `<option value="${escapeHtml(act.id)}" ${curResVal === act.id ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+      });
+      selectHtml += '</optgroup>';
+    }
+    resSelect.innerHTML = selectHtml;
+    updateSheetSyncButtons(resSelect.value);
   }
 
   // =============================================
@@ -1139,7 +1492,11 @@
   // =============================================
   async function loadResponsesData() {
     if (!isAdminAuthenticated) return;
-    displaySelectedActivityResponses();
+    const selected = document.getElementById('responseActivitySelect')?.value || '';
+    if (selected === '__bookings__') return loadBookingsData(true);
+    if (selected === '__inquiries__') return loadInquiriesData();
+    DE06.invalidate('admin:responses:');
+    return displaySelectedActivityResponses();
   }
 
   async function displaySelectedActivityResponses() {
@@ -1154,12 +1511,182 @@
       if (identity === currentAdminId && selected === document.getElementById('responseActivitySelect').value && isAdminAuthenticated) return readSelectedActivityResponses(++responsesGeneration);
     });
   }
+
+  function resolveByIdFormValue(map, q) {
+    if (!map || !Object.prototype.hasOwnProperty.call(map, q.id)) return { found: false, value: '' };
+    const raw = map[q.id];
+    const otherText = String(map[q.id + '__other'] ?? '').trim();
+    if (Array.isArray(raw)) {
+      return { found: true, value: raw.map(v => v === '__other__' ? (otherText || 'อื่นๆ') : v).filter(v => String(v ?? '').trim() !== '') };
+    }
+    if (raw === '__other__') {
+      return { found: true, value: otherText || 'อื่นๆ' };
+    }
+    return { found: true, value: raw };
+  }
+
+  function extractFormSubmissionValue(sub, q) {
+    if (sub) {
+      const fromById = resolveByIdFormValue(sub.formAnswersById, q);
+      if (fromById.found) return fromById.value;
+      const fromAnswers = resolveByIdFormValue(sub.formAnswers, q);
+      if (fromAnswers.found) return fromAnswers.value;
+      if (sub.formData && Object.prototype.hasOwnProperty.call(sub.formData, q.label)) {
+        const legacy = sub.formData[q.label];
+        return legacy === '-' ? '' : legacy;
+      }
+    }
+    return '';
+  }
+
+  function extractFormImageSrc(rawVal) {
+    if (!rawVal) return '';
+    if (typeof rawVal === 'string') return DE06.safeUrl(rawVal.trim(), true);
+    if (typeof rawVal === 'object') {
+      return DE06.safeUrl(String(rawVal.dataUrl || rawVal.imageUrl || rawVal.url || '').trim(), true);
+    }
+    return '';
+  }
+
+  function renderFormSummaryStats(questions, subs) {
+    const statQuestions = questions.filter(q => ['radio', 'checkbox', 'select', 'scale'].includes(q.type));
+    if (!statQuestions.length || !subs.length) return '';
+
+    const cardsHtml = statQuestions.map(q => {
+      const counts = new Map();
+      const orderedKeys = [];
+      let answeredCount = 0;
+      let scaleSum = 0;
+
+      if (q.type === 'scale') {
+        for (let n = q.scaleMin; n <= q.scaleMax; n++) {
+          const key = String(n);
+          orderedKeys.push(key);
+          counts.set(key, 0);
+        }
+      } else {
+        (q.options || []).forEach(opt => {
+          if (!counts.has(opt)) {
+            orderedKeys.push(opt);
+            counts.set(opt, 0);
+          }
+        });
+      }
+
+      const bump = key => {
+        if (!counts.has(key)) {
+          orderedKeys.push(key);
+          counts.set(key, 0);
+        }
+        counts.set(key, counts.get(key) + 1);
+      };
+
+      subs.forEach(s => {
+        const raw = extractFormSubmissionValue(s, q);
+        if (q.type === 'checkbox') {
+          let vals = [];
+          if (Array.isArray(raw)) {
+            vals = raw;
+          } else if (raw && typeof raw === 'object' && Array.isArray(raw.values)) {
+            vals = raw.values.map(v => v === '__other__' ? 'อื่นๆ' : String(v ?? '').trim());
+          } else if (typeof raw === 'string' && raw.trim()) {
+            vals = raw.split(',').map(v => v.trim());
+          }
+          const clean = vals.map(v => String(v ?? '').trim()).filter(Boolean);
+          if (clean.length) {
+            answeredCount++;
+            clean.forEach(v => bump(counts.has(v) ? v : (q.allowOther ? 'อื่นๆ' : v)));
+          }
+        } else if (q.type === 'scale') {
+          const rawStr = raw && typeof raw === 'object' ? String(raw.value ?? '') : String(raw ?? '').trim();
+          const num = Number(rawStr);
+          if (rawStr !== '' && Number.isFinite(num)) {
+            answeredCount++;
+            scaleSum += num;
+            bump(String(Math.round(num)));
+          }
+        } else {
+          let val = '';
+          if (raw && typeof raw === 'object') {
+            val = String(raw.value ?? '') === '__other__' ? 'อื่นๆ' : String(raw.value ?? '').trim();
+          } else {
+            val = String(raw ?? '').trim();
+          }
+          if (val) {
+            answeredCount++;
+            bump(counts.has(val) ? val : (q.allowOther ? 'อื่นๆ' : val));
+          }
+        }
+      });
+
+      const metaExtra = q.type === 'scale' && answeredCount > 0
+        ? ` · เฉลี่ย ${(scaleSum / answeredCount).toFixed(1)}`
+        : '';
+
+      const barsHtml = orderedKeys.map(key => {
+        const count = counts.get(key) || 0;
+        const pct = answeredCount > 0 ? Math.round((count / answeredCount) * 100) : 0;
+        return `
+          <div class="form-stat-bar-row">
+            <div class="form-stat-meta">
+              <span>${escapeHtml(key)}</span>
+              <span>${count} คน · ${pct}%</span>
+            </div>
+            <div class="form-stat-track">
+              <div class="form-stat-fill" style="width:${pct}%;"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="form-stat-card">
+          <div class="form-stat-heading">${escapeHtml(q.label)}</div>
+          <div style="font-size:0.75rem; color:var(--text-muted); margin-bottom:0.5rem;">ตอบแล้ว ${answeredCount} จาก ${subs.length} คน${metaExtra}</div>
+          ${barsHtml}
+        </div>
+      `;
+    }).join('');
+
+    return `<div class="form-stats-grid">${cardsHtml}</div>`;
+  }
+
   async function readSelectedActivityResponses(generation) {
     const adminId = currentAdminId;
     const actId = document.getElementById('responseActivitySelect').value;
     const content = document.getElementById('responsesContent');
+    const bookingsPanel = document.getElementById('responsesBookingsPanel');
+    const inquiriesPanel = document.getElementById('responsesInquiriesPanel');
+    const sheetStatus = document.getElementById('sheetSyncStatus');
+    if (sheetStatus) sheetStatus.textContent = '';
+
+    if (actId === '__bookings__') {
+      if (content) content.hidden = true;
+      if (inquiriesPanel) inquiriesPanel.hidden = true;
+      if (bookingsPanel) bookingsPanel.hidden = false;
+      updateSheetSyncButtons('__bookings__');
+      await loadBookingsData(false);
+      return;
+    }
+
+    if (actId === '__inquiries__') {
+      stopBookingsListeners();
+      if (content) content.hidden = true;
+      if (bookingsPanel) bookingsPanel.hidden = true;
+      if (inquiriesPanel) inquiriesPanel.hidden = false;
+      updateSheetSyncButtons('__inquiries__');
+      await loadInquiriesData();
+      return;
+    }
+
+    stopBookingsListeners();
+    if (bookingsPanel) bookingsPanel.hidden = true;
+    if (inquiriesPanel) inquiriesPanel.hidden = true;
+    if (content) content.hidden = false;
+    updateSheetSyncButtons(actId);
+
     if (!actId) {
-      content.innerHTML = '<div style="text-align:center; color:var(--text-muted); padding:1.875rem;">กรุณาเลือกกิจกรรมด้านบนเพื่อดูสถิติ</div>';
+      content.innerHTML = '<div style="text-align:center; color:var(--text-muted); padding:1.875rem;">กรุณาเลือกข้อมูลหรือกิจกรรมด้านบนเพื่อดูผลตอบกลับ</div>';
       return;
     }
 
@@ -1215,7 +1742,7 @@
           <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.875rem; padding:1.25rem; margin-bottom:1.25rem;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.9375rem; flex-wrap:wrap; gap:0.625rem;">
               <h3 style="margin:0; color:var(--main-blue); font-size:1.125rem;">ผลโหวต: ${escapeHtml(activity.title)}</h3>
-              <span style="background:#e0f2fe; color:#0369a1; padding:0.25rem 0.75rem; border-radius:1.25rem; font-size:0.8125rem; font-weight:700;">
+              <span style="background:#e0f2fe; color:#0369a1; padding:0.25rem 0.75rem; border-radius:1.25rem; font-size:0.8125rem; font-weight:600;">
                 โหวตทั้งหมด ${totalVotes} คน
               </span>
             </div>
@@ -1238,7 +1765,6 @@
                   </div>
                 </div>
               `;
-        DE06.paginate(content);
             }).join('')}
           </div>
 
@@ -1261,6 +1787,7 @@
             </table>
           </div>
         `;
+        DE06.paginate(content);
       }
       // 2. COMMENT RESPONSES
       else if (activity.type === 'comment') {
@@ -1299,7 +1826,7 @@
           </div>
 
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.9375rem;">
-            <h3 style="margin:0; color:var(--main-blue); font-size:1.125rem;">ความคิดเห็นทั้งหมด (${comments.length} ข้อความ)</h3>
+            <h3 style="margin:0; color:var(--main-blue); font-size:1.125rem;">ความคิดเห็นทั้งหมด ${comments.length} ข้อความ</h3>
           </div>
 
           <div style="display:flex; flex-direction:column; gap:0.75rem;">
@@ -1308,8 +1835,8 @@
                 <div style="background:white; border:1px solid #e2e8f0; border-radius:0.875rem; padding:1rem; box-shadow:0 0.125rem 0.375rem rgba(0,0,0,0.03);">
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; flex-wrap:wrap; gap:0.5rem;">
                     <div>
-                      <span style="font-weight:700; color:var(--main-blue); font-size:0.9375rem;">${escapeHtml(c.studentName || 'นักศึกษา')}</span>
-                      <span style="color:#64748b; font-size:0.75rem; margin-left:0.5rem;">(${c.studentId || ''})</span>
+                      <span style="font-weight:600; color:var(--main-blue); font-size:0.9375rem;">${escapeHtml(c.studentName || 'นักศึกษา')}</span>
+                      ${c.studentId ? `<span style="color:#64748b; font-size:0.75rem; margin-left:0.5rem;">· ${escapeHtml(c.studentId)}</span>` : ''}
                     </div>
                     <div style="display:flex; align-items:center; gap:0.625rem;">
                       <span style="color:#94a3b8; font-size:0.75rem;">${c.formattedTime || c.createdAt || ''}</span>
@@ -1334,34 +1861,81 @@
       // 3. FORM RESPONSES
       else if (activity.type === 'form' || activity.type === 'product') {
         const subSnap = await DE06.allDocuments(db.collection('dynamic_submissions').where('activityId', '==', actId));
-          if (generation !== responsesGeneration || !isAdminAuthenticated || adminId !== currentAdminId || document.getElementById('responseActivitySelect').value !== actId) return;
+        if (generation !== responsesGeneration || !isAdminAuthenticated || adminId !== currentAdminId || document.getElementById('responseActivitySelect').value !== actId) return;
         const subs = [];
-        subSnap.forEach(doc => subs.push({ docId: doc.id, ...doc.data() }));
+        subSnap.forEach(doc => {
+          const data = doc.data() || {};
+          if (data.formType === 'push_subscription') return;
+          subs.push({ docId: doc.id, ...data });
+        });
 
-        const questions = activity.type === 'product' ? ['แบบสินค้า', 'สี', 'ไซส์', 'จำนวน', 'ราคาต่อชิ้น', 'ยอดสั่งซื้อ', 'สถานะ'] : (activity.formQuestions || []).map(q => q.label || '');
-        const headers = ['รหัสนักศึกษา', 'ชื่อ-สกุล', ...questions, 'วัน-เวลาที่ส่ง'];
+        const isProduct = activity.type === 'product';
+        const productLabels = ['แบบสินค้า', 'สี', 'ไซส์', 'จำนวน', 'ราคาต่อชิ้น', 'ยอดสั่งซื้อ', 'สถานะ'];
+        const formQuestions = isProduct
+          ? []
+          : (activity.formQuestions || []).map((q, idx) => DE06.form.normalizeQuestion(q, idx)).filter(q => q.type !== 'section');
+        const questionLabels = isProduct ? productLabels : formQuestions.map(q => q.label || '');
+        const headers = ['รหัสนักศึกษา', 'ชื่อ-สกุล', ...questionLabels, 'วัน-เวลาที่ส่ง'];
 
         currentLoadedResponses = {
-          type: 'form',
+          type: isProduct ? 'product' : 'form',
           activityTitle: activity.title,
           data: subs.map(s => {
             const row = [s.studentId || '', s.studentName || ''];
-            questions.forEach(q => row.push(s.formData ? (s.formData[q] || '-') : '-'));
+            if (isProduct) {
+              productLabels.forEach(label => row.push(s.formData ? (s.formData[label] || '-') : '-'));
+            } else {
+              formQuestions.forEach(q => {
+                const rawVal = extractFormSubmissionValue(s, q);
+                const formatted = DE06.form.formatAnswer(q, rawVal);
+                row.push(formatted || '-');
+              });
+            }
             row.push(s.submittedAt || '');
             return row;
           }),
           headers: headers
         };
 
+        const statsHtml = isProduct ? '' : renderFormSummaryStats(formQuestions, subs);
+        const tableRowsHtml = subs.length === 0
+          ? `<tr><td colspan="${headers.length}" style="text-align:center; color:gray;">ยังไม่มีคำตอบที่ส่งเข้ามา</td></tr>`
+          : subs.map((s, rowIdx) => {
+              const rowValues = currentLoadedResponses.data[rowIdx] || [];
+              if (isProduct) {
+                return `<tr>${rowValues.map((cell, idx) => `<td>${idx === 0 ? `<b>${escapeHtml(cell)}</b>` : escapeHtml(cell)}</td>`).join('')}</tr>`;
+              }
+              const qCellsHtml = formQuestions.map((q, qIdx) => {
+                if (q.type === 'image_upload') {
+                  const imgSrc = extractFormImageSrc(extractFormSubmissionValue(s, q));
+                  if (imgSrc) {
+                    return `<td><button type="button" class="btn-secondary btn-sm" onclick="openImageModal(${DE06.arg(imgSrc)}, ${DE06.arg(q.label + ' - ' + (s.studentName || s.studentId || ''))})">ดูรูป</button></td>`;
+                  }
+                  return '<td>-</td>';
+                }
+                return `<td>${escapeHtml(rowValues[qIdx + 2] || '-')}</td>`;
+              }).join('');
+              return `
+                <tr>
+                  <td><b>${escapeHtml(s.studentId || '')}</b></td>
+                  <td>${escapeHtml(s.studentName || '')}</td>
+                  ${qCellsHtml}
+                  <td>${escapeHtml(s.submittedAt || '')}</td>
+                </tr>
+              `;
+            }).join('');
+
         content.innerHTML = `
           <div class="export-actions-bar">
-            <button class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">${activity.type === 'product' ? 'ส่งออกรายการสั่งซื้อเป็น CSV' : 'ส่งออกคำตอบแบบฟอร์มเป็น CSV'}</button>
+            <button class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">${isProduct ? 'ส่งออกรายการสั่งซื้อเป็น CSV' : 'ส่งออกคำตอบแบบฟอร์มเป็น CSV'}</button>
             <button class="btn-secondary btn-sm" onclick="copyCurrentResponsesToClipboard()">คัดลอกไป Google Sheets</button>
           </div>
 
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.9375rem;">
-            <h3 style="margin:0; color:var(--main-blue); font-size:1.125rem;">${activity.type === 'product' ? 'รายการสั่งซื้อ' : 'การตอบรับแบบฟอร์ม'} ${subs.length} รายการ</h3>
+            <h3 style="margin:0; color:var(--main-blue); font-size:1.125rem;">${isProduct ? 'รายการสั่งซื้อ' : 'การตอบรับแบบฟอร์ม'} ${subs.length} รายการ</h3>
           </div>
+
+          ${statsHtml}
 
           <div class="data-table-container">
             <table class="data-table">
@@ -1371,13 +1945,7 @@
                 </tr>
               </thead>
               <tbody>
-                ${subs.length === 0 ? `<tr><td colspan="${headers.length}" style="text-align:center; color:gray;">ยังไม่มีคำตอบที่ส่งเข้ามา</td></tr>` :
-                  currentLoadedResponses.data.map(row => `
-                    <tr>
-                      ${row.map((cell, idx) => `<td>${idx === 0 ? `<b>${escapeHtml(cell)}</b>` : escapeHtml(cell)}</td>`).join('')}
-                    </tr>
-                  `).join('')
-                }
+                ${tableRowsHtml}
               </tbody>
             </table>
           </div>
@@ -1687,19 +2255,29 @@
     }
   }
 
-  async function manualCheckinStudent(...args) {
-    let params = args;
-    if (args[0] && typeof args[0].preventDefault === 'function') {
-      args[0].preventDefault();
-      params = args.slice(1);
+  async function runAdminWrite(name, fn, args, options) {
+    let params = Array.from(args);
+    if (params[0] && typeof params[0].preventDefault === 'function') {
+      params[0].preventDefault();
+      params = params.slice(1);
     }
     const identity = currentAdminId;
     if (!isAdminAuthenticated) return;
     if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
-    const [actId, studentId] = params;
-    const key = 'admin:write:manualCheckinStudent:' + identity + ':' + String(actId || '') + ':' + String(studentId || '');
-    if (!DE06.lock(key)) return;
-    try { return await perform_manualCheckinStudent(...params); } finally { DE06.unlock(key); DE06.invalidate('admin:responses:'); }
+    const suffix = options && typeof options.key === 'function'
+      ? options.key(params)
+      : params.filter(a => typeof a === 'string').join(':');
+    const lockKey = 'admin:write:' + name + ':' + identity + ':' + suffix;
+    if (!DE06.lock(lockKey)) return;
+    const invalidatePrefix = (options && options.invalidate) || 'admin:';
+    try { return await fn(...params); } finally { DE06.unlock(lockKey); DE06.invalidate(invalidatePrefix); }
+  }
+
+  async function manualCheckinStudent(...args) {
+    return runAdminWrite('manualCheckinStudent', perform_manualCheckinStudent, args, {
+      key: p => String(p[0] || '') + ':' + String(p[1] || ''),
+      invalidate: 'admin:responses:'
+    });
   }
   async function perform_manualCheckinStudent(actId, studentId, studentName, status) {
     if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
@@ -1760,13 +2338,7 @@
   }
 
   async function cancelStudentCheckin(...args) {
-    if (args[0] && typeof args[0].preventDefault === 'function') args[0].preventDefault();
-    const identity = currentAdminId;
-    if (!isAdminAuthenticated) return;
-    if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
-    const key = 'admin:write:cancelStudentCheckin:' + identity + ':' + args.filter(a => typeof a === 'string').join(':');
-    if (!DE06.lock(key)) return;
-    try { return await perform_cancelStudentCheckin(...args); } finally { DE06.unlock(key); DE06.invalidate('admin:responses:'); }
+    return runAdminWrite('cancelStudentCheckin', perform_cancelStudentCheckin, args, { invalidate: 'admin:responses:' });
   }
   async function perform_cancelStudentCheckin(actId, studentId, docId, deviceId, studentName) {
     if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
@@ -1809,13 +2381,7 @@
   }
 
   async function adminDeleteComment(...args) {
-    if (args[0] && typeof args[0].preventDefault === 'function') args[0].preventDefault();
-    const identity = currentAdminId;
-    if (!isAdminAuthenticated) return;
-    if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
-    const key = 'admin:write:adminDeleteComment:' + identity + ':' + args.filter(a => typeof a === 'string').join(':');
-    if (!DE06.lock(key)) return;
-    try { return await perform_adminDeleteComment(...args); } finally { DE06.unlock(key); DE06.invalidate('admin:'); }
+    return runAdminWrite('adminDeleteComment', perform_adminDeleteComment, args);
   }
   async function perform_adminDeleteComment(docId) {
     if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
@@ -1851,10 +2417,8 @@
     copyDataToClipboard(currentLoadedResponses.headers, currentLoadedResponses.data);
   }
 
-  function exportBookingsToCSV() {
-    if (!bookingsComplete) return alert('กรุณาโหลดข้อมูลให้ครบก่อนส่งออก');
-    if (allBookingsList.length === 0) return alert('ไม่มีข้อมูลการจองสำหรับส่งออก');
-    const headers = ['รหัสนักศึกษา', 'ชื่อ-สกุล', 'รายการที่จอง', 'จำนวน (ตัว)', 'ยอดเงิน (บาท)', 'สถานะ', 'วัน-เวลาโอน', 'เบอร์โทร', 'อีเมล', 'ลิงก์สลิป', 'ยอดชำระที่บันทึก'];
+  function buildBookingExportRows() {
+    const headers = ['รหัสนักศึกษา', 'ชื่อ-สกุล', 'รายการที่จอง', 'จำนวน ตัว', 'ยอดเงิน บาท', 'สถานะ', 'วัน-เวลาโอน', 'เบอร์โทร', 'อีเมล', 'ลิงก์สลิป', 'ยอดชำระที่บันทึก'];
     const rows = allBookingsList.map(b => {
       let slipUrlsCol = '';
       if (b.slipUrls && b.slipUrls.length > 0) {
@@ -1881,39 +2445,20 @@
         slipUrlsCol, b.paidAmount == null ? "" : b.paidAmount
       ];
     });
+    return { headers, rows };
+  }
+
+  function exportBookingsToCSV() {
+    if (!bookingsComplete) return alert('กรุณาโหลดข้อมูลให้ครบก่อนส่งออก');
+    if (allBookingsList.length === 0) return alert('ไม่มีข้อมูลการจองสำหรับส่งออก');
+    const { headers, rows } = buildBookingExportRows();
     exportArrayToCSV('DE06_Shirt_Bookings.csv', headers, rows);
   }
 
   function copyBookingsToClipboard() {
     if (!bookingsComplete) return alert('กรุณาโหลดข้อมูลให้ครบก่อนส่งออก');
     if (allBookingsList.length === 0) return alert('ไม่มีข้อมูลการจองสำหรับคัดลอก');
-    const headers = ['รหัสนักศึกษา', 'ชื่อ-สกุล', 'รายการที่จอง', 'จำนวน (ตัว)', 'ยอดเงิน (บาท)', 'สถานะ', 'วัน-เวลาโอน', 'เบอร์โทร', 'อีเมล', 'ลิงก์สลิป', 'ยอดชำระที่บันทึก'];
-    const rows = allBookingsList.map(b => {
-      let slipUrlsCol = '';
-      if (b.slipUrls && b.slipUrls.length > 0) {
-        slipUrlsCol = b.slipUrls.join('\n');
-      } else if (b.slipUrl) {
-        slipUrlsCol = b.slipUrl;
-      }
-
-      let timeCol = b.transferDateTime || '-';
-      if (b.slips && b.slips.length > 1) {
-        timeCol = b.slips.map((s, idx) => `สลิป ${idx + 1}: ${s.transferDateTime || b.transferDateTime || '-'}`).join('\n');
-      }
-
-      return [
-        b.studentId,
-        b.name,
-        b.summary,
-        b.sizes ? b.sizes.totalQty : 1,
-        b.totalPrice,
-        b.status === 'paid' ? 'ชำระแล้ว' : 'รอชำระ',
-        timeCol,
-        b.phone,
-        b.email,
-        slipUrlsCol, b.paidAmount == null ? "" : b.paidAmount
-      ];
-    });
+    const { headers, rows } = buildBookingExportRows();
     copyDataToClipboard(headers, rows);
   }
 
@@ -2026,8 +2571,13 @@
   function fingerprintBookings(snapshots) {
     return JSON.stringify(snapshots.map(snapshot => snapshot.docs.map(doc => [doc.id, doc.data()])));
   }
+  function isBookingsViewActive() {
+    const pane = document.getElementById('tab-responses');
+    const select = document.getElementById('responseActivitySelect');
+    return !!(pane && pane.classList.contains('active') && select && select.value === '__bookings__');
+  }
   function watchBookings() {
-    if (document.hidden || !isAdminAuthenticated || !bookingsComplete || !document.getElementById('tab-bookings').classList.contains('active') || bookingListenerStops.length) return;
+    if (document.hidden || !isAdminAuthenticated || !bookingsComplete || !isBookingsViewActive() || bookingListenerStops.length) return;
     const scope = bookingDataScope();
     const queries = [db.collection('bookings')];
     if (scope === 'combined') queries.push(db.collection('orders_shirts'));
@@ -2040,7 +2590,7 @@
         if (!snapshots.every(Boolean) || fingerprintBookings(snapshots) === bookingFingerprint) return;
         clearTimeout(bookingLiveTimer);
         bookingLiveTimer = setTimeout(() => {
-          if (!document.hidden && isAdminAuthenticated && identity === currentAdminId && document.getElementById('tab-bookings').classList.contains('active')) {
+          if (!document.hidden && isAdminAuthenticated && identity === currentAdminId && isBookingsViewActive()) {
             DE06.invalidate('admin:bookings:'); readBookingsData(snapshots, scope).catch(() => {});
           }
         }, 150);
@@ -2338,7 +2888,7 @@
       if (customEntries.length > 0) {
         customContainer.style.display = 'flex';
         customContainer.innerHTML = `
-          <b style="color:var(--main-blue);">️ รายการไซส์พิเศษที่ระบุ:</b>
+          <b style="color:var(--main-blue);">รายการไซส์พิเศษที่ระบุ:</b>
           ${customEntries.map(item => `<span class="custom-size-pill">${escapeHtml(item)}</span>`).join('')}
         `;
       } else {
@@ -2425,8 +2975,8 @@
     tableBody.innerHTML = filtered.slice(bookingsPage * 50, bookingsPage * 50 + 50).map(b => {
       const isPaid = b.status === 'paid';
       const statusBadge = isPaid ?
-        '<span style="color:#16a34a; background:#dcfce7; padding:0.25rem 0.5rem; border-radius:0.375rem; font-weight:700; font-size:0.6875rem;">ชำระแล้ว</span>' :
-        '<span style="color:#d97706; background:#fef3c7; padding:0.25rem 0.5rem; border-radius:0.375rem; font-weight:700; font-size:0.6875rem;">รอชำระ</span>';
+        '<span style="color:#16a34a; background:#dcfce7; padding:0.25rem 0.5rem; border-radius:0.375rem; font-weight:600; font-size:0.6875rem;">ชำระแล้ว</span>' :
+        '<span style="color:#d97706; background:#fef3c7; padding:0.25rem 0.5rem; border-radius:0.375rem; font-weight:600; font-size:0.6875rem;">รอชำระ</span>';
 
       let slipBtn = '<span style="color:#94a3b8; font-size:0.75rem;">ไม่มีสลิป</span>';
       if (b.slipUrls && b.slipUrls.length === 1) {
@@ -2447,7 +2997,7 @@
             <div style="font-size:0.6875rem; color:#64748b;">${escapeHtml(b.phone || '')} ${b.email ? '• ' + escapeHtml(b.email) : ''}</div>
           </td>
           <td><span style="font-size:0.75rem; font-weight: 400;">${escapeHtml(b.summary)}</span></td>
-          <td style="text-align:center;"><span style="background:#f1f5f9; color:#1e293b; font-weight:700; padding:0.25rem 0.625rem; border-radius:0.75rem; font-size:0.75rem; border:1px solid #e2e8f0;">${qty} ตัว</span></td>
+          <td style="text-align:center;"><span style="background:#f1f5f9; color:#1e293b; font-weight:600; padding:0.25rem 0.625rem; border-radius:0.75rem; font-size:0.75rem; border:1px solid #e2e8f0;">${qty} ตัว</span></td>
           <td><b>${b.totalPrice.toLocaleString()} ฿</b></td>
           <td>${statusBadge}</td>
           <td style="font-size:0.75rem; color:#64748b;">
@@ -2468,18 +3018,20 @@
   }
 
   // =============================================
-  // ️ Image Preview & Slip View Modals
+  //  Image Preview & Slip View Modals
   // =============================================
   function openImageModal(url, title) {
     const modal = document.getElementById('imagePreviewModal');
     const modalTitle = document.getElementById('imageModalTitle');
     const body = document.getElementById('imageModalBody');
-    modalTitle.innerText = title || '️ ดูรูปภาพ';
+    const safeUrl = DE06.safeUrl(url, true);
+    modalTitle.innerText = title || 'ดูรูปภาพ';
+    const fullLinkHtml = (safeUrl && !safeUrl.startsWith('data:'))
+      ? `<div style="margin-top:0.875rem;"><a href="${DE06.escape(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn-site-link" style="background:var(--main-blue); color:white; border:none; display:inline-block;">เปิดดูรูปขนาดเต็ม</a></div>`
+      : '';
     body.innerHTML = `
-      <img src="${DE06.image(url)}" loading="lazy" style="max-width:100%; max-height:65dvh; border-radius:0.75rem; border:1px solid #e2e8f0; box-shadow:0 0.25rem 0.9375rem rgba(0,0,0,0.1);">
-      <div style="margin-top:0.875rem;">
-        <a href="${DE06.escape(DE06.safeUrl(url, true))}" target="_blank" class="btn-site-link" style="background:#003566; color:white; border:none; display:inline-block;">เปิดดูรูปขนาดเต็ม ↗</a>
-      </div>
+      <img src="${DE06.image(url)}" loading="lazy" style="height:auto; max-width:100%; max-height:65dvh; border-radius:0.75rem; border:1px solid #dce2e8;">
+      ${fullLinkHtml}
     `;
     modal.style.display = 'flex';
   }
@@ -2527,13 +3079,7 @@
   //  Save All Settings & Activities
   // =============================================
   async function saveAllChanges(...args) {
-    if (args[0] && typeof args[0].preventDefault === 'function') args[0].preventDefault();
-    const identity = currentAdminId;
-    if (!isAdminAuthenticated) return;
-    if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
-    const key = 'admin:write:saveAllChanges:' + identity + ':' + args.filter(a => typeof a === 'string').join(':');
-    if (!DE06.lock(key)) return;
-    try { return await perform_saveAllChanges(...args); } finally { DE06.unlock(key); DE06.invalidate('admin:'); }
+    return runAdminWrite('saveAllChanges', perform_saveAllChanges, args);
   }
   async function perform_saveAllChanges() {
     if (!isAdminAuthenticated) {
@@ -2545,10 +3091,23 @@
     showGlobalToast('กำลังบันทึกข้อมูลทั้งหมดไปที่ Firebase...', 'loading');
 
     try {
+      const masterSheetRaw = (document.getElementById('cfg_masterSheetUrl')?.value || '').trim();
+      if (masterSheetRaw && !DE06.safeUrl(masterSheetRaw)) {
+        throw new Error('ลิงก์ Google Sheet หลักไม่ถูกต้อง กรุณาใส่ลิงก์ที่ขึ้นต้นด้วย https://');
+      }
+      const pushWorkerRaw = (document.getElementById('cfg_pushWorkerUrl')?.value || '').trim().replace(/\/+$/, '');
+      if (pushWorkerRaw && !DE06.safeUrl(pushWorkerRaw)) {
+        throw new Error('ลิงก์ Push Worker ไม่ถูกต้อง กรุณาใส่ลิงก์ที่ขึ้นต้นด้วย https://');
+      }
+      const vapidPublicKeyRaw = (document.getElementById('cfg_vapidPublicKey')?.value || '').trim();
+
       const newConfig = {
         PROMPTPAY_NUMBER: document.getElementById('cfg_promptpay').value.trim(),
         ACCOUNT_NAME: document.getElementById('cfg_accountName').value.trim(),
         FOLDER_ID: document.getElementById('cfg_folder').value.trim(),
+        MASTER_SHEET_URL: masterSheetRaw,
+        VAPID_PUBLIC_KEY: vapidPublicKeyRaw,
+        PUSH_WORKER_URL: pushWorkerRaw,
         ADMIN_PASSWORD: (currentAdminRole === 'master' && document.getElementById('cfg_adminPass')) ?
           (document.getElementById('cfg_adminPass').value.trim() || appConfig.ADMIN_PASSWORD || '') :
           (appConfig.ADMIN_PASSWORD || ''),
@@ -2572,7 +3131,45 @@
         if (act.actionUrl && !DE06.safeUrl(act.actionUrl)) throw new Error('ลิงก์เพิ่มเติมไม่ถูกต้องสำหรับ ' + act.title);
         if (act.type === 'poll' && (!Array.isArray(act.pollOptions) || act.pollOptions.length < 2 || act.pollOptions.some(option => !String(option).trim()))) throw new Error('กิจกรรมโหวตต้องมีตัวเลือกอย่างน้อยสองข้อและไม่เว้นว่าง');
         if (act.type === 'product') DE06.productQuote(act, {}, 1, false);
-        if (act.type === 'form' && (!Array.isArray(act.formQuestions) || !act.formQuestions.length || act.formQuestions.some(q => !String(q.label || '').trim()) || new Set(act.formQuestions.map(q => q.label.trim())).size !== act.formQuestions.length)) throw new Error('แบบฟอร์มต้องมีคำถามที่ไม่ว่างและชื่อคำถามไม่ซ้ำกัน');
+        if (act.type === 'form') {
+          if (!Array.isArray(act.formQuestions) || !act.formQuestions.length) {
+            throw new Error('แบบฟอร์มต้องมีคำถามอย่างน้อย 1 ข้อ สำหรับ ' + act.title);
+          }
+          const normalizedQuestions = act.formQuestions.map((q, qIdx) => {
+            const rawMin = q && q.scaleMin !== undefined && q.scaleMin !== '' ? Number(q.scaleMin) : 1;
+            const rawMax = q && q.scaleMax !== undefined && q.scaleMax !== '' ? Number(q.scaleMax) : 5;
+            if (q && q.type === 'scale') {
+              if (!Number.isInteger(rawMin) || !Number.isInteger(rawMax) || rawMin >= rawMax || (rawMax - rawMin) > 10) {
+                throw new Error('ช่วงคะแนนแบบสเกลไม่ถูกต้องสำหรับ ' + (q.label || act.title));
+              }
+            }
+            return DE06.form.normalizeQuestion(q, qIdx);
+          });
+          if (normalizedQuestions.some(q => !q.label)) {
+            throw new Error('แบบฟอร์มต้องระบุชื่อคำถามและหัวข้อส่วนแบ่งหน้าให้ครบสำหรับ ' + act.title);
+          }
+          const realQuestions = normalizedQuestions.filter(q => q.type !== 'section');
+          if (!realQuestions.length) {
+            throw new Error('แบบฟอร์มต้องมีคำถามอย่างน้อย 1 ข้อ สำหรับ ' + act.title);
+          }
+          if (new Set(realQuestions.map(q => q.label)).size !== realQuestions.length) {
+            throw new Error('แบบฟอร์มต้องมีคำถามที่ไม่ว่างและชื่อคำถามไม่ซ้ำกัน');
+          }
+          realQuestions.forEach(q => {
+            if (['radio', 'checkbox', 'select'].includes(q.type) && (!Array.isArray(q.options) || q.options.length === 0)) {
+              throw new Error('คำถามแบบตัวเลือกต้องมีตัวเลือกอย่างน้อย 1 ข้อ สำหรับ ' + q.label);
+            }
+          });
+          const maxRespRaw = act.formMaxResponsesPerStudent;
+          const maxResp = maxRespRaw === '' || maxRespRaw === null || maxRespRaw === undefined ? 1 : Number(maxRespRaw);
+          if (!Number.isInteger(maxResp) || maxResp < 0) {
+            throw new Error('จำนวนครั้งที่ส่งแบบฟอร์มต้องเป็นจำนวนเต็มตั้งแต่ 0 ขึ้นไป สำหรับ ' + act.title);
+          }
+          act.formQuestions = normalizedQuestions;
+          act.formMaxResponsesPerStudent = maxResp;
+          act.formAllowEditResponse = !!act.formAllowEditResponse;
+          act.formConfirmationMsg = String(act.formConfirmationMsg || '').trim();
+        }
         if (act.type === 'checkin') {
           const latStr = String(act.checkinLat ?? '').trim();
           const lngStr = String(act.checkinLng ?? '').trim();
@@ -2631,7 +3228,8 @@
       });
       appConfig = { ...appConfig, ...newConfig };
       activitySnapshot.forEach((snap, idx) => {
-        if (appActivities[idx] && appActivities[idx].id === snap.id && snap.type === 'checkin') {
+        if (!appActivities[idx] || appActivities[idx].id !== snap.id) return;
+        if (snap.type === 'checkin') {
           appActivities[idx].checkinLat = snap.checkinLat;
           appActivities[idx].checkinLng = snap.checkinLng;
           appActivities[idx].checkinRadius = snap.checkinRadius;
@@ -2639,6 +3237,11 @@
           appActivities[idx].checkinStart = snap.checkinStart;
           appActivities[idx].checkinLateAfter = snap.checkinLateAfter;
           appActivities[idx].checkinPlaceName = snap.checkinPlaceName;
+        } else if (snap.type === 'form') {
+          appActivities[idx].formQuestions = snap.formQuestions;
+          appActivities[idx].formMaxResponsesPerStudent = snap.formMaxResponsesPerStudent;
+          appActivities[idx].formAllowEditResponse = snap.formAllowEditResponse;
+          appActivities[idx].formConfirmationMsg = snap.formConfirmationMsg;
         }
       });
       loadedConfigDocument = DE06.fingerprint(appConfig);
@@ -2650,11 +3253,251 @@
       hasUnsavedActivityChanges = false;
       showGlobalToast('บันทึกการตั้งค่าและกิจกรรมทั้งหมดสำเร็จเรียบร้อย!', 'success');
       document.getElementById('activitySaveStatus').textContent = 'บันทึกกิจกรรมเรียบร้อยแล้ว';
+      renderActivitiesList();
       populateActivityDropdowns();
+      updateMasterSheetLink();
 
     } catch (err) {
       console.error(err);
       showGlobalToast(' เกิดข้อผิดพลาดในการบันทึก: ' + err.message, 'error');
+    }
+  }
+
+  // =============================================
+  //  Phase 3: Master Google Sheets Multi-Tab Sync
+  // =============================================
+  function updateMasterSheetLink() {
+    const input = document.getElementById('cfg_masterSheetUrl');
+    const link = document.getElementById('btnOpenMasterSheet');
+    if (!link) return;
+    const raw = (input ? input.value : (appConfig.MASTER_SHEET_URL || '')).trim();
+    const safe = raw ? DE06.safeUrl(raw) : '';
+    if (safe) {
+      link.href = safe;
+      link.hidden = false;
+    } else {
+      link.removeAttribute('href');
+      link.hidden = true;
+    }
+  }
+
+  function updateSheetSyncButtons(selectedId) {
+    const syncBtn = document.getElementById('btnSyncSheetTab');
+    const openLink = document.getElementById('btnOpenSheetTab');
+    if (!syncBtn || !openLink) return;
+    if (!selectedId) {
+      syncBtn.hidden = true;
+      openLink.hidden = true;
+      return;
+    }
+    syncBtn.hidden = false;
+    let url = '';
+    if (selectedId === '__bookings__' || selectedId === '__inquiries__') {
+      const tabInfo = appConfig.SHEET_TABS && appConfig.SHEET_TABS[selectedId];
+      url = (tabInfo && tabInfo.sheetUrl) || appConfig.MASTER_SHEET_URL || '';
+    } else {
+      const act = appActivities.find(a => a.id === selectedId);
+      url = (act && act.sheetUrl) || appConfig.MASTER_SHEET_URL || '';
+    }
+    const safe = url ? DE06.safeUrl(url) : '';
+    if (safe) {
+      openLink.href = safe;
+      openLink.hidden = false;
+    } else {
+      openLink.removeAttribute('href');
+      openLink.hidden = true;
+    }
+  }
+
+  async function syncCurrentResponseToSheet() {
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    const selectedId = document.getElementById('responseActivitySelect')?.value || '';
+    if (!selectedId) return showGlobalToast('กรุณาเลือกข้อมูลหรือกิจกรรมก่อนซิงค์', 'error');
+
+    const syncBtn = document.getElementById('btnSyncSheetTab');
+    const statusEl = document.getElementById('sheetSyncStatus');
+    let tabName = '';
+    let headers = [];
+    let rows = [];
+
+    if (selectedId === '__bookings__') {
+      if (!bookingsComplete) return showGlobalToast('กรุณารอให้ข้อมูลการจองโหลดครบก่อนซิงค์', 'error');
+      const built = buildBookingExportRows();
+      tabName = 'การจองเสื้อช็อป';
+      headers = built.headers;
+      rows = built.rows;
+    } else if (selectedId === '__inquiries__') {
+      tabName = 'ข้อความสอบถาม';
+      headers = ['วัน-เวลา', 'รหัสนักศึกษา', 'ชื่อ-สกุล', 'หัวข้อ', 'ข้อความ', 'ติดต่อ', 'สถานะ'];
+      rows = allInquiriesList.map(inq => [
+        inq.createdAtStr || '',
+        inq.studentId || '',
+        inq.studentName || '',
+        inq.topic || 'สอบถามทั่วไป',
+        inq.message || '',
+        inq.contact || '',
+        inq.status === 'resolved' ? 'ตอบแล้ว' : 'รอดำเนินการ'
+      ]);
+    } else {
+      const act = appActivities.find(a => a.id === selectedId);
+      if (!act) return showGlobalToast('ไม่พบข้อมูลกิจกรรมที่เลือก', 'error');
+      tabName = DE06.sheets.sanitizeTabName(act.sheetTabName || act.title || act.id);
+      headers = Array.isArray(currentLoadedResponses.headers) ? currentLoadedResponses.headers : [];
+      rows = Array.isArray(currentLoadedResponses.data) ? currentLoadedResponses.data : [];
+      if (!headers.length) return showGlobalToast('กรุณารอโหลดผลตอบกลับให้เสร็จก่อนซิงค์', 'error');
+    }
+
+    if (syncBtn) syncBtn.disabled = true;
+    if (statusEl) statusEl.textContent = 'กำลังซิงค์ข้อมูลไปยัง Google Sheets...';
+    showGlobalToast('กำลังซิงค์ข้อมูลไปยัง Google Sheets...', 'loading');
+
+    try {
+      const res = await DE06.sheets.syncTab(API_URL, 'replaceActivitySheet', {
+        activityId: selectedId,
+        tabName: DE06.sheets.sanitizeTabName(tabName),
+        headers,
+        rows
+      });
+      if (!res || (!res.ok && !res.success)) {
+        throw new Error((res && res.message) || 'Google Apps Script ไม่ตอบสนองหรือยังไม่ได้ติดตั้งโค้ดซิงค์แท็บ');
+      }
+
+      const returnedUrl = DE06.safeUrl(res.sheetUrl || '');
+      if (selectedId === '__bookings__' || selectedId === '__inquiries__') {
+        const nextTabs = { ...(appConfig.SHEET_TABS || {}), [selectedId]: { tabName: res.tabName || tabName, gid: res.gid ?? null, sheetUrl: returnedUrl } };
+        appConfig.SHEET_TABS = nextTabs;
+        try {
+          await db.collection('config').doc('main').set({ SHEET_TABS: nextTabs }, { merge: true });
+          const cfgSnap = await db.collection('config').doc('main').get();
+          if (cfgSnap.exists) loadedConfigDocument = DE06.fingerprint(cfgSnap.data());
+        } catch (errCfg) {
+          console.warn('Save sheet tab metadata notice:', errCfg.message);
+        }
+      } else {
+        const act = appActivities.find(a => a.id === selectedId);
+        if (act) {
+          act.sheetTabName = res.tabName || tabName;
+          if (res.gid !== undefined) act.sheetGid = res.gid;
+          if (returnedUrl) act.sheetUrl = returnedUrl;
+          try {
+            await db.collection('activities').doc(act.id).set({
+              sheetTabName: act.sheetTabName,
+              sheetGid: act.sheetGid ?? null,
+              sheetUrl: act.sheetUrl || ''
+            }, { merge: true });
+            const actSnap = await db.collection('activities').doc(act.id).get();
+            if (actSnap.exists) loadedActivityDocuments.set(act.id, DE06.fingerprint(actSnap.data()));
+          } catch (errAct) {
+            console.warn('Save activity sheet metadata notice:', errAct.message);
+          }
+        }
+      }
+
+      updateSheetSyncButtons(selectedId);
+      const countText = `ซิงค์แท็บ "${res.tabName || tabName}" สำเร็จ ${rows.length} แถว`;
+      if (statusEl) statusEl.textContent = countText;
+      showGlobalToast(countText, 'success');
+      recordAuditLog('ซิงค์ Google Sheets', countText);
+    } catch (err) {
+      console.error(err);
+      const errMsg = 'ซิงค์ Google Sheets ไม่สำเร็จ: ' + (err && err.message ? err.message : 'เกิดข้อผิดพลาด');
+      if (statusEl) statusEl.textContent = errMsg;
+      showGlobalToast(errMsg, 'error');
+    } finally {
+      if (syncBtn) syncBtn.disabled = false;
+    }
+  }
+
+  // =============================================
+  //  Phase 4: Web Push Notification Sender
+  // =============================================
+  async function loadPushSubscriberCount() {
+    if (!isAdminAuthenticated) return;
+    const countEl = document.getElementById('pushSubCount');
+    if (!countEl) return;
+    countEl.textContent = 'กำลังตรวจสอบจำนวนอุปกรณ์ที่รับแจ้งเตือน...';
+
+    const endpoints = new Set();
+    try {
+      const snap = await DE06.allDocuments(db.collection('push_subscriptions'));
+      snap.forEach(doc => {
+        const d = doc.data() || {};
+        if (d.endpoint) endpoints.add(String(d.endpoint));
+      });
+    } catch (errPrimary) {
+      if (!isPermissionError(errPrimary)) console.warn('Push subscriptions read notice:', errPrimary.message);
+    }
+    try {
+      const fbSnap = await DE06.allDocuments(db.collection('dynamic_submissions').where('formType', '==', 'push_subscription'));
+      fbSnap.forEach(doc => {
+        const d = doc.data() || {};
+        if (d.endpoint) endpoints.add(String(d.endpoint));
+      });
+    } catch (errFb) {
+      if (!isPermissionError(errFb)) console.warn('Push subscriptions fallback notice:', errFb.message);
+    }
+    countEl.textContent = `มีอุปกรณ์ที่เปิดรับแจ้งเตือน ${endpoints.size} เครื่อง`;
+  }
+
+  function resolvePushTargetUrl(targetVal) {
+    const base = 'https://de06.space/';
+    if (!targetVal) return base + 'index.html';
+    if (targetVal === 'booking-section') return base + 'booking.html';
+    if (targetVal.startsWith('dynamic-')) {
+      const actId = targetVal.slice('dynamic-'.length);
+      return base + 'activity.html?id=' + encodeURIComponent(actId);
+    }
+    return base + 'index.html';
+  }
+
+  async function sendPushNotification() {
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    const workerRaw = (document.getElementById('cfg_pushWorkerUrl')?.value || appConfig.PUSH_WORKER_URL || '').trim();
+    const workerUrl = workerRaw ? DE06.safeUrl(workerRaw).replace(/\/+$/, '') : '';
+    const title = (document.getElementById('push_title')?.value || '').trim();
+    const body = (document.getElementById('push_body')?.value || '').trim();
+    const targetVal = document.getElementById('push_target')?.value || '';
+    const secret = (document.getElementById('push_secret')?.value || '').trim();
+    const statusEl = document.getElementById('pushSendStatus');
+    const sendBtn = document.getElementById('btnSendPush');
+
+    if (!workerUrl) return showGlobalToast('กรุณาระบุ Push Worker URL ในแท็บตั้งค่าระบบก่อนส่ง', 'error');
+    if (!title) return showGlobalToast('กรุณาระบุหัวข้อแจ้งเตือน', 'error');
+    if (!body) return showGlobalToast('กรุณาระบุข้อความแจ้งเตือน', 'error');
+    if (!secret) return showGlobalToast('กรุณาระบุรหัสส่งแจ้งเตือน', 'error');
+
+    DE06.session.setItem('de06_push_secret', secret);
+    const targetUrl = resolvePushTargetUrl(targetVal);
+
+    if (sendBtn) sendBtn.disabled = true;
+    if (statusEl) statusEl.textContent = 'กำลังส่งแจ้งเตือนเข้าโทรศัพท์...';
+    showGlobalToast('กำลังส่งแจ้งเตือนเข้าโทรศัพท์...', 'loading');
+
+    try {
+      const res = await fetch(workerUrl + '/send', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Push-Secret': secret
+        },
+        body: JSON.stringify({ title, body, url: targetUrl })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error(data.message || ('ส่งไม่สำเร็จ รหัสสถานะ ' + res.status));
+      }
+      const summary = `ส่งแจ้งเตือนสำเร็จ ${data.sent || 0} เครื่อง · ล้มเหลว ${data.failed || 0} เครื่อง · ล้างอุปกรณ์หมดอายุ ${data.pruned || 0} เครื่อง`;
+      if (statusEl) statusEl.textContent = summary;
+      showGlobalToast('ส่งแจ้งเตือนเข้าโทรศัพท์เรียบร้อย', 'success');
+      recordAuditLog('ส่งแจ้งเตือนเข้าโทรศัพท์', title + ' · ' + summary);
+      loadPushSubscriberCount();
+    } catch (err) {
+      console.error(err);
+      const errText = 'ส่งแจ้งเตือนไม่สำเร็จ: ' + (err && err.message ? err.message : 'ไม่สามารถเชื่อมต่อ Push Worker ได้');
+      if (statusEl) statusEl.textContent = errText;
+      showGlobalToast(errText, 'error');
+    } finally {
+      if (sendBtn) sendBtn.disabled = false;
     }
   }
 
@@ -2670,21 +3513,16 @@
   }
 
   function isPermissionError(err) {
+    if (typeof DE06 !== 'undefined' && typeof DE06.isPermissionError === 'function') return DE06.isPermissionError(err);
     return !!(err && (err.code === 'permission-denied' || (err.message && /permissions|permission-denied/i.test(err.message))));
   }
 
   function escapeHtml(str) {
-    if (!str) return '';
-    return str.toString()
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+    return DE06.escape(str);
   }
 
   // =============================================
-  // ️ Admin Access Tracking & Logs (Permission-Safe)
+  //  Admin Access Tracking & Logs
   // =============================================
   function getDeviceInfo() {
     const ua = navigator.userAgent;
@@ -2736,26 +3574,20 @@
   }
 
   async function fetchClientIP() {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 3500);
-      const res = await fetch('https://api.ipify.org?format=json', { signal: controller.signal });
-      clearTimeout(timeoutId);
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.ip) return data.ip;
-      }
-    } catch (e) {}
+    for (const url of ['https://api.ipify.org?format=json', 'https://api64.ipify.org?format=json']) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 3500);
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ip) return data.ip;
+        }
+      } catch (e) {}
+    }
 
-    try {
-      const res2 = await fetch('https://api64.ipify.org?format=json');
-      if (res2.ok) {
-        const data2 = await res2.json();
-        if (data2 && data2.ip) return data2.ip;
-      }
-    } catch (e2) {}
-
-    return 'ไม่สามารถระบุ IP ได้ (บล็อก/ออฟไลน์)';
+    return 'ไม่สามารถระบุ IP ได้';
   }
 
   async function recordAdminAccessLog(status = 'success') {
@@ -2891,7 +3723,7 @@
             <td style="padding: 0.75rem 0.875rem; text-align: center; color: #64748b;">${idx + 1}</td>
             <td style="padding: 0.75rem 0.875rem; font-weight: 400; color: #1e293b; white-space: nowrap;">${escapeHtml(timeStr)}</td>
             <td style="padding: 0.75rem 0.875rem; white-space: nowrap;">
-              <div style="font-weight:700; color:var(--main-blue);">${escapeHtml(inq.studentName || 'นักศึกษา')}</div>
+              <div style="font-weight:600; color:var(--main-blue);">${escapeHtml(inq.studentName || 'นักศึกษา')}</div>
               <div style="font-size:0.75rem; color:#64748b;">${escapeHtml(inq.studentId || '-')}</div>
             </td>
             <td style="padding: 0.75rem 0.875rem; font-weight: 400; color: #334155;">${escapeHtml(inq.topic || 'สอบถามทั่วไป')}</td>
@@ -2915,7 +3747,7 @@
       container.innerHTML = `
         <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem; background: white; border-radius: 0.75rem; overflow: hidden; border: 1px solid #e2e8f0;">
           <thead>
-            <tr style="background: #f8fafc; color: #475569; font-weight: 700; border-bottom: 0.125rem solid #e2e8f0;">
+            <tr style="background: #f8fafc; color: #475569; font-weight: 600; border-bottom: 0.125rem solid #e2e8f0;">
               <th style="padding: 0.75rem 0.875rem; text-align: center; width: 2.5rem;">ลำดับ</th>
               <th style="padding: 0.75rem 0.875rem; width: 8.75rem;">วัน-เวลา</th>
               <th style="padding: 0.75rem 0.875rem; width: 10rem;">ผู้สอบถาม</th>
@@ -2939,13 +3771,7 @@
   }
 
   async function setInquiryStatus(...args) {
-    if (args[0] && typeof args[0].preventDefault === 'function') args[0].preventDefault();
-    const identity = currentAdminId;
-    if (!isAdminAuthenticated) return;
-    if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
-    const key = 'admin:write:setInquiryStatus:' + identity + ':' + args.filter(a => typeof a === 'string').join(':');
-    if (!DE06.lock(key)) return;
-    try { return await perform_setInquiryStatus(...args); } finally { DE06.unlock(key); DE06.invalidate('admin:'); }
+    return runAdminWrite('setInquiryStatus', perform_setInquiryStatus, args);
   }
   async function perform_setInquiryStatus(docId, newStatus) {
     if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
@@ -2973,13 +3799,7 @@
   }
 
   async function deleteInquiry(...args) {
-    if (args[0] && typeof args[0].preventDefault === 'function') args[0].preventDefault();
-    const identity = currentAdminId;
-    if (!isAdminAuthenticated) return;
-    if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
-    const key = 'admin:write:deleteInquiry:' + identity + ':' + args.filter(a => typeof a === 'string').join(':');
-    if (!DE06.lock(key)) return;
-    try { return await perform_deleteInquiry(...args); } finally { DE06.unlock(key); DE06.invalidate('admin:'); }
+    return runAdminWrite('deleteInquiry', perform_deleteInquiry, args);
   }
   async function perform_deleteInquiry(docId) {
     if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
@@ -3085,13 +3905,7 @@
   }
 
   async function addStudentAdmin(...args) {
-    if (args[0] && typeof args[0].preventDefault === 'function') args[0].preventDefault();
-    const identity = currentAdminId;
-    if (!isAdminAuthenticated) return;
-    if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
-    const key = 'admin:write:addStudentAdmin:' + identity + ':' + args.filter(a => typeof a === 'string').join(':');
-    if (!DE06.lock(key)) return;
-    try { return await perform_addStudentAdmin(...args); } finally { DE06.unlock(key); DE06.invalidate('admin:'); }
+    return runAdminWrite('addStudentAdmin', perform_addStudentAdmin, args);
   }
   async function perform_addStudentAdmin() {
     if (currentAdminRole !== 'master') {
@@ -3154,13 +3968,7 @@
   }
 
   async function removeStudentAdmin(...args) {
-    if (args[0] && typeof args[0].preventDefault === 'function') args[0].preventDefault();
-    const identity = currentAdminId;
-    if (!isAdminAuthenticated) return;
-    if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
-    const key = 'admin:write:removeStudentAdmin:' + identity + ':' + args.filter(a => typeof a === 'string').join(':');
-    if (!DE06.lock(key)) return;
-    try { return await perform_removeStudentAdmin(...args); } finally { DE06.unlock(key); DE06.invalidate('admin:'); }
+    return runAdminWrite('removeStudentAdmin', perform_removeStudentAdmin, args);
   }
   async function perform_removeStudentAdmin(studentId) {
     if (currentAdminRole !== 'master') {
@@ -3213,7 +4021,7 @@
       rows += `
         <tr style="border-bottom: 1px solid #e2e8f0;">
           <td style="padding: 0.75rem 0.875rem; text-align: center; color: #64748b;">${idx + 1}</td>
-          <td style="padding: 0.75rem 0.875rem; font-weight: 700; color: var(--main-blue); white-space: nowrap;">${escapeHtml(admin.studentId)}</td>
+          <td style="padding: 0.75rem 0.875rem; font-weight: 600; color: var(--main-blue); white-space: nowrap;">${escapeHtml(admin.studentId)}</td>
           <td style="padding: 0.75rem 0.875rem; font-weight: 400; color: #1e293b;">${escapeHtml(admin.name)}</td>
           <td style="padding: 0.75rem 0.875rem; color: #64748b; font-size: 0.8125rem; white-space: nowrap;">${escapeHtml(admin.addedAt || '-')}</td>
           <td style="padding: 0.75rem 0.875rem; color: #64748b; font-size: 0.8125rem;">${escapeHtml(admin.addedBy || 'แอดมินหลัก')}</td>
@@ -3228,7 +4036,7 @@
       <div style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem; background: white; border-radius: 0.75rem; overflow: hidden; border: 1px solid #e2e8f0;">
           <thead>
-            <tr style="background: #f8fafc; color: #475569; font-weight: 700; border-bottom: 0.125rem solid #e2e8f0;">
+            <tr style="background: #f8fafc; color: #475569; font-weight: 600; border-bottom: 0.125rem solid #e2e8f0;">
               <th style="padding: 0.75rem 0.875rem; text-align: center; width: 3.125rem;">ลำดับ</th>
               <th style="padding: 0.75rem 0.875rem; width: 10rem;">รหัสนักศึกษา</th>
               <th style="padding: 0.75rem 0.875rem;">ชื่อ-สกุล</th>
@@ -3318,15 +4126,15 @@
     let rows = '';
     allLogs.forEach((log, idx) => {
       const roleBadge = log.role === 'master' ?
-        '<span style="background:#eff6ff; color:#1d4ed8; padding:0.1875rem 0.5rem; border-radius:0.375rem; font-size:0.75rem; font-weight:700;">แอดมินหลัก</span>' :
-        '<span style="background:#f0fdf4; color:#15803d; padding:0.1875rem 0.5rem; border-radius:0.375rem; font-size:0.75rem; font-weight:700;">นักศึกษาผู้ดูแล</span>';
+        '<span style="background:#eff6ff; color:#1d4ed8; padding:0.1875rem 0.5rem; border-radius:0.375rem; font-size:0.75rem; font-weight:600;">แอดมินหลัก</span>' :
+        '<span style="background:#f0fdf4; color:#15803d; padding:0.1875rem 0.5rem; border-radius:0.375rem; font-size:0.75rem; font-weight:600;">นักศึกษาผู้ดูแล</span>';
 
       rows += `
         <tr style="border-bottom: 1px solid #e2e8f0;">
           <td style="padding: 0.75rem 0.875rem; text-align: center; color: #64748b;">${idx + 1}</td>
           <td style="padding: 0.75rem 0.875rem; font-weight: 400; color: #1e293b; white-space: nowrap;">${escapeHtml(log.formattedTime || '-')}</td>
           <td style="padding: 0.75rem 0.875rem;">
-            <div style="font-weight:700; color:var(--main-blue);">${escapeHtml(log.adminName || 'ไม่ระบุ')}</div>
+            <div style="font-weight:600; color:var(--main-blue);">${escapeHtml(log.adminName || 'ไม่ระบุ')}</div>
             <div style="font-size:0.75rem; color:#64748b;">${escapeHtml(log.adminId || '')}</div>
           </td>
           <td style="padding: 0.75rem 0.875rem; text-align: center;">${roleBadge}</td>
@@ -3342,7 +4150,7 @@
       <div style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem; background: white; border-radius: 0.75rem; overflow: hidden; border: 1px solid #e2e8f0;">
           <thead>
-            <tr style="background: #f8fafc; color: #475569; font-weight: 700; border-bottom: 0.125rem solid #e2e8f0;">
+            <tr style="background: #f8fafc; color: #475569; font-weight: 600; border-bottom: 0.125rem solid #e2e8f0;">
               <th style="padding: 0.75rem 0.875rem; text-align: center; width: 3.125rem;">ลำดับ</th>
               <th style="padding: 0.75rem 0.875rem; width: 10.625rem;">วัน-เวลา</th>
               <th style="padding: 0.75rem 0.875rem; width: 11.25rem;">ผู้ทำรายการ</th>
@@ -3458,7 +4266,7 @@
     container.innerHTML = `
       <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem; background: white; border-radius: 0.75rem; overflow: hidden; border: 1px solid #e2e8f0;">
         <thead>
-          <tr style="background: #f8fafc; color: #475569; font-weight: 700; border-bottom: 0.125rem solid #e2e8f0;">
+          <tr style="background: #f8fafc; color: #475569; font-weight: 600; border-bottom: 0.125rem solid #e2e8f0;">
             <th style="padding: 0.75rem 0.875rem; text-align: center; width: 3.125rem;">ลำดับ</th>
             <th style="padding: 0.75rem 0.875rem; width: 11.25rem;">วัน-เวลา</th>
             <th style="padding: 0.75rem 0.875rem; width: 9.375rem;">IP Address</th>

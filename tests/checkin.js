@@ -140,29 +140,33 @@ assert.strictEqual(geo.parse(''), null);
 assert.strictEqual(geo.parse(null), null);
 assert.strictEqual(geo.parse(undefined), null);
 
-// 4. parseTime()
+// 4. parseTime() — enforces +07:00 Bangkok timezone on naive datetime-local strings
 const isoMs = geo.parseTime('2026-09-12T09:00:00+07:00');
 assert.strictEqual(isoMs, Date.parse('2026-09-12T09:00:00+07:00'));
 const localMs = geo.parseTime('2026-09-12T09:00');
-assert(Number.isFinite(localMs) && localMs > 0);
+assert.strictEqual(localMs, Date.parse('2026-09-12T09:00:00+07:00'), 'Naive datetime-local must parse as +07:00 Bangkok time');
+assert.strictEqual(geo.parseTime('2026-09-12 09:00:30'), Date.parse('2026-09-12T09:00:30+07:00'));
+assert.strictEqual(geo.parseTime('2026-09-12'), Date.parse('2026-09-12T00:00:00+07:00'));
+assert.strictEqual(geo.parseTime('2026-09-12T02:00:00Z'), Date.parse('2026-09-12T09:00:00+07:00'));
 assert.strictEqual(geo.parseTime(''), null);
 assert.strictEqual(geo.parseTime('   '), null);
 assert.strictEqual(geo.parseTime('invalid-date'), null);
 assert.strictEqual(geo.parseTime(null), null);
 assert.strictEqual(geo.parseTime(undefined), null);
 
-// Verify iOS Safari '-' to '/' fallback path when native Date.parse rejects dashed format
+// Verify iOS Safari fallback when native Date.parse rejects dashed ISO format (still locks +07:00 via Date.UTC)
 const safariGeo = loadGeo({
   Date: {
     parse(str) {
       if (str.includes('-')) return NaN;
       return Date.parse(str);
     },
+    UTC: Date.UTC,
     now: Date.now
   }
 });
 const safariParsed = safariGeo.parseTime('2026-09-12T09:00:00.000');
-assert.strictEqual(safariParsed, Date.parse('2026/09/12 09:00:00'));
+assert.strictEqual(safariParsed, Date.parse('2026-09-12T09:00:00+07:00'));
 
 // 5. status() & window()
 const start = '2026-09-12T08:00:00+07:00';
@@ -239,5 +243,50 @@ assert.strictEqual(geo.status(null, tLate), 'ontime');
     try { await compress(bad, 800, 0.7); } catch { failed = true; }
     assert.strictEqual(failed, true, 'Expected compress to reject ' + bad.name);
   }
-  console.log('Check-in geo & compress unit tests: valid, distance, parse (including /maps/search/), parseTime (with Safari fallback), status, window, and compress MIME passed.');
+
+  // 7. DE06.time monotonic server time anchor (immune to client Date.now() spoofing & fail-closed on HEAD failure)
+  let fakePerf = 1000;
+  let fakeClientDate = Date.parse('2026-09-12T08:00:00+07:00');
+  const serverBaseMs = Date.parse('2026-09-12T08:00:00+07:00');
+  let fetchMode = 'ok';
+  const timeCtx = vm.createContext({
+    console, Math, Number, String, Array, Object, Map, Set, Promise, setTimeout, clearTimeout, AbortController,
+    Date: { now: () => fakeClientDate, parse: Date.parse, UTC: Date.UTC },
+    performance: { now: () => fakePerf },
+    location: { protocol: 'https:', pathname: '/activity.html' },
+    fetch: async (_url, opts) => {
+      assert.strictEqual(opts.method, 'HEAD');
+      fakePerf += 100; // 100ms RTT -> +50ms compensation
+      if (fetchMode === 'fail') throw new Error('offline');
+      if (fetchMode === 'no-date') return { headers: { get: () => null } };
+      return { headers: { get: h => h.toLowerCase() === 'date' ? new Date(serverBaseMs).toUTCString() : null } };
+    }
+  });
+  vm.runInContext(runtimeCode, timeCtx, { filename: 'js/runtime.js' });
+  const synced = await timeCtx.DE06.time.ready();
+  assert.strictEqual(synced, true);
+  assert.strictEqual(timeCtx.DE06.time.isSynced(), true);
+  assert.strictEqual(timeCtx.DE06.time.now(), serverBaseMs + 50, 'Must include RTT/2 compensation');
+
+  // Spoof client clock +3 hours forward and -3 hours backward -> DE06.time.now() must NOT move!
+  fakeClientDate += 3 * 3600 * 1000;
+  assert.strictEqual(timeCtx.DE06.time.now(), serverBaseMs + 50, 'Client clock jump +3h must not move DE06.time.now()');
+  fakeClientDate -= 6 * 3600 * 1000;
+  assert.strictEqual(timeCtx.DE06.time.now(), serverBaseMs + 50, 'Client clock jump -3h must not move DE06.time.now()');
+
+  // Advancing monotonic performance.now() by 5000ms moves server time by exactly 5000ms
+  fakePerf += 5000;
+  assert.strictEqual(timeCtx.DE06.time.now(), serverBaseMs + 5050);
+
+  // Failed HEAD sync -> fail-closed (isSynced() === false)
+  fetchMode = 'fail';
+  assert.strictEqual(await timeCtx.DE06.time.sync(), false);
+  assert.strictEqual(timeCtx.DE06.time.isSynced(), false);
+
+  // Missing Date header -> fail-closed
+  fetchMode = 'no-date';
+  assert.strictEqual(await timeCtx.DE06.time.sync(), false);
+  assert.strictEqual(timeCtx.DE06.time.isSynced(), false);
+
+  console.log('Check-in geo, +07:00 parseTime, DE06.time monotonic server clock & compress unit tests passed.');
 })().catch(err => { console.error(err); process.exitCode = 1; });

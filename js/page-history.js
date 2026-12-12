@@ -1,0 +1,199 @@
+// =============================================
+//  Student Usage History Page
+// =============================================
+var usageHistory = { request: 0, rows: [], visible: 20 };
+
+function historyText(value) {
+  return escapeHtml(stripEmojis(value == null ? '' : String(value)));
+}
+
+function historyDate(value) {
+  if (!value) return 0;
+  if (typeof value.toMillis === 'function') return value.toMillis();
+  if (typeof value === 'object' && typeof value.seconds === 'number') return value.seconds * 1000;
+  if (typeof value === 'string') {
+    var thai = value.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[\s,]+(?:เวลา\s*)?(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (thai) {
+      var year = Number(thai[3]);
+      if (year > 2400) year -= 543;
+      return Date.parse(year + '-' + thai[2].padStart(2, '0') + '-' + thai[1].padStart(2, '0') + 'T' + (thai[4] || '00').padStart(2, '0') + ':' + (thai[5] || '00') + ':' + (thai[6] || '00') + '+07:00') || 0;
+    }
+  }
+  return new Date(value).getTime() || 0;
+}
+
+function historyTime(value) {
+  var time = historyDate(value);
+  return time ? new Date(time).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' }) + ' น.' : 'ไม่ระบุวันเวลา';
+}
+
+function historyUrl(value) {
+  if (typeof value !== 'string') return '';
+  if (/^data:image\/(?:jpeg|png|webp|gif);base64,[a-z0-9+/=]+$/i.test(value)) return value;
+  try { var url = new URL(value); return url.protocol === 'https:' ? url.href : ''; } catch (e) { return ''; }
+}
+
+function historyAttachment(slip, index, fallbackTime) {
+  if (!slip) return '';
+  if (typeof slip === 'string') slip = { url: slip };
+  var image = historyUrl(slip.imageUrl || slip.url);
+  var file = historyUrl(slip.fileUrl || slip.url || slip.imageUrl);
+  var label = 'สลิปที่ ' + (index + 1);
+  return '<div class="history-attachment"><p>' + label + ' · โอน ' + historyText(slip.transferDateTime || slip.transferTime || fallbackTime || 'ไม่ระบุวันเวลา') + '</p>' +
+    (image ? '<img loading="lazy" decoding="async" src="' + escapeHtml(image) + '" alt="' + label + '">' : '') +
+    (file && !file.startsWith('data:') ? '<a href="' + escapeHtml(file) + '" target="_blank" rel="noopener noreferrer">เปิดไฟล์สลิป</a>' : '') + '</div>';
+}
+
+function historyBooking(data, source) {
+  var slips = Array.isArray(data.slips) && data.slips.length ? data.slips :
+    Array.isArray(data.slipUrls) && data.slipUrls.length ? data.slipUrls :
+    (data.slipImageUrl || data.slipFileUrl || data.slipUrl ? [{ imageUrl: data.slipImageUrl || data.slipUrl, fileUrl: data.slipFileUrl || data.slipImageUrl || data.slipUrl }] : []);
+  var sizes = data.details || data;
+  var summary = data.summary || ['xs', 's', 'm', 'l', 'xl', 'xxl', 'custom', 'otherNum'].filter(function(key) { return Number(sizes[key]) > 0; }).map(function(key) {
+    var label = { xxl: '2XL', custom: sizes.customText || 'ไซส์พิเศษ', otherNum: data.other || 'ไซส์พิเศษ' }[key] || key.toUpperCase();
+    return label + ' ' + sizes[key] + ' ตัว';
+  }).join(', ') || 'ไม่ระบุไซส์';
+  var paid = data.paymentStatus === 'paid' || data.status === 'paid';
+  var money = function(value) { return value !== null && value !== '' && Number.isFinite(Number(value)) ? Number(value).toLocaleString('th-TH') + ' บาท' : 'ไม่ระบุยอด'; };
+  var body = '<p>ไซส์ที่จอง: ' + historyText(summary) + '</p><p>ยอดสั่งซื้อ: ' + money(data.totalPrice) + '</p>' +
+    '<p>สถานะ: ' + (paid ? 'ชำระเงินแล้ว' : 'รอชำระเงิน') + '</p><p>ยอดเงินที่บันทึกการชำระ: ' + money(data.paidAmount) + '</p>';
+  if (data.updatedAt) body += '<p>ปรับปรุงล่าสุด: ' + historyText(historyTime(data.updatedAt)) + '</p>';
+  body += slips.length ? '<details><summary>สลิปที่แนบ ' + slips.length + ' ใบ</summary>' + slips.map(function(s, i) { return historyAttachment(s, i, data.transferDateTime || data.transferTime); }).join('') + '</details>' : '<p>ยังไม่มีสลิปแนบ</p>';
+  if (source === 'bookings') body += '<button type="button" class="btn-secondary" onclick="goToReuploadSlips()">' + (slips.length ? 'จัดการสลิปชำระเงิน' : 'แนบสลิปชำระเงิน') + '</button>';
+  return { type: 'booking', title: 'จองเสื้อช็อป', time: historyDate(data.bookedAt || data.createdAt || data.updatedAt), timeLabel: data.bookedAt || data.createdAt ? 'จองเมื่อ' : 'บันทึกล่าสุด', body: body };
+}
+
+function historySubmission(data, source) {
+  var type = data.formType || ({ votes: 'vote', comments: 'comment', inquiries: 'inquiry' }[source]) || 'form';
+  var task = allTasks.find(function(t) { return t.id === data.activityId; });
+  var title = data.activityTitle || (task && task.title) || data.topic || 'กิจกรรมเดิม';
+  var body = '';
+  if (type === 'vote') body = '<p>ตัวเลือกที่โหวต: ' + historyText(data.optionText == null ? 'ไม่ระบุตัวเลือก' : data.optionText) + '</p>';
+  else if (type === 'comment' || type === 'inquiry') {
+    body = '<p class="history-answer">' + historyText(data.message) + '</p>';
+    var image = historyUrl(data.imageUrl);
+    if (image) body += '<details><summary>รูปภาพที่แนบ</summary><img loading="lazy" decoding="async" src="' + escapeHtml(image) + '" alt="รูปภาพประกอบความคิดเห็น"></details>';
+  } else {
+    var answers = data.formData && typeof data.formData === 'object' ? data.formData : {};
+    body = Object.keys(answers).map(function(q) { return '<div class="history-answer"><p>' + historyText(q) + '</p><p>คำตอบ: ' + historyText(Array.isArray(answers[q]) ? answers[q].join(', ') : answers[q]) + '</p></div>'; }).join('') || '<p>ไม่มีรายละเอียดคำตอบที่บันทึกไว้</p>';
+  }
+  return { type: type, title: ({ vote: 'โหวต', comment: 'แสดงความคิดเห็น', inquiry: 'ส่งคำสอบถาม', form: 'ตอบแบบสอบถาม', product_order: 'สั่งซื้อสินค้า' }[type] || 'ส่งข้อมูล') + ' · ' + title, time: historyDate(data.timestamp || data.createdAt || data.votedAt || data.submittedAt || data.formattedTime || data.createdAtStr), timeLabel: 'บันทึกเมื่อ', body: body };
+}
+
+function renderUsageHistory() {
+  var container = document.getElementById('booking-details-content');
+  var rows = usageHistory.rows;
+  container.innerHTML = rows.length ? '<ol class="history-list">' + rows.slice(0, usageHistory.visible).map(function(row) {
+    return '<li class="history-card"><h3>' + historyText(row.title) + '</h3><p class="history-time">' + row.timeLabel + ' ' + historyText(historyTime(row.time)) + '</p>' + row.body + '</li>';
+  }).join('') + '</ol>' : '<div class="empty-state-box">ยังไม่มีประวัติการใช้งาน</div>';
+  usageHistory.rendered = Math.min(rows.length, usageHistory.visible);
+  if (rows.length > usageHistory.visible) {
+    var more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'btn-secondary';
+    more.textContent = 'แสดงรายการเพิ่มเติม';
+    more.onclick = appendUsageHistory;
+    container.appendChild(more);
+  }
+}
+
+function appendUsageHistory() {
+  var container = document.getElementById('booking-details-content');
+  var list = container.querySelector('.history-list');
+  var more = container.querySelector('button.btn-secondary');
+  usageHistory.visible += 20;
+  if (list) {
+    list.insertAdjacentHTML('beforeend', usageHistory.rows.slice(usageHistory.rendered, usageHistory.visible).map(function(row) {
+      return '<li class="history-card"><h3>' + historyText(row.title) + '</h3><p class="history-time">' + row.timeLabel + ' ' + historyText(historyTime(row.time)) + '</p>' + row.body + '</li>';
+    }).join(''));
+  }
+  usageHistory.rendered = Math.min(usageHistory.rows.length, usageHistory.visible);
+  if (more && usageHistory.visible >= usageHistory.rows.length) more.remove();
+}
+
+async function loadUsageHistory() {
+  var identity = currentStudentId;
+  if (typeof DE06 !== 'undefined') {
+    return DE06.request('student:history:' + identity, function() {
+      if (identity === currentStudentId) return readUsageHistory();
+    });
+  }
+  return readUsageHistory();
+}
+
+async function readUsageHistory() {
+  if (!currentStudentId) return;
+  var studentId = currentStudentId;
+  var request = ++usageHistory.request;
+  usageHistory.rows = [];
+  usageHistory.visible = 20;
+  var container = document.getElementById('booking-details-content');
+  var status = document.getElementById('history-status');
+  status.textContent = 'กำลังโหลดประวัติการใช้งาน';
+  container.setAttribute('aria-busy', 'true');
+  container.innerHTML = '<div class="history-list" aria-hidden="true">' + Array.from({ length: 3 }, function() {
+    return '<div class="history-card"><div class="skeleton-line"></div><div class="skeleton-line"></div><div class="skeleton-line"></div></div>';
+  }).join('') + '</div>';
+  var sources = ['bookings', 'orders_shirts', 'votes', 'comments', 'dynamic_submissions', 'inquiries'];
+  var results = await Promise.allSettled(sources.map(function(source) {
+    if (source === 'bookings') return db.collection(source).doc(studentId).get();
+    var query = db.collection(source).where('studentId', '==', studentId);
+    return typeof DE06 !== 'undefined' ? DE06.allDocuments(query) : query.get();
+  }));
+  if (request !== usageHistory.request || currentStudentId !== studentId) return;
+  var rows = [];
+  var votes = new Map();
+  var failures = [];
+  results.forEach(function(result, index) {
+    var source = sources[index];
+    if (result.status !== 'fulfilled') { failures.push(source); return; }
+    function collect(doc) {
+      var data = doc.data();
+      if (data.studentId && data.studentId !== studentId) return;
+      if (data.formType === 'checkin' || data.formType === 'checkin_photo' || data.formType === 'checkin_device' || data.formType === 'push_subscription') return;
+      var row = source === 'bookings' || source === 'orders_shirts' ? historyBooking(data, source) : historySubmission(data, source);
+      if (row.type === 'vote') {
+        var key = data.activityId || doc.id;
+        if (!votes.has(key) || votes.get(key).time < row.time) votes.set(key, row);
+      } else rows.push(row);
+    }
+    if (source === 'bookings') { if (result.value.exists) collect(result.value); }
+    else result.value.forEach(collect);
+  });
+  votes.forEach(function(row) { rows.push(row); });
+  usageHistory.studentId = studentId;
+  usageHistory.loadedAt = failures.length ? 0 : Date.now();
+  usageHistory.rows = rows.sort(function(a, b) { return b.time - a.time; });
+  container.setAttribute('aria-busy', 'false');
+  renderUsageHistory();
+  var cachedOnly = results.some(function(result) {
+    return result.status === 'fulfilled' && (result.value.fromCache || (result.value.metadata && result.value.metadata.fromCache));
+  });
+  status.textContent = failures.length ? 'โหลดประวัติบางส่วนไม่สำเร็จ กรุณาลองใหม่' : cachedOnly ? 'แสดงประวัติที่บันทึกไว้ ข้อมูลล่าสุดอาจไม่ครบ' : 'ประวัติ ' + rows.length + ' รายการ';
+  if (failures.length && !rows.length) container.innerHTML = '';
+}
+
+function goToReuploadSlips() {
+  if (typeof switchSection === 'function') {
+    switchSection('upload-section');
+  } else if (typeof location !== 'undefined') {
+    location.assign('booking.html?mode=reupload');
+  }
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.onDE06Logout = function() {
+    usageHistory.request++;
+    usageHistory.rows = [];
+    usageHistory.studentId = '';
+    usageHistory.loadedAt = 0;
+  };
+  window.onDE06ConfigReady = function() {
+    if (usageHistory.loadedAt && usageHistory.studentId === currentStudentId) return;
+  };
+  window.addEventListener('DOMContentLoaded', function() {
+    if (!requireStudentSession()) return;
+    loadConfigFromFirestore();
+    loadUsageHistory();
+  });
+}

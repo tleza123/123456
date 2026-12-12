@@ -1,0 +1,2575 @@
+// =============================================
+//  Dedicated Activity Page Controller (activity.html)
+//  Supports: poll, comment, announcement, form, product, checkin, link, html
+// =============================================
+
+var activeActivityId = '';
+var renderedActivitySignature = '';
+var configFreshLoaded = false;
+var serverTimeReadyDone = false;
+
+var activityListenerStop = null;
+var activityListenerKey = '';
+
+var studentCurrentVoteMap = {};
+var selectedVoteOption = {};
+var pollDataCache = {};
+
+var commentDataCache = {};
+var commentImageBlobMap = {};
+
+var checkinState = {};
+var checkinRequestGen = 0;
+var CHECKIN_LOCATION_TTL_MS = 120000;
+
+// =============================================
+//  Global Server Time & Fail-Closed Helpers
+// =============================================
+function serverNowMs() {
+  return (typeof DE06 !== 'undefined' && DE06.time && typeof DE06.time.now === 'function')
+    ? DE06.time.now()
+    : Date.now();
+}
+
+function isServerTimeSynced() {
+  return !!(typeof DE06 !== 'undefined' && DE06.time && typeof DE06.time.isSynced === 'function' && DE06.time.isSynced());
+}
+
+function isTimeGatedActivity(task) {
+  if (!task) return false;
+  return task.type === 'checkin' || !!(
+    String(task.checkinStart || '').trim() ||
+    String(task.checkinLateAfter || '').trim() ||
+    String(task.endDate || '').trim()
+  );
+}
+
+function isActivityOpenNow(task) {
+  if (!task || task.active === false) return false;
+  if (isTimeGatedActivity(task) && !isServerTimeSynced()) return false;
+  var nowMs = serverNowMs();
+  if (task.checkinStart) {
+    var startMs = DE06.geo.parseTime(task.checkinStart);
+    if (startMs !== null && nowMs < startMs) return false;
+  }
+  if (task.endDate) {
+    var endMs = DE06.geo.parseTime(task.endDate);
+    if (endMs !== null && nowMs >= endMs) return false;
+  }
+  return true;
+}
+
+async function ensureServerTimeForTask(task) {
+  if (!isTimeGatedActivity(task)) return true;
+  if (typeof DE06 !== 'undefined' && DE06.time && typeof DE06.time.sync === 'function') {
+    await DE06.time.sync();
+  }
+  return isServerTimeSynced();
+}
+
+function formatBangkokNow(ms) {
+  return new Date(Number.isFinite(ms) ? ms : serverNowMs()).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' });
+}
+
+function serverTimeErrorHtml(retryFnCall) {
+  return '<div class="checkin-status error" role="alert">' +
+    '<strong>ยืนยันเวลากลางไม่สำเร็จ</strong>' +
+    '<p>ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่</p>' +
+    '<button type="button" class="btn-secondary checkin-retry-btn" onclick="' + retryFnCall + '">ลองใหม่</button>' +
+  '</div>';
+}
+
+function invalidateUsageHistoryFlag() {
+  if (typeof usageHistory !== 'undefined' && usageHistory) usageHistory.loadedAt = 0;
+}
+
+function bottomHomeNavHtml() {
+  return '<div class="nav-group" style="margin-top:1.75rem; max-width:25rem; margin-left:auto; margin-right:auto;">' +
+    '<button type="button" class="btn-secondary" onclick="switchSection(\'home-section\')" style="width:100%;">← กลับหน้าหลัก</button>' +
+  '</div>';
+}
+
+// =============================================
+//  Live Listener Lifecycle (Poll & Comment)
+// =============================================
+function stopActivityListener() {
+  if (activityListenerStop) {
+    try { activityListenerStop(); } catch (e) {}
+  }
+  activityListenerStop = null;
+  activityListenerKey = '';
+}
+
+function watchActivity(task) {
+  if (document.hidden || !currentStudentId || !task) return;
+  if (task.type !== 'poll' && task.type !== 'comment') return;
+  var section = document.getElementById('dynamic-' + task.id);
+  if (!section || !section.classList.contains('active')) return;
+  var identity = currentStudentId;
+  var key = identity + ':' + task.id;
+  if (activityListenerKey === key) return;
+  var query = db.collection(task.type === 'poll' ? 'votes' : 'comments').where('activityId', '==', task.id);
+  if (task.type === 'comment') query = query.orderBy('createdAt', 'desc').limit(30);
+  if (typeof query.onSnapshot !== 'function') return;
+  stopActivityListener();
+  activityListenerKey = key;
+  activityListenerStop = query.onSnapshot(function(snapshot) {
+    if (identity !== currentStudentId || key !== activityListenerKey || document.hidden) return;
+    var rows = [];
+    snapshot.forEach(function(doc) {
+      rows.push(task.type === 'poll' ? doc.data() : Object.assign({ id: doc.id }, doc.data()));
+    });
+    if (task.type === 'poll') {
+      pollDataCache['poll_' + task.id] = { time: serverNowMs(), data: rows };
+      renderPollStats(task, rows, task.pollOptions || ['เห็นด้วย', 'ไม่เห็นด้วย']);
+    } else {
+      commentDataCache['comments_' + task.id] = { time: serverNowMs(), data: rows };
+      renderCommentList(task, rows);
+    }
+  }, function() {
+    stopActivityListener();
+  });
+}
+
+document.addEventListener('visibilitychange', function() {
+  if (document.hidden) {
+    stopActivityListener();
+    return;
+  }
+  if (!currentStudentId || !activeActivityId) return;
+  var task = (allTasks || []).find(function(t) { return t.id === activeActivityId; });
+  if (task && (task.type === 'poll' || task.type === 'comment')) {
+    watchActivity(task);
+  }
+});
+
+window.addEventListener('pagehide', function() {
+  stopActivityListener();
+});
+
+window.onDE06Logout = function() {
+  stopActivityListener();
+  studentCurrentVoteMap = {};
+  selectedVoteOption = {};
+  commentImageBlobMap = {};
+  checkinState = {};
+  checkinRequestGen++;
+  formEngineState = {};
+  formInitGen++;
+};
+
+// =============================================
+//  Boot & Activity Page Rendering
+// =============================================
+window.addEventListener('DOMContentLoaded', function() {
+  if (typeof requireStudentSession === 'function' && !requireStudentSession()) return;
+
+  var params = new URLSearchParams(location.search);
+  activeActivityId = String(params.get('id') || '').trim();
+  if (!activeActivityId) {
+    location.replace('index.html');
+    return;
+  }
+
+  window.onDE06ConfigReady = handleActivityConfigReady;
+
+  var timePromise = (typeof DE06 !== 'undefined' && DE06.time && typeof DE06.time.ready === 'function')
+    ? DE06.time.ready().catch(function() { return false; })
+    : Promise.resolve(false);
+
+  timePromise.then(function() {
+    serverTimeReadyDone = true;
+    handleActivityConfigReady();
+  });
+
+  if (typeof loadConfigFromFirestore === 'function') {
+    Promise.resolve(loadConfigFromFirestore()).finally(function() {
+      configFreshLoaded = true;
+      handleActivityConfigReady();
+    });
+  } else {
+    configFreshLoaded = true;
+    handleActivityConfigReady();
+  }
+});
+
+function handleActivityConfigReady() {
+  if (!currentStudentId || !activeActivityId) return;
+  var host = document.getElementById('activity-host');
+  if (!host) return;
+
+  var task = (allTasks || []).find(function(t) { return t.id === activeActivityId; });
+  if (!task) {
+    if (!configFreshLoaded) return;
+    stopActivityListener();
+    host.setAttribute('aria-busy', 'false');
+    host.innerHTML = '<div class="section active" style="max-width:34rem; margin:0 auto;">' +
+      '<div class="checkin-status error" role="alert">' +
+        '<strong>ไม่พบกิจกรรมที่ต้องการ</strong>' +
+        '<p>กิจกรรมนี้อาจถูกลบหรือยังไม่ได้เปิดใช้งาน</p>' +
+      '</div>' +
+      bottomHomeNavHtml() +
+    '</div>';
+    return;
+  }
+
+  if (task.type === 'booking') {
+    location.replace('booking.html');
+    return;
+  }
+
+  // Wait for initial server time sync on any time-gated activity before rendering
+  if (isTimeGatedActivity(task) && !serverTimeReadyDone) return;
+
+  renderActivityPage(task);
+}
+
+async function retryServerTimeSync() {
+  var host = document.getElementById('activity-host');
+  var btn = host ? host.querySelector('.checkin-retry-btn') : null;
+  if (btn) btn.disabled = true;
+  try {
+    var synced = (typeof DE06 !== 'undefined' && DE06.time && typeof DE06.time.sync === 'function')
+      ? await DE06.time.sync()
+      : false;
+    serverTimeReadyDone = true;
+    if (synced) {
+      renderedActivitySignature = '';
+      handleActivityConfigReady();
+      return;
+    }
+  } catch (e) {}
+  if (btn) btn.disabled = false;
+}
+
+function renderActivityPage(task) {
+  var host = document.getElementById('activity-host');
+  if (!host || !task) return;
+
+  var signature = JSON.stringify(task) + '|synced:' + (isServerTimeSynced() ? '1' : '0');
+  var existing = document.getElementById('dynamic-' + task.id);
+  if (existing && renderedActivitySignature === signature) return;
+
+  // Preserve active form/input edits once mounted with synced time (pre-submit still fails closed)
+  if (existing && existing.dataset.mounted === 'true' && (existing.dataset.synced === '1' || existing.dataset.synced === (isServerTimeSynced() ? '1' : '0'))) {
+    return;
+  }
+
+  stopActivityListener();
+  renderedActivitySignature = signature;
+  host.setAttribute('aria-busy', 'false');
+
+  var section = document.createElement('div');
+  section.id = 'dynamic-' + task.id;
+  section.className = 'section dynamic-section active';
+  section.dataset.signature = signature;
+  section.dataset.mounted = 'true';
+  section.dataset.synced = isServerTimeSynced() ? '1' : '0';
+
+  var coverImgHtml = task.imageUrl
+    ? '<img src="' + DE06.image(task.imageUrl) + '"' + DE06.dimensions(task.imageWidth, task.imageHeight) + ' class="activity-cover-img" loading="lazy" decoding="async" onclick="openLightbox(' + DE06.arg(task.imageUrl) + ')" alt="ภาพกิจกรรม" role="button" tabindex="0">'
+    : '';
+
+  // Fail-closed for non-checkin time-gated activities when server time is unavailable
+  if (task.type !== 'checkin' && isTimeGatedActivity(task) && !isServerTimeSynced()) {
+    section.innerHTML = '<div style="max-width:34rem; margin:0 auto;">' +
+      coverImgHtml +
+      '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+      serverTimeErrorHtml('retryServerTimeSync()') +
+      bottomHomeNavHtml() +
+    '</div>';
+    host.replaceChildren(section);
+    return;
+  }
+
+  // Closed check for non-checkin activities (check-in handles its own window + existing receipt display)
+  if (task.type !== 'checkin' && !isActivityOpenNow(task)) {
+    section.innerHTML = '<div style="max-width:34rem; margin:0 auto;">' +
+      coverImgHtml +
+      '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+      '<div class="checkin-status error" role="alert">' +
+        '<strong>กิจกรรมนี้ปิดรับแล้ว</strong>' +
+        '<p>กิจกรรมนี้ไม่ได้เปิดให้ดำเนินการในขณะนี้</p>' +
+      '</div>' +
+      bottomHomeNavHtml() +
+    '</div>';
+    host.replaceChildren(section);
+    return;
+  }
+
+  var bodyHtml = '';
+
+  if (task.type === 'product') {
+    bodyHtml = renderProductOrder(task, coverImgHtml);
+  } else if (task.type === 'checkin') {
+    bodyHtml = renderCheckinSectionBody(task, coverImgHtml);
+  } else if (task.type === 'poll') {
+    bodyHtml = renderPollSectionBody(task, coverImgHtml);
+  } else if (task.type === 'comment') {
+    bodyHtml = renderCommentSectionBody(task, coverImgHtml);
+  } else if (task.type === 'announcement') {
+    bodyHtml = renderAnnouncementSectionBody(task, coverImgHtml);
+  } else if (task.type === 'form') {
+    bodyHtml = renderFormSectionBody(task, coverImgHtml);
+  } else if (task.type === 'link') {
+    bodyHtml = renderLinkSectionBody(task, coverImgHtml);
+  } else if (task.htmlCode && task.htmlCode.trim() !== '') {
+    bodyHtml = '<h2 class="checkin-title" style="text-align:center;">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+      (task.desc ? '<p class="checkin-desc" style="text-align:center;">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
+      '<div id="form-' + escapeHtml(task.id) + '" style="width:100%; border-radius:0.75rem; overflow:hidden; background:#ffffff; border:1px solid #dce2e8;"></div>';
+  } else {
+    bodyHtml = renderAnnouncementSectionBody(task, coverImgHtml);
+  }
+
+  section.innerHTML = bodyHtml + bottomHomeNavHtml();
+  host.replaceChildren(section);
+
+  if (task.type !== 'product' && task.type !== 'checkin' && task.type !== 'poll' && task.type !== 'comment' && task.type !== 'announcement' && task.type !== 'form' && task.type !== 'link' && task.htmlCode && task.htmlCode.trim() !== '') {
+    var formBox = document.getElementById('form-' + task.id);
+    if (formBox) {
+      var iframe = document.createElement('iframe');
+      iframe.style.width = '100%';
+      iframe.style.height = '37.5rem';
+      iframe.style.border = 'none';
+      iframe.setAttribute('sandbox', 'allow-forms allow-scripts allow-popups');
+      iframe.srcdoc = task.htmlCode;
+      formBox.appendChild(iframe);
+    }
+  }
+
+  if (task.type === 'poll') {
+    initPollSection(task, false);
+  } else if (task.type === 'comment') {
+    initCommentSection(task, false);
+  } else if (task.type === 'checkin') {
+    initCheckinSection(task);
+  } else if (task.type === 'form') {
+    initFormSection(task);
+  } else if (task.type === 'product') {
+    updateProductTotal(task.id);
+  }
+}
+
+// =============================================
+//  Section Body Builders
+// =============================================
+function renderPollSectionBody(task, coverImgHtml) {
+  var id = escapeHtml(task.id);
+  return '<div class="responsive-two-col">' +
+    '<div>' +
+      coverImgHtml +
+      '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+      (task.desc ? '<p class="checkin-desc">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
+    '</div>' +
+    '<div>' +
+      '<div class="poll-box" style="margin-top:0;">' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.875rem; flex-wrap:wrap; gap:0.5rem;">' +
+          '<span style="font-size:0.9375rem; font-weight:600; color:var(--main-blue); display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.poll + ' ตัวเลือกโหวต</span>' +
+          '<div style="display:flex; align-items:center; gap:0.5rem;">' +
+            '<span id="poll-total-' + id + '" style="font-size:0.8125rem; color:var(--text-muted); font-weight:400;">กำลังโหลด...</span>' +
+            '<button type="button" class="btn-secondary" style="width:auto; padding:0.375rem 0.75rem; font-size:0.75rem; margin:0; display:inline-flex; align-items:center; gap:0.25rem;" onclick="refreshPoll(' + DE06.arg(task.id) + ')">' + Icons.refresh + ' อัปเดตผล</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="poll-options-container-' + id + '"></div>' +
+        '<div id="poll-action-box-' + id + '" style="margin-top:1rem;">' +
+          '<button type="button" id="btn-vote-' + id + '" class="btn-success" onclick="submitSelectedVote(' + DE06.arg(task.id) + ')" style="margin-top:0;">' +
+            '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.check + ' ยืนยันการลงคะแนนโหวต</span>' +
+          '</button>' +
+        '</div>' +
+        '<div id="poll-msg-' + id + '" style="font-size:0.875rem; font-weight:400; text-align:center; margin-top:0.75rem;"></div>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderCommentSectionBody(task, coverImgHtml) {
+  var id = escapeHtml(task.id);
+  return '<div class="responsive-two-col">' +
+    '<div>' +
+      coverImgHtml +
+      '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+      (task.desc ? '<p class="checkin-desc">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
+      (task.commentGuidelines
+        ? '<div class="checkin-meta-card" style="margin-bottom:1rem; font-size:0.875rem; color:#1e293b; line-height:1.65;">' +
+            '<span style="font-weight:600; color:var(--main-blue); display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.info + ' ข้อตกลง:</span> ' + escapeHtml(stripEmojis(task.commentGuidelines)) +
+          '</div>'
+        : '') +
+      '<div class="comment-form-card">' +
+        '<label for="comment-input-' + id + '" style="font-size:0.875rem; font-weight:600; color:var(--main-blue); margin-bottom:0.5rem; display:block;">' +
+          '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.message + ' แสดงความคิดเห็นของคุณ</span>' +
+        '</label>' +
+        '<textarea id="comment-input-' + id + '" placeholder="พิมพ์ความคิดเห็นหรือข้อเสนอแนะที่นี่..." style="min-height:5.625rem; margin-bottom:0.75rem;"></textarea>' +
+        '<div style="display:' + (task.allowImageInComment === false ? 'none' : 'flex') + '; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-wrap:wrap; gap:0.5rem;">' +
+          '<label class="checkin-upload-label" for="comment-file-' + id + '" style="margin:0; width:auto;">' +
+            Icons.camera + ' <span>แนบรูปภาพ</span>' +
+          '</label>' +
+          '<input type="file" id="comment-file-' + id + '" accept="image/*" style="display:none;" onchange="handleCommentImageSelect(' + DE06.arg(task.id) + ', this)">' +
+          '<span id="comment-img-label-' + id + '" style="font-size:0.75rem; color:var(--text-muted);"></span>' +
+        '</div>' +
+        '<div id="comment-img-preview-box-' + id + '" class="img-attach-preview-box">' +
+          '<img id="comment-img-preview-' + id + '" class="img-attach-preview-thumb" src="" alt="ตัวอย่างรูปแนบ">' +
+          '<span style="font-size:0.8125rem; color:#334155; flex:1;">แนบรูปภาพพร้อมส่ง</span>' +
+          '<button type="button" class="comment-del-btn" onclick="clearCommentImage(' + DE06.arg(task.id) + ')"><span style="display:inline-flex; align-items:center; gap:0.125rem;">' + Icons.x + ' ยกเลิกรูป</span></button>' +
+        '</div>' +
+        '<button type="button" id="btn-post-comment-' + id + '" class="btn-success" style="margin-top:0;" onclick="postComment(' + DE06.arg(task.id) + ')">' +
+          '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.send + ' ส่งความคิดเห็น</span>' +
+        '</button>' +
+        '<div id="comment-msg-' + id + '" style="font-size:0.875rem; margin-top:0.5rem; text-align:center;"></div>' +
+      '</div>' +
+    '</div>' +
+    '<div>' +
+      '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.875rem; flex-wrap:wrap; gap:0.5rem;">' +
+        '<h3 style="margin:0; font-size:1rem; font-weight:600; color:var(--main-blue);">ข้อความทั้งหมด</h3>' +
+        '<div style="display:flex; align-items:center; gap:0.5rem;">' +
+          '<span id="comment-count-' + id + '" style="font-size:0.8125rem; color:var(--text-muted);">0 ความคิดเห็น</span>' +
+          '<button type="button" class="btn-secondary" style="width:auto; padding:0.375rem 0.75rem; font-size:0.75rem; margin:0; display:inline-flex; align-items:center; gap:0.25rem;" onclick="refreshComments(' + DE06.arg(task.id) + ')">' + Icons.refresh + ' รีเฟรช</button>' +
+        '</div>' +
+      '</div>' +
+      '<div id="comment-list-' + id + '" style="max-height:37.5rem; overflow-y:auto; padding-right:0.25rem;"></div>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderAnnouncementSectionBody(task, coverImgHtml) {
+  var priorityTag = task.priority === 'urgent'
+    ? '<span class="badge-urgent"><span class="badge-dot red"></span>งานด่วน</span>'
+    : task.priority === 'important'
+      ? '<span class="badge-important"><span class="badge-dot yellow"></span>สำคัญ</span>'
+      : '<span class="badge-info"><span class="badge-dot blue"></span>ประกาศ</span>';
+
+  return '<div class="responsive-two-col">' +
+    '<div>' +
+      coverImgHtml +
+      '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.625rem;">' +
+        '<span style="color:var(--main-blue); display:inline-flex; align-items:center;">' + Icons.announcement + '</span>' +
+        priorityTag +
+      '</div>' +
+      '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+      (task.desc ? '<p class="checkin-desc">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
+    '</div>' +
+    '<div>' +
+      '<div style="background:#ffffff; border:1px solid #dce2e8; border-radius:0.75rem; padding:1.25rem; text-align:left; margin-bottom:1rem;">' +
+        '<div style="font-weight:600; color:var(--main-blue); margin-bottom:0.75rem; font-size:1rem; border-bottom:1px solid #dce2e8; padding-bottom:0.5rem;">' +
+          '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.file + ' รายละเอียดและกำหนดการ</span>' +
+        '</div>' +
+        '<div style="font-size:0.9375rem; color:#1e293b; line-height:1.65; white-space:pre-line;">' +
+          escapeHtml(stripEmojis(task.taskDetails || task.desc || 'ไม่มีรายละเอียดเพิ่มเติม')) +
+        '</div>' +
+      '</div>' +
+      (task.actionUrl
+        ? '<button type="button" class="btn-success" onclick="openExternal(' + DE06.arg(task.actionUrl) + ', ' + (task.openNewTab !== false) + ')" style="margin-top:0;">' +
+            '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.link + ' เปิดลิงก์ที่เกี่ยวข้อง</span>' +
+          '</button>'
+        : '') +
+    '</div>' +
+  '</div>';
+}
+
+function renderFormSectionBody(task, coverImgHtml) {
+  var id = escapeHtml(task.id);
+  var st = resetFormEngineState(task);
+  var formInnerHtml = buildFormSectionInnerHtml(task, st);
+
+  return '<div class="responsive-two-col">' +
+    '<div>' +
+      coverImgHtml +
+      '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+      (task.desc ? '<p class="checkin-desc">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
+    '</div>' +
+    '<div>' +
+      '<div id="form-quota-box-' + id + '" class="gform-quota-box" hidden aria-live="polite"></div>' +
+      '<form id="custom-form-' + id + '" class="gform-card" onsubmit="handleDynamicFormSubmit(event, ' + DE06.arg(task.id) + ')">' +
+        '<div id="form-body-' + id + '">' + formInnerHtml + '</div>' +
+        '<div id="form-msg-' + id + '" class="gform-msg" role="status" aria-live="polite"></div>' +
+      '</form>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderLinkSectionBody(task, coverImgHtml) {
+  return '<div style="max-width:36rem; margin:0 auto; text-align:center;">' +
+    coverImgHtml +
+    '<h2 class="checkin-title" style="text-align:center;">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+    (task.desc ? '<p class="checkin-desc" style="text-align:center;">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
+    '<div style="background:#f8fafc; border:1px solid #dce2e8; border-radius:0.75rem; padding:1.75rem 1.25rem; text-align:center;">' +
+      '<div style="margin-bottom:0.875rem; display:flex; justify-content:center; color:var(--main-blue);">' + Icons.globe + '</div>' +
+      '<p style="color:#475569; font-size:0.9375rem; margin-bottom:1.25rem;">กดปุ่มด้านล่างเพื่อเปิดหน้าเว็บหรือแบบฟอร์มที่เชื่อมโยง</p>' +
+      '<button type="button" class="btn-success" onclick="openExternal(' + DE06.arg(task.targetUrl) + ', ' + (task.openNewTab !== false) + ')" style="margin-top:0; width:auto; padding:0.75rem 1.75rem;">' +
+        '<span style="display:inline-flex; align-items:center; gap:0.375rem;">เปิดลิงก์ภายนอก ' + Icons.link + '</span>' +
+      '</button>' +
+    '</div>' +
+  '</div>';
+}
+
+// =============================================
+//  POLL / VOTING ENGINE
+// =============================================
+function refreshPoll(actId) {
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  if (task) initPollSection(task, true);
+}
+
+function refreshComments(actId) {
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  if (task) initCommentSection(task, true);
+}
+
+async function initPollSection(task, forceRefresh) {
+  var identity = currentStudentId;
+  return DE06.request('student:poll:' + identity + ':' + task.id, function() {
+    if (identity === currentStudentId) return readPollSection(task, forceRefresh);
+  }).then(function() {
+    if (identity === currentStudentId) watchActivity(task);
+  });
+}
+
+async function readPollSection(task, forceRefresh) {
+  var studentId = currentStudentId;
+  var optContainer = document.getElementById('poll-options-container-' + task.id);
+  if (!optContainer) return;
+
+  var options = task.pollOptions || ['เห็นด้วย', 'ไม่เห็นด้วย'];
+  var optionImages = task.pollOptionImages || [];
+
+  if (!optContainer.children.length || forceRefresh) {
+    optContainer.innerHTML = options.map(function(opt, idx) {
+      var optImg = optionImages[idx] || '';
+      return '<div id="poll-opt-' + escapeHtml(task.id) + '-' + idx + '" class="poll-option-card" role="button" tabindex="0" onclick="selectPollOption(' + DE06.arg(task.id) + ', ' + idx + ')">' +
+        '<div id="poll-bar-' + escapeHtml(task.id) + '-' + idx + '"' + (task.showResults === false ? ' hidden' : '') + ' class="poll-bar-bg" style="width:100%; transform:scaleX(0);"></div>' +
+        '<div class="poll-option-content">' +
+          '<span style="display:flex; align-items:center; gap:0.625rem;">' +
+            (optImg ? '<img src="' + DE06.image(optImg) + '" class="poll-opt-thumb" loading="lazy" onclick="event.stopPropagation(); openLightbox(' + DE06.arg(optImg) + ')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">' : '') +
+            '<span style="color:#526173;">' + (idx + 1) + '.</span>' +
+            '<span>' + escapeHtml(stripEmojis(opt)) + '</span>' +
+          '</span>' +
+          '<span id="poll-stat-' + escapeHtml(task.id) + '-' + idx + '"' + (task.showResults === false ? ' hidden' : '') + ' class="poll-status-tag">0 โหวต</span>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  var cacheKey = 'poll_' + task.id;
+  var now = serverNowMs();
+  if (!forceRefresh && pollDataCache[cacheKey] && (now - pollDataCache[cacheKey].time < 30000)) {
+    renderPollStats(task, pollDataCache[cacheKey].data, options);
+    return;
+  }
+
+  var totalEl = document.getElementById('poll-total-' + task.id);
+  if (totalEl) totalEl.innerText = 'กำลังโหลดคะแนน...';
+
+  try {
+    var votes = [];
+    try {
+      var snapshot = await db.collection('votes').where('activityId', '==', task.id).get();
+      snapshot.forEach(function(doc) { votes.push(doc.data()); });
+    } catch (voteErr) {
+      if (isPermissionError(voteErr)) {
+        var fallbackSnap = await db.collection('dynamic_submissions').where('activityId', '==', task.id).where('formType', '==', 'vote').get();
+        fallbackSnap.forEach(function(doc) { votes.push(doc.data()); });
+      } else {
+        throw voteErr;
+      }
+    }
+    if (currentStudentId !== studentId) return;
+    pollDataCache[cacheKey] = { time: serverNowMs(), data: votes };
+    renderPollStats(task, votes, options);
+  } catch (err) {
+    console.warn('Poll load error:', err);
+    if (totalEl) totalEl.innerText = 'โหลดคะแนนไม่สำเร็จ';
+  }
+}
+
+function renderPollStats(task, votes, options) {
+  var myVote = null;
+  var counts = {};
+  options.forEach(function(_, i) { counts[i] = 0; });
+
+  votes.forEach(function(data) {
+    if (data.studentId === currentStudentId) myVote = data;
+    if (counts[data.optionIndex] !== undefined) counts[data.optionIndex]++;
+  });
+
+  var total = votes.length;
+  var totalEl = document.getElementById('poll-total-' + task.id);
+  if (totalEl) totalEl.innerText = task.showResults === false ? 'ไม่เปิดแสดงผลคะแนน' : 'โหวตแล้วทั้งหมด ' + total + ' คน';
+
+  options.forEach(function(_, i) {
+    var count = counts[i] || 0;
+    var pct = total > 0 ? Math.round((count / total) * 100) : 0;
+    var barEl = document.getElementById('poll-bar-' + task.id + '-' + i);
+    var statEl = document.getElementById('poll-stat-' + task.id + '-' + i);
+    if (barEl) { barEl.hidden = task.showResults === false; barEl.style.transform = 'scaleX(' + (pct / 100) + ')'; }
+    if (statEl) { statEl.hidden = task.showResults === false; statEl.innerText = count + ' โหวต · ' + pct + '%'; }
+  });
+
+  var msgEl = document.getElementById('poll-msg-' + task.id);
+  var btnVote = document.getElementById('btn-vote-' + task.id);
+
+  if (myVote) {
+    studentCurrentVoteMap[task.id] = myVote.optionIndex;
+    highlightSelectedPollCard(task.id, myVote.optionIndex);
+    if (msgEl) {
+      msgEl.innerHTML = '<span style="color:#065f46; display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' คุณได้ลงคะแนนแล้ว ข้อ ' + (myVote.optionIndex + 1) + ': ' + escapeHtml(stripEmojis(myVote.optionText)) + '</span>';
+    }
+    if (btnVote) {
+      btnVote.innerHTML = task.allowChangeVote !== false
+        ? '<span style="display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.refresh + ' เปลี่ยนแปลงการลงคะแนน</span>'
+        : '<span style="display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' คุณลงคะแนนเรียบร้อยแล้ว</span>';
+      btnVote.disabled = task.allowChangeVote === false;
+    }
+  }
+}
+
+function selectPollOption(actId, optIdx) {
+  var configuredTask = (allTasks || []).find(function(t) { return t.id === actId; });
+  if (!isActivityOpenNow(configuredTask) || (configuredTask.allowChangeVote === false && studentCurrentVoteMap[actId] !== undefined)) return;
+  selectedVoteOption[actId] = optIdx;
+  highlightSelectedPollCard(actId, optIdx);
+}
+
+function highlightSelectedPollCard(actId, optIdx) {
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  if (!task) return;
+  (task.pollOptions || []).forEach(function(_, i) {
+    var card = document.getElementById('poll-opt-' + actId + '-' + i);
+    if (card) card.classList.toggle('selected', i === optIdx);
+  });
+}
+
+async function submitSelectedVote() {
+  var args = Array.prototype.slice.call(arguments);
+  if (args[0] && typeof args[0].preventDefault === 'function') {
+    args[0].preventDefault();
+    args = args.slice(1);
+  }
+  var identity = currentStudentId;
+  if (!identity) return;
+  if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
+  var key = 'student:write:submitSelectedVote:' + identity + ':' + args.filter(function(a) { return typeof a === 'string'; }).join(':');
+  if (!DE06.lock(key)) return;
+  try {
+    return await perform_submitSelectedVote.apply(null, args);
+  } finally {
+    DE06.unlock(key);
+    DE06.invalidate('student:');
+    invalidateUsageHistoryFlag();
+  }
+}
+
+async function perform_submitSelectedVote(actId) {
+  var identity = currentStudentId;
+  if (!identity) return alert('กรุณาเข้าสู่ระบบก่อนโหวต');
+  var optIdx = selectedVoteOption[actId];
+  if (optIdx === undefined) {
+    if (studentCurrentVoteMap[actId] !== undefined) optIdx = studentCurrentVoteMap[actId];
+    else return alert('กรุณาเลือกตัวเลือกที่ต้องการโหวตก่อน');
+  }
+
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  if (!task) return;
+  if (task.allowChangeVote === false && studentCurrentVoteMap[actId] !== undefined) return alert('กิจกรรมนี้ไม่อนุญาตให้เปลี่ยนผลโหวต');
+  if (!Number.isInteger(optIdx) || !task.pollOptions || optIdx < 0 || optIdx >= task.pollOptions.length) return;
+  var optText = task.pollOptions[optIdx] || '';
+
+  var btn = document.getElementById('btn-vote-' + actId);
+  var msgEl = document.getElementById('poll-msg-' + actId);
+  if (btn) { btn.disabled = true; btn.innerText = 'กำลังบันทึกผลโหวต...'; }
+
+  try {
+    var timeOk = await ensureServerTimeForTask(task);
+    if (identity !== currentStudentId) return;
+    if (!timeOk) {
+      if (msgEl) msgEl.innerHTML = '<span style="color:#991b1b;">ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่</span>';
+      return;
+    }
+    if (!isActivityOpenNow(task)) {
+      alert('กิจกรรมนี้ปิดรับแล้ว');
+      return;
+    }
+
+    var voteDocId = actId + '_' + identity;
+    var voteData = {
+      activityId: actId,
+      studentId: identity,
+      studentName: currentStudentName,
+      activityTitle: task.title || '',
+      optionIndex: optIdx,
+      optionText: optText,
+      votedAt: formatBangkokNow(serverNowMs()),
+      timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+      formType: 'vote'
+    };
+
+    try {
+      await db.runTransaction(async function(transaction) {
+        var ref = db.collection('votes').doc(voteDocId);
+        var oldVote = await transaction.get(ref);
+        if (identity !== currentStudentId || !isActivityOpenNow(task)) throw new Error('กิจกรรมหรือบัญชีเปลี่ยนแล้ว');
+        if (oldVote.exists && task.allowChangeVote === false) throw new Error('กิจกรรมนี้ไม่อนุญาตให้เปลี่ยนผลโหวต');
+        transaction.set(ref, voteData);
+      });
+    } catch (voteErr) {
+      if (isPermissionError(voteErr)) {
+        await db.collection('dynamic_submissions').doc(voteDocId).set(voteData);
+      } else {
+        throw voteErr;
+      }
+    }
+
+    if (identity !== currentStudentId) return;
+    studentCurrentVoteMap[actId] = optIdx;
+    var cacheKey = 'poll_' + actId;
+    if (pollDataCache[cacheKey]) {
+      var existingIdx = pollDataCache[cacheKey].data.findIndex(function(v) { return v.studentId === identity; });
+      if (existingIdx >= 0) pollDataCache[cacheKey].data[existingIdx] = voteData;
+      else pollDataCache[cacheKey].data.push(voteData);
+      renderPollStats(task, pollDataCache[cacheKey].data, task.pollOptions || ['เห็นด้วย', 'ไม่เห็นด้วย']);
+    }
+
+    alert('บันทึกการลงคะแนนโหวตของคุณเรียบร้อยแล้ว');
+  } catch (err) {
+    alert('เกิดข้อผิดพลาด: ' + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = task.allowChangeVote === false && studentCurrentVoteMap[actId] !== undefined;
+      if (!btn.disabled) {
+        btn.innerHTML = studentCurrentVoteMap[actId] !== undefined
+          ? '<span style="display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.refresh + ' เปลี่ยนแปลงการลงคะแนน</span>'
+          : '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.check + ' ยืนยันการลงคะแนนโหวต</span>';
+      }
+    }
+  }
+}
+
+// =============================================
+//  COMMENT BOARD ENGINE
+// =============================================
+async function initCommentSection(task, forceRefresh) {
+  var identity = currentStudentId;
+  return DE06.request('student:comments:' + identity + ':' + task.id, function() {
+    if (identity === currentStudentId) return readCommentSection(task, forceRefresh);
+  }).then(function() {
+    if (identity === currentStudentId) watchActivity(task);
+  });
+}
+
+async function readCommentSection(task, forceRefresh) {
+  var studentId = currentStudentId;
+  var listEl = document.getElementById('comment-list-' + task.id);
+  if (!listEl) return;
+
+  var cacheKey = 'comments_' + task.id;
+  var now = serverNowMs();
+  if (!forceRefresh && commentDataCache[cacheKey] && (now - commentDataCache[cacheKey].time < 30000)) {
+    renderCommentList(task, commentDataCache[cacheKey].data);
+    return;
+  }
+
+  var countEl = document.getElementById('comment-count-' + task.id);
+  if (countEl) countEl.innerText = 'กำลังโหลด...';
+
+  try {
+    var comments = [];
+    try {
+      var snapshot = await db.collection('comments')
+        .where('activityId', '==', task.id)
+        .orderBy('createdAt', 'desc')
+        .limit(30)
+        .get();
+      snapshot.forEach(function(doc) {
+        comments.push(Object.assign({ id: doc.id }, doc.data()));
+      });
+    } catch (comErr) {
+      if (isPermissionError(comErr)) {
+        var fallbackSnap = await db.collection('dynamic_submissions')
+          .where('activityId', '==', task.id)
+          .where('formType', '==', 'comment')
+          .get();
+        fallbackSnap.forEach(function(doc) {
+          comments.push(Object.assign({ id: doc.id }, doc.data()));
+        });
+      } else {
+        throw comErr;
+      }
+    }
+
+    if (currentStudentId !== studentId) return;
+    commentDataCache[cacheKey] = { time: serverNowMs(), data: comments };
+    renderCommentList(task, comments);
+  } catch (err) {
+    console.warn('Comment load error:', err);
+    listEl.innerHTML = '<div style="text-align:center; padding:1.25rem; color:#dc2626;">โหลดความคิดเห็นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง</div>';
+  }
+}
+
+function renderCommentList(task, comments) {
+  var listEl = document.getElementById('comment-list-' + task.id);
+  if (!listEl) return;
+
+  var countEl = document.getElementById('comment-count-' + task.id);
+  if (countEl) countEl.innerText = comments.length + ' ความคิดเห็น';
+
+  if (comments.length === 0) {
+    listEl.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#526173; background:#ffffff; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีความคิดเห็น มาร่วมเป็นคนแรกที่แสดงความคิดเห็น</div>';
+    return;
+  }
+
+  listEl.innerHTML = comments.map(function(c) {
+    var isMyComment = c.studentId === currentStudentId;
+    var delBtn = (isMyComment && task.allowDeleteOwn !== false)
+      ? '<button type="button" class="comment-del-btn" onclick="deleteMyComment(' + DE06.arg(c.id) + ', ' + DE06.arg(task.id) + ')">ลบ</button>'
+      : '';
+    var imgHtml = c.imageUrl
+      ? '<img src="' + DE06.image(c.imageUrl) + '" class="comment-img-attachment" loading="lazy" onclick="openLightbox(' + DE06.arg(c.imageUrl) + ')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">'
+      : '';
+
+    return '<div class="comment-card">' +
+      '<div class="comment-header">' +
+        '<div class="comment-user">' +
+          '<span style="width:1.5rem; height:1.5rem; border-radius:50%; background:#f0f6fc; color:var(--main-blue); display:inline-flex; align-items:center; justify-content:center;">' + Icons.user + '</span>' +
+          '<span>' + escapeHtml(stripEmojis(c.studentName || 'นักศึกษา')) + '</span>' +
+          (isMyComment ? '<span style="font-size:0.6875rem; background:#ecfdf5; color:#065f46; padding:0.125rem 0.375rem; border-radius:0.25rem;">คุณ</span>' : '') +
+        '</div>' +
+        '<div style="display:flex; align-items:center; gap:0.375rem;">' +
+          '<span class="comment-time">' + escapeHtml(c.formattedTime || '') + '</span>' +
+          delBtn +
+        '</div>' +
+      '</div>' +
+      '<div class="comment-body">' + escapeHtml(c.message || '') + '</div>' +
+      imgHtml +
+    '</div>';
+  }).join('');
+}
+
+async function handleCommentImageSelect(actId, input) {
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  if (!isActivityOpenNow(task) || task.allowImageInComment === false) {
+    if (input) input.value = '';
+    return;
+  }
+  var identity = currentStudentId;
+  var file = input && input.files && input.files[0];
+  if (!file) return;
+
+  try {
+    var compressed = await DE06.compress(file, 800, 0.7);
+    if (identity !== currentStudentId || !isActivityOpenNow(task) || task.allowImageInComment === false) return;
+    commentImageBlobMap[actId] = compressed.dataUrl;
+    var previewBox = document.getElementById('comment-img-preview-box-' + actId);
+    var previewImg = document.getElementById('comment-img-preview-' + actId);
+    if (previewImg) previewImg.src = compressed.dataUrl;
+    if (previewBox) previewBox.style.display = 'flex';
+  } catch (err) {
+    alert(err && err.message ? err.message : 'กรุณาเลือกภาพขนาดไม่เกิน 12 MB');
+    if (input) input.value = '';
+  }
+}
+
+function clearCommentImage(actId) {
+  commentImageBlobMap[actId] = null;
+  var fileInput = document.getElementById('comment-file-' + actId);
+  if (fileInput) fileInput.value = '';
+  var previewBox = document.getElementById('comment-img-preview-box-' + actId);
+  if (previewBox) previewBox.style.display = 'none';
+}
+
+async function postComment() {
+  var args = Array.prototype.slice.call(arguments);
+  if (args[0] && typeof args[0].preventDefault === 'function') {
+    args[0].preventDefault();
+    args = args.slice(1);
+  }
+  var identity = currentStudentId;
+  if (!identity) return;
+  if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
+  var key = 'student:write:postComment:' + identity + ':' + args.filter(function(a) { return typeof a === 'string'; }).join(':');
+  if (!DE06.lock(key)) return;
+  try {
+    return await perform_postComment.apply(null, args);
+  } finally {
+    DE06.unlock(key);
+    DE06.invalidate('student:');
+    invalidateUsageHistoryFlag();
+  }
+}
+
+async function perform_postComment(actId) {
+  var identity = currentStudentId;
+  if (!identity) return alert('กรุณาเข้าสู่ระบบก่อนแสดงความคิดเห็น');
+  var input = document.getElementById('comment-input-' + actId);
+  var text = input ? input.value.trim() : '';
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  if (!task) return;
+  var attachedImg = task.allowImageInComment === false ? '' : (commentImageBlobMap[actId] || '');
+  if (!text && !attachedImg) return alert('กรุณาพิมพ์ข้อความหรือแนบรูปภาพก่อนกดส่ง');
+
+  var btn = document.getElementById('btn-post-comment-' + actId);
+  var msgEl = document.getElementById('comment-msg-' + actId);
+  if (btn) btn.disabled = true;
+  if (msgEl) { msgEl.innerText = 'กำลังส่งความคิดเห็น...'; msgEl.style.color = '#92400e'; }
+
+  try {
+    var timeOk = await ensureServerTimeForTask(task);
+    if (identity !== currentStudentId) return;
+    if (!timeOk) {
+      if (msgEl) { msgEl.innerText = 'ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่'; msgEl.style.color = '#991b1b'; }
+      return;
+    }
+    if (!isActivityOpenNow(task)) {
+      alert('กิจกรรมนี้ปิดรับแล้ว');
+      return;
+    }
+
+    var commentData = {
+      activityId: actId,
+      studentId: identity,
+      studentName: currentStudentName,
+      activityTitle: task.title || '',
+      message: text,
+      imageUrl: attachedImg,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      formattedTime: formatBangkokNow(serverNowMs()),
+      formType: 'comment'
+    };
+
+    var newDocRef;
+    try {
+      newDocRef = await db.collection('comments').add(commentData);
+    } catch (comErr) {
+      if (isPermissionError(comErr)) {
+        newDocRef = await db.collection('dynamic_submissions').add(commentData);
+      } else {
+        throw comErr;
+      }
+    }
+    commentData.id = newDocRef.id;
+
+    if (identity !== currentStudentId) return;
+    var cacheKey = 'comments_' + actId;
+    if (commentDataCache[cacheKey]) {
+      commentDataCache[cacheKey].data.unshift(commentData);
+      renderCommentList(task, commentDataCache[cacheKey].data);
+    }
+
+    if (input) input.value = '';
+    clearCommentImage(actId);
+    if (msgEl) {
+      msgEl.innerHTML = '<span style="color:#065f46; display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' ส่งความคิดเห็นเรียบร้อย</span>';
+      setTimeout(function() { if (msgEl) msgEl.innerText = ''; }, 3000);
+    }
+  } catch (err) {
+    if (msgEl) { msgEl.innerText = 'เกิดข้อผิดพลาด: ' + err.message; msgEl.style.color = '#dc2626'; }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function deleteMyComment(docId, actId) {
+  var identity = currentStudentId;
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  if (!identity || !task || task.allowDeleteOwn === false) return;
+  if (!confirm('ต้องการลบความคิดเห็นของคุณใช่หรือไม่?')) return;
+  try {
+    try {
+      var ref = db.collection('comments').doc(docId);
+      var doc = await ref.get();
+      if (!doc.exists || doc.data().studentId !== identity || doc.data().activityId !== actId || identity !== currentStudentId) return;
+      await ref.delete();
+    } catch (delErr) {
+      if (!isPermissionError(delErr)) throw delErr;
+      var legacyRef = db.collection('dynamic_submissions').doc(docId);
+      var legacyDoc = await legacyRef.get();
+      if (!legacyDoc.exists || legacyDoc.data().studentId !== identity || legacyDoc.data().activityId !== actId || identity !== currentStudentId) return;
+      await legacyRef.delete();
+    }
+    if (identity !== currentStudentId) return;
+    var cacheKey = 'comments_' + actId;
+    if (commentDataCache[cacheKey]) {
+      commentDataCache[cacheKey].data = commentDataCache[cacheKey].data.filter(function(c) { return c.id !== docId; });
+      renderCommentList(task, commentDataCache[cacheKey].data);
+    }
+  } catch (err) {
+    alert('เกิดข้อผิดพลาด: ' + err.message);
+  }
+}
+
+// =============================================
+//  DYNAMIC FORM ENGINE (11 Question Types, Sections, Branching, Quota & Edit)
+// =============================================
+var formEngineState = {};
+var formInitGen = 0;
+
+function syncRowToMasterSheet(task, rowKey, headers, rowValues) {
+  try {
+    var sheetUrl = String((appConfig && appConfig.MASTER_SHEET_URL) || '').trim();
+    if (!sheetUrl || typeof DE06 === 'undefined' || !DE06.sheets || typeof DE06.sheets.syncTab !== 'function') return;
+    DE06.sheets.syncTab(API_URL, 'appendActivityRow', {
+      activityId: task.id,
+      tabName: DE06.sheets.sanitizeTabName(task.title || task.id),
+      headers: headers,
+      rowKey: rowKey,
+      rowValues: rowValues
+    }).catch(function() {});
+  } catch (e) {}
+}
+
+function getFormMaxResponses(task) {
+  if (!task || task.formMaxResponsesPerStudent === undefined || task.formMaxResponsesPerStudent === null || task.formMaxResponsesPerStudent === '') {
+    return 0;
+  }
+  var parsed = parseInt(task.formMaxResponsesPerStudent, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function resetFormEngineState(task) {
+  var sections = (typeof DE06 !== 'undefined' && DE06.form && typeof DE06.form.splitSections === 'function')
+    ? DE06.form.splitSections(task.formQuestions || [])
+    : [{ id: 'sec_0', title: '', description: '', questions: (task.formQuestions || []).map(function(q, i) { return Object.assign({ id: 'q_' + (i + 1) }, q); }) }];
+  var st = {
+    studentId: currentStudentId,
+    sections: sections,
+    currentSectionIdx: 0,
+    historyStack: [],
+    answers: {},
+    priorDocs: [],
+    editingDocId: '',
+    photoGen: {}
+  };
+  formEngineState[task.id] = st;
+  return st;
+}
+
+function getAllFormQuestionsFlat(st) {
+  var out = [];
+  (st.sections || []).forEach(function(sec) {
+    (sec.questions || []).forEach(function(q) { out.push(q); });
+  });
+  return out;
+}
+
+function renderFormQuestionHtml(actId, q, displayNum, st) {
+  var qid = escapeHtml(q.id);
+  var fieldName = 'fq_' + qid;
+  var val = st.answers[q.id];
+  var otherVal = String(st.answers[q.id + '__other'] || '');
+  var reqAttr = q.required ? ' required' : '';
+  var descHtml = q.description ? '<p class="gform-q-desc">' + escapeHtml(stripEmojis(q.description)) + '</p>' : '';
+  var imgHtml = q.imageUrl
+    ? '<img src="' + DE06.image(q.imageUrl) + '" class="gform-q-image" loading="lazy" decoding="async" onclick="openLightbox(' + DE06.arg(q.imageUrl) + ')" alt="ภาพประกอบคำถาม" role="button" tabindex="0">'
+    : '';
+  var controlHtml = '';
+
+  if (q.type === 'textarea') {
+    controlHtml = '<textarea name="' + fieldName + '" data-qid="' + qid + '" placeholder="พิมพ์คำตอบ"' + reqAttr + ' style="min-height:5.625rem;" oninput="setFormAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value)">' + escapeHtml(val || '') + '</textarea>';
+  } else if (q.type === 'number') {
+    controlHtml = '<input type="number" step="any" name="' + fieldName + '" data-qid="' + qid + '" placeholder="ระบุตัวเลข" value="' + escapeHtml(val == null ? '' : String(val)) + '"' + reqAttr + ' oninput="setFormAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value)">';
+  } else if (q.type === 'date') {
+    controlHtml = '<input type="date" name="' + fieldName + '" data-qid="' + qid + '" value="' + escapeHtml(val || '') + '"' + reqAttr + ' onchange="setFormAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value)">';
+  } else if (q.type === 'time') {
+    controlHtml = '<input type="time" name="' + fieldName + '" data-qid="' + qid + '" value="' + escapeHtml(val || '') + '"' + reqAttr + ' onchange="setFormAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value)">';
+  } else if (q.type === 'select') {
+    var opts = (q.options || []).map(function(opt) {
+      var sel = String(val || '') === opt ? ' selected' : '';
+      return '<option value="' + escapeHtml(opt) + '"' + sel + '>' + escapeHtml(stripEmojis(opt)) + '</option>';
+    }).join('');
+    controlHtml = '<select name="' + fieldName + '" data-qid="' + qid + '"' + reqAttr + ' onchange="setFormAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value)"><option value="">เลือกคำตอบ</option>' + opts + '</select>';
+  } else if (q.type === 'radio') {
+    var radioItems = (q.options || []).map(function(opt, optIdx) {
+      var checked = String(val || '') === opt ? ' checked' : '';
+      return '<label class="gform-choice">' +
+        '<input type="radio" name="' + fieldName + '" value="' + escapeHtml(opt) + '"' + checked + (q.required && optIdx === 0 ? ' required' : '') + ' onchange="setFormAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value)">' +
+        '<span>' + escapeHtml(stripEmojis(opt)) + '</span>' +
+      '</label>';
+    }).join('');
+    if (q.allowOther) {
+      var otherChecked = String(val || '') === '__other__' ? ' checked' : '';
+      radioItems += '<div class="gform-other-wrap">' +
+        '<label class="gform-choice">' +
+          '<input type="radio" name="' + fieldName + '" value="__other__"' + otherChecked + ' onchange="setFormAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', \'__other__\')">' +
+          '<span>อื่นๆ</span>' +
+        '</label>' +
+        '<input type="text" class="gform-other-input" name="' + fieldName + '__other" placeholder="ระบุคำตอบเพิ่มเติม" value="' + escapeHtml(otherVal) + '" oninput="setFormOtherAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value, \'radio\')">' +
+      '</div>';
+    }
+    controlHtml = '<div class="gform-choices" role="radiogroup">' + radioItems + '</div>';
+  } else if (q.type === 'checkbox') {
+    var selectedArr = Array.isArray(val) ? val : [];
+    var cbItems = (q.options || []).map(function(opt) {
+      var checked = selectedArr.indexOf(opt) !== -1 ? ' checked' : '';
+      return '<label class="gform-choice">' +
+        '<input type="checkbox" name="' + fieldName + '" value="' + escapeHtml(opt) + '"' + checked + ' onchange="toggleFormCheckbox(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value, this.checked)">' +
+        '<span>' + escapeHtml(stripEmojis(opt)) + '</span>' +
+      '</label>';
+    }).join('');
+    if (q.allowOther) {
+      var otherCbChecked = selectedArr.indexOf('__other__') !== -1 ? ' checked' : '';
+      cbItems += '<div class="gform-other-wrap">' +
+        '<label class="gform-choice">' +
+          '<input type="checkbox" name="' + fieldName + '" value="__other__"' + otherCbChecked + ' onchange="toggleFormCheckbox(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', \'__other__\', this.checked)">' +
+          '<span>อื่นๆ</span>' +
+        '</label>' +
+        '<input type="text" class="gform-other-input" name="' + fieldName + '__other" placeholder="ระบุคำตอบเพิ่มเติม" value="' + escapeHtml(otherVal) + '" oninput="setFormOtherAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value, \'checkbox\')">' +
+      '</div>';
+    }
+    controlHtml = '<div class="gform-choices">' + cbItems + '</div>';
+  } else if (q.type === 'scale') {
+    var sMin = Number.isInteger(q.scaleMin) ? q.scaleMin : 1;
+    var sMax = Number.isInteger(q.scaleMax) ? q.scaleMax : 5;
+    var scaleBtns = [];
+    for (var n = sMin; n <= sMax; n++) {
+      var isSel = String(val) === String(n);
+      scaleBtns.push(
+        '<label class="gform-scale-opt' + (isSel ? ' is-selected' : '') + '">' +
+          '<input type="radio" name="' + fieldName + '" value="' + n + '"' + (isSel ? ' checked' : '') + (q.required && n === sMin ? ' required' : '') + ' onchange="selectFormScale(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', ' + DE06.arg(String(n)) + ', this)">' +
+          '<span>' + n + '</span>' +
+        '</label>'
+      );
+    }
+    var labelsRow = (q.scaleMinLabel || q.scaleMaxLabel)
+      ? '<div class="gform-scale-labels"><span>' + escapeHtml(stripEmojis(q.scaleMinLabel || '')) + '</span><span>' + escapeHtml(stripEmojis(q.scaleMaxLabel || '')) + '</span></div>'
+      : '';
+    controlHtml = '<div class="gform-scale-wrap">' +
+      '<div class="gform-scale-row" role="radiogroup">' + scaleBtns.join('') + '</div>' +
+      labelsRow +
+    '</div>';
+  } else if (q.type === 'image_upload') {
+    var hasImg = typeof val === 'string' && val.length > 0;
+    controlHtml = '<div class="gform-upload-wrap">' +
+      '<label class="checkin-upload-label" for="form-file-' + escapeHtml(actId) + '-' + qid + '" tabindex="0" role="button">' +
+        Icons.camera + ' <span>เลือกรูปหรือถ่ายภาพ</span>' +
+      '</label>' +
+      '<input type="file" id="form-file-' + escapeHtml(actId) + '-' + qid + '" class="checkin-file-input" accept="image/*" onchange="handleFormImageSelect(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this)">' +
+      '<div id="form-img-msg-' + escapeHtml(actId) + '-' + qid + '" class="checkin-feedback" aria-live="polite">' + (hasImg ? '<div class="checkin-status ok">' + Icons.check + ' แนบรูปภาพเรียบร้อยแล้ว</div>' : '') + '</div>' +
+      '<div id="form-img-preview-box-' + escapeHtml(actId) + '-' + qid + '" class="checkin-photo-preview" style="display:' + (hasImg ? 'block' : 'none') + ';">' +
+        '<img id="form-img-preview-' + escapeHtml(actId) + '-' + qid + '" src="' + (hasImg ? DE06.image(val) : '') + '" alt="ตัวอย่างภาพที่แนบ" role="button" tabindex="0" onclick="openFormImageLightbox(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ')">' +
+        '<button type="button" class="btn-secondary checkin-clear-photo-btn" onclick="clearFormImage(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ')">ลบรูปและเลือกใหม่</button>' +
+      '</div>' +
+    '</div>';
+  } else {
+    controlHtml = '<input type="text" name="' + fieldName + '" data-qid="' + qid + '" placeholder="พิมพ์คำตอบ" value="' + escapeHtml(val == null ? '' : String(val)) + '"' + reqAttr + ' oninput="setFormAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value)">';
+  }
+
+  return '<div class="form-group-dynamic gform-question" data-qid="' + qid + '">' +
+    '<label class="gform-q-label">' + displayNum + '. ' + escapeHtml(stripEmojis(q.label || '')) + (q.required ? ' <span class="required-mark">*</span>' : '') + '</label>' +
+    descHtml +
+    imgHtml +
+    controlHtml +
+  '</div>';
+}
+
+function buildFormSectionInnerHtml(task, st) {
+  var id = escapeHtml(task.id);
+  var sections = st.sections || [];
+  var idx = st.currentSectionIdx || 0;
+  var sec = sections[idx] || { title: '', description: '', questions: [] };
+  var totalSections = sections.length;
+
+  var headerHtml = '';
+  if (totalSections > 1) {
+    headerHtml += '<div class="gform-stepper">ส่วนที่ ' + (idx + 1) + ' จาก ' + totalSections + '</div>';
+  }
+  if (sec.title) {
+    headerHtml += '<h3 class="gform-section-title">' + escapeHtml(stripEmojis(sec.title)) + '</h3>';
+  }
+  if (sec.description) {
+    headerHtml += '<p class="gform-section-desc">' + escapeHtml(stripEmojis(sec.description)) + '</p>';
+  }
+  if (st.editingDocId) {
+    headerHtml += '<div class="checkin-status warn" style="margin-bottom:1rem;">กำลังแก้ไขคำตอบเดิมของคุณ</div>';
+  }
+
+  var qOffset = 0;
+  for (var s = 0; s < idx; s++) qOffset += (sections[s].questions || []).length;
+  var questionsHtml = (sec.questions || []).map(function(q, qIdx) {
+    return renderFormQuestionHtml(task.id, q, qOffset + qIdx + 1, st);
+  }).join('');
+
+  var isLast = idx >= totalSections - 1;
+  var actionsHtml = '<div class="gform-actions">';
+  if (st.historyStack.length > 0) {
+    actionsHtml += '<button type="button" class="btn-secondary gform-prev-btn" onclick="prevFormSection(' + DE06.arg(task.id) + ')">← ย้อนกลับ</button>';
+  }
+  if (!isLast) {
+    actionsHtml += '<button type="button" id="btn-next-form-' + id + '" class="gform-next-btn" onclick="nextFormSection(' + DE06.arg(task.id) + ')">ถัดไป →</button>';
+  } else {
+    var submitLabel = st.editingDocId ? 'บันทึกการแก้ไขคำตอบ' : 'ส่งข้อมูลแบบฟอร์ม';
+    actionsHtml += '<button id="btn-submit-form-' + id + '" type="submit" class="btn-success gform-submit-btn">' +
+      '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.send + ' ' + submitLabel + '</span>' +
+    '</button>';
+  }
+  actionsHtml += '</div>';
+
+  return headerHtml + questionsHtml + actionsHtml;
+}
+
+function rerenderFormBody(actId) {
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  var st = formEngineState[actId];
+  var body = document.getElementById('form-body-' + actId);
+  var msgEl = document.getElementById('form-msg-' + actId);
+  if (!task || !st || !body) return;
+  body.innerHTML = buildFormSectionInnerHtml(task, st);
+  if (msgEl) msgEl.innerHTML = '';
+}
+
+function setFormAnswer(actId, qId, value) {
+  var st = formEngineState[actId];
+  if (!st) return;
+  st.answers[qId] = value;
+}
+
+function setFormOtherAnswer(actId, qId, text, mode) {
+  var st = formEngineState[actId];
+  if (!st) return;
+  st.answers[qId + '__other'] = text;
+  if (text && String(text).trim()) {
+    if (mode === 'radio') {
+      st.answers[qId] = '__other__';
+      var form = document.getElementById('custom-form-' + actId);
+      var radio = form && form.querySelector('input[type="radio"][name="fq_' + qId + '"][value="__other__"]');
+      if (radio) radio.checked = true;
+    } else if (mode === 'checkbox') {
+      var arr = Array.isArray(st.answers[qId]) ? st.answers[qId].slice() : [];
+      if (arr.indexOf('__other__') === -1) arr.push('__other__');
+      st.answers[qId] = arr;
+      var form2 = document.getElementById('custom-form-' + actId);
+      var cb = form2 && form2.querySelector('input[type="checkbox"][name="fq_' + qId + '"][value="__other__"]');
+      if (cb) cb.checked = true;
+    }
+  }
+}
+
+function toggleFormCheckbox(actId, qId, value, checked) {
+  var st = formEngineState[actId];
+  if (!st) return;
+  var arr = Array.isArray(st.answers[qId]) ? st.answers[qId].slice() : [];
+  var idx = arr.indexOf(value);
+  if (checked && idx === -1) arr.push(value);
+  else if (!checked && idx !== -1) arr.splice(idx, 1);
+  st.answers[qId] = arr;
+}
+
+function selectFormScale(actId, qId, value, inputEl) {
+  setFormAnswer(actId, qId, value);
+  var row = inputEl && inputEl.closest ? inputEl.closest('.gform-scale-row') : null;
+  if (row) {
+    row.querySelectorAll('.gform-scale-opt').forEach(function(lbl) { lbl.classList.remove('is-selected'); });
+    if (inputEl.parentElement) inputEl.parentElement.classList.add('is-selected');
+  }
+}
+
+async function handleFormImageSelect(actId, qId, input) {
+  var identity = currentStudentId;
+  var st = formEngineState[actId];
+  if (!identity || !st || !input) return;
+  var file = input.files && input.files[0];
+  if (!file) return;
+
+  var gen = (st.photoGen[qId] = (st.photoGen[qId] || 0) + 1);
+  var msgEl = document.getElementById('form-img-msg-' + actId + '-' + qId);
+  var previewBox = document.getElementById('form-img-preview-box-' + actId + '-' + qId);
+  var previewImg = document.getElementById('form-img-preview-' + actId + '-' + qId);
+
+  var fileType = String(file.type || '').toLowerCase();
+  var fileName = String(file.name || '');
+  var allowedMime = /^image\/(jpeg|jpg|png|webp|heic|heif)$/.test(fileType);
+  var allowedEmptyMimeExt = fileType === '' && /\.(jpe?g|png|webp|heic|heif)$/i.test(fileName);
+  if (!allowedMime && !allowedEmptyMimeExt) {
+    st.answers[qId] = '';
+    input.value = '';
+    if (previewBox) previewBox.style.display = 'none';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">รองรับเฉพาะไฟล์ภาพ JPEG, PNG, WebP หรือ HEIC เท่านั้น</div>';
+    return;
+  }
+  if (file.size > 12 * 1024 * 1024) {
+    st.answers[qId] = '';
+    input.value = '';
+    if (previewBox) previewBox.style.display = 'none';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไฟล์ภาพต้องมีขนาดไม่เกิน 12 MB</div>';
+    return;
+  }
+
+  if (msgEl) msgEl.innerHTML = '<div class="checkin-status warn">กำลังเตรียมรูปภาพ...</div>';
+  try {
+    var compressed = await DE06.compress(file, 800, 0.7);
+    if (identity !== currentStudentId || st !== formEngineState[actId] || gen !== st.photoGen[qId]) return;
+    st.answers[qId] = compressed.dataUrl;
+    previewImg = document.getElementById('form-img-preview-' + actId + '-' + qId);
+    previewBox = document.getElementById('form-img-preview-box-' + actId + '-' + qId);
+    msgEl = document.getElementById('form-img-msg-' + actId + '-' + qId);
+    if (previewImg) {
+      previewImg.src = compressed.dataUrl;
+      previewImg.width = compressed.width;
+      previewImg.height = compressed.height;
+    }
+    if (previewBox) previewBox.style.display = 'block';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status ok">' + Icons.check + ' แนบรูปภาพเรียบร้อยแล้ว</div>';
+  } catch (err) {
+    if (identity !== currentStudentId || st !== formEngineState[actId] || gen !== st.photoGen[qId]) return;
+    st.answers[qId] = '';
+    input.value = '';
+    if (previewBox) previewBox.style.display = 'none';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่สามารถอ่านไฟล์ภาพนี้ได้ หากเป็นไฟล์ HEIC จาก iPhone กรุณาบันทึกเป็น JPG หรือแคปหน้าจอแล้วเลือกใหม่</div>';
+  }
+}
+
+function clearFormImage(actId, qId) {
+  var st = formEngineState[actId];
+  if (st) {
+    st.photoGen[qId] = (st.photoGen[qId] || 0) + 1;
+    st.answers[qId] = '';
+  }
+  var fileInput = document.getElementById('form-file-' + actId + '-' + qId);
+  if (fileInput) fileInput.value = '';
+  var previewImg = document.getElementById('form-img-preview-' + actId + '-' + qId);
+  if (previewImg) previewImg.removeAttribute('src');
+  var previewBox = document.getElementById('form-img-preview-box-' + actId + '-' + qId);
+  if (previewBox) previewBox.style.display = 'none';
+  var msgEl = document.getElementById('form-img-msg-' + actId + '-' + qId);
+  if (msgEl) msgEl.innerHTML = '';
+}
+
+function openFormImageLightbox(actId, qId) {
+  var st = formEngineState[actId];
+  if (st && st.answers[qId]) openLightbox(st.answers[qId]);
+}
+
+function syncCurrentSectionInputsToState(actId) {
+  var st = formEngineState[actId];
+  var form = document.getElementById('custom-form-' + actId);
+  if (!st || !form) return;
+  var sec = st.sections[st.currentSectionIdx] || { questions: [] };
+  (sec.questions || []).forEach(function(q) {
+    if (q.type === 'image_upload') return;
+    var name = 'fq_' + q.id;
+    if (q.type === 'checkbox') {
+      var checked = Array.from(form.querySelectorAll('input[type="checkbox"][name="' + name + '"]:checked')).map(function(el) { return el.value; });
+      st.answers[q.id] = checked;
+    } else if (q.type === 'radio' || q.type === 'scale') {
+      var sel = form.querySelector('input[type="radio"][name="' + name + '"]:checked');
+      st.answers[q.id] = sel ? sel.value : '';
+    } else {
+      var el = form.elements[name];
+      if (el) st.answers[q.id] = el.value;
+    }
+    if (q.allowOther) {
+      var otherEl = form.elements[name + '__other'];
+      if (otherEl) st.answers[q.id + '__other'] = otherEl.value;
+    }
+  });
+}
+
+function nextFormSection(actId) {
+  var st = formEngineState[actId];
+  var msgEl = document.getElementById('form-msg-' + actId);
+  if (!st) return;
+  syncCurrentSectionInputsToState(actId);
+  var sec = st.sections[st.currentSectionIdx] || { questions: [] };
+  var check = DE06.form.validateSection(sec.questions, st.answers);
+  if (!check.ok) {
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">' + escapeHtml(check.message) + '</div>';
+    return;
+  }
+  var nextIdx = DE06.form.nextSectionIndex(st.sections, st.currentSectionIdx, st.answers);
+  if (nextIdx === -1) {
+    handleDynamicFormSubmit(null, actId);
+    return;
+  }
+  st.historyStack.push(st.currentSectionIdx);
+  st.currentSectionIdx = nextIdx;
+  rerenderFormBody(actId);
+}
+
+function prevFormSection(actId) {
+  var st = formEngineState[actId];
+  if (!st || !st.historyStack.length) return;
+  syncCurrentSectionInputsToState(actId);
+  st.currentSectionIdx = st.historyStack.pop();
+  rerenderFormBody(actId);
+}
+
+async function initFormSection(task) {
+  if (!task || !currentStudentId) return;
+  var identity = currentStudentId;
+  var gen = ++formInitGen;
+  var maxResponses = getFormMaxResponses(task);
+  if (maxResponses === 0) return;
+
+  try {
+    var snap = await db.collection('dynamic_submissions')
+      .where('activityId', '==', task.id)
+      .where('studentId', '==', identity)
+      .get();
+    if (identity !== currentStudentId || gen !== formInitGen) return;
+    var st = formEngineState[task.id];
+    if (!st) return;
+    var docs = [];
+    snap.forEach(function(doc) {
+      var d = doc.data() || {};
+      if (d.formType && d.formType !== 'form') return;
+      docs.push({ id: doc.id, data: d });
+    });
+    docs.sort(function(a, b) {
+      var ta = a.data.timestamp && typeof a.data.timestamp.toMillis === 'function' ? a.data.timestamp.toMillis() : 0;
+      var tb = b.data.timestamp && typeof b.data.timestamp.toMillis === 'function' ? b.data.timestamp.toMillis() : 0;
+      return tb - ta;
+    });
+    st.priorDocs = docs;
+    if (docs.length >= maxResponses) {
+      renderFormQuotaReached(task, st);
+    }
+  } catch (err) {
+    console.warn('Form prior check error:', err);
+  }
+}
+
+function renderFormQuotaReached(task, st) {
+  var form = document.getElementById('custom-form-' + task.id);
+  var quotaBox = document.getElementById('form-quota-box-' + task.id);
+  if (!quotaBox) return;
+  if (form) form.hidden = true;
+  quotaBox.hidden = false;
+
+  var confirmMsg = String(task.formConfirmationMsg || '').trim() || 'บันทึกคำตอบของคุณเรียบร้อยแล้ว';
+  var latest = st.priorDocs[0] && st.priorDocs[0].data ? st.priorDocs[0].data : null;
+  var timeLine = latest && latest.submittedAt ? '<p class="gform-quota-meta">ส่งล่าสุดเมื่อ ' + escapeHtml(latest.submittedAt) + '</p>' : '';
+  var editBtn = task.formAllowEditResponse === true && st.priorDocs.length > 0
+    ? '<button type="button" class="btn-secondary gform-edit-btn" onclick="startEditFormResponse(' + DE06.arg(task.id) + ')">แก้ไขคำตอบเดิม</button>'
+    : '';
+
+  quotaBox.innerHTML =
+    '<div class="checkin-status ok">' +
+      '<strong>' + Icons.check + ' ' + escapeHtml(stripEmojis(confirmMsg)) + '</strong>' +
+      '<p>คุณส่งแบบฟอร์มนี้ครบตามจำนวนที่กำหนดแล้ว</p>' +
+      timeLine +
+    '</div>' +
+    editBtn;
+}
+
+function startEditFormResponse(actId) {
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  var st = formEngineState[actId];
+  if (!task || !st || !st.priorDocs.length) return;
+  var latest = st.priorDocs[0];
+  st.editingDocId = latest.id;
+  st.currentSectionIdx = 0;
+  st.historyStack = [];
+  st.answers = {};
+
+  if (latest.data && latest.data.formAnswersById && typeof latest.data.formAnswersById === 'object') {
+    Object.keys(latest.data.formAnswersById).forEach(function(k) {
+      var v = latest.data.formAnswersById[k];
+      st.answers[k] = Array.isArray(v) ? v.slice() : v;
+    });
+  } else if (latest.data && latest.data.formData && typeof latest.data.formData === 'object') {
+    getAllFormQuestionsFlat(st).forEach(function(q, idx) {
+      var key = q.label || ('คำถามที่ ' + (idx + 1));
+      if (latest.data.formData[key] !== undefined && latest.data.formData[key] !== '-') {
+        st.answers[q.id] = latest.data.formData[key];
+      }
+    });
+  }
+
+  var form = document.getElementById('custom-form-' + actId);
+  var quotaBox = document.getElementById('form-quota-box-' + actId);
+  if (quotaBox) quotaBox.hidden = true;
+  if (form) {
+    delete form.dataset.complete;
+    form.hidden = false;
+  }
+  rerenderFormBody(actId);
+}
+
+async function handleDynamicFormSubmit(e, actId) {
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  var identity = currentStudentId;
+  var form = document.getElementById('custom-form-' + actId);
+  if (!identity || (form && form.dataset.complete)) return;
+  if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
+  var key = 'student:write:handleDynamicFormSubmit:' + identity + ':' + String(actId || '');
+  if (!DE06.lock(key)) return;
+  try {
+    return await perform_handleDynamicFormSubmit(e, actId);
+  } finally {
+    DE06.unlock(key);
+    DE06.invalidate('student:');
+    invalidateUsageHistoryFlag();
+  }
+}
+
+async function perform_handleDynamicFormSubmit(e, actId) {
+  var identity = currentStudentId;
+  if (e && typeof e.preventDefault === 'function') e.preventDefault();
+  if (!identity) return alert('กรุณาเข้าสู่ระบบก่อนส่งแบบฟอร์ม');
+
+  var form = document.getElementById('custom-form-' + actId);
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  if (!form || !task) return;
+
+  var st = formEngineState[actId] || resetFormEngineState(task);
+  syncCurrentSectionInputsToState(actId);
+
+  var currentSec = st.sections[st.currentSectionIdx] || { questions: [] };
+  var msgEl = document.getElementById('form-msg-' + actId);
+  var check = DE06.form.validateSection(currentSec.questions, st.answers);
+  if (!check.ok) {
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">' + escapeHtml(check.message) + '</div>';
+    return;
+  }
+
+  var btn = document.getElementById('btn-submit-form-' + actId) || document.getElementById('btn-next-form-' + actId);
+  var originalBtnHtml = btn ? btn.innerHTML : '';
+  if (btn) { btn.disabled = true; btn.innerText = 'กำลังบันทึกข้อมูล...'; }
+  if (msgEl) msgEl.innerHTML = '<span style="color:#92400e;">กำลังบันทึกคำตอบของคุณ...</span>';
+
+  try {
+    var timeOk = await ensureServerTimeForTask(task);
+    if (identity !== currentStudentId) return;
+    if (!timeOk) {
+      if (msgEl) msgEl.innerHTML = '<span style="color:#991b1b;">ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่</span>';
+      if (btn) { btn.disabled = false; btn.innerHTML = originalBtnHtml; }
+      return;
+    }
+    if (!isActivityOpenNow(task)) {
+      if (msgEl) msgEl.innerHTML = '<span style="color:#991b1b;">กิจกรรมนี้ปิดรับแล้ว</span>';
+      alert('กิจกรรมนี้ปิดรับแล้ว');
+      return;
+    }
+
+    var maxResponses = getFormMaxResponses(task);
+    if (maxResponses > 0 && !st.editingDocId) {
+      var liveSnap = await db.collection('dynamic_submissions')
+        .where('activityId', '==', actId)
+        .where('studentId', '==', identity)
+        .get();
+      if (identity !== currentStudentId) return;
+      var liveDocs = [];
+      liveSnap.forEach(function(doc) {
+        var d = doc.data() || {};
+        if (d.formType && d.formType !== 'form') return;
+        liveDocs.push({ id: doc.id, data: d });
+      });
+      liveDocs.sort(function(a, b) {
+        var ta = a.data.timestamp && typeof a.data.timestamp.toMillis === 'function' ? a.data.timestamp.toMillis() : 0;
+        var tb = b.data.timestamp && typeof b.data.timestamp.toMillis === 'function' ? b.data.timestamp.toMillis() : 0;
+        return tb - ta;
+      });
+      st.priorDocs = liveDocs;
+      if (liveDocs.length >= maxResponses) {
+        renderFormQuotaReached(task, st);
+        return;
+      }
+    }
+
+    var allFlatQuestions = getAllFormQuestionsFlat(st);
+    var answersByLabel = {};
+    var sheetHeaders = ['รหัสนักศึกษา', 'ชื่อนักศึกษา', 'เวลาส่ง'];
+    var submittedAt = formatBangkokNow(serverNowMs());
+    var sheetValues = [identity, currentStudentName || '', submittedAt];
+
+    allFlatQuestions.forEach(function(q, idx) {
+      var labelKey = q.label || ('คำถามที่ ' + (idx + 1));
+      var raw = st.answers[q.id];
+      var otherText = String(st.answers[q.id + '__other'] || '').trim();
+      var savedVal;
+      if (q.type === 'checkbox') {
+        var arr = Array.isArray(raw) ? raw.map(function(item) { return item === '__other__' ? otherText : item; }).filter(Boolean) : [];
+        savedVal = arr.length ? arr : '-';
+      } else if (q.type === 'radio') {
+        savedVal = raw === '__other__' ? (otherText || '-') : (raw || '-');
+      } else if (q.type === 'image_upload') {
+        savedVal = typeof raw === 'string' && raw ? raw : '-';
+      } else {
+        savedVal = raw !== undefined && raw !== null && String(raw).trim() !== '' ? String(raw) : '-';
+      }
+      answersByLabel[labelKey] = savedVal;
+      sheetHeaders.push(labelKey);
+      sheetValues.push(savedVal === '-' ? '' : DE06.form.formatAnswer(q, savedVal));
+    });
+
+    var payload = {
+      activityId: actId,
+      studentId: identity,
+      studentName: currentStudentName,
+      activityTitle: task.title || '',
+      formType: 'form',
+      formData: answersByLabel,
+      formAnswersById: Object.assign({}, st.answers),
+      submittedAt: submittedAt,
+      timestamp: firebase.firestore.FieldValue.serverTimestamp()
+    };
+
+    var payloadBytes = typeof Blob === 'function' ? new Blob([JSON.stringify(payload)]).size : JSON.stringify(payload).length;
+    if (payloadBytes > 750 * 1024) {
+      throw new Error('ขนาดข้อมูลและรูปภาพรวมกันใหญ่เกินกำหนด กรุณาลดจำนวนหรือเปลี่ยนรูปภาพ');
+    }
+
+    var docId = '';
+    if (st.editingDocId) {
+      docId = st.editingDocId;
+      await db.collection('dynamic_submissions').doc(docId).set(payload, { merge: true });
+    } else if (maxResponses === 1) {
+      docId = actId + '_' + identity;
+      await db.runTransaction(async function(tx) {
+        var ref = db.collection('dynamic_submissions').doc(docId);
+        var existingSnap = await tx.get(ref);
+        if (identity !== currentStudentId) throw new Error('identity');
+        if (existingSnap.exists) throw new Error('quota_exceeded');
+        tx.set(ref, payload);
+      });
+    } else {
+      var newRef = await db.collection('dynamic_submissions').add(payload);
+      docId = newRef && newRef.id ? newRef.id : (actId + '_' + identity + '_' + Date.now());
+    }
+
+    if (identity !== currentStudentId) return;
+
+    var formRowKey = maxResponses === 1 ? identity : '';
+    syncRowToMasterSheet(task, formRowKey, sheetHeaders, sheetValues);
+
+    if (st.editingDocId) {
+      if (st.priorDocs[0] && st.priorDocs[0].id === docId) {
+        st.priorDocs[0].data = payload;
+      }
+      st.editingDocId = '';
+    } else {
+      st.priorDocs.unshift({ id: docId, data: payload });
+    }
+
+    if (maxResponses > 0 && st.priorDocs.length >= maxResponses) {
+      renderFormQuotaReached(task, st);
+      return;
+    }
+
+    var confirmMsg = String(task.formConfirmationMsg || '').trim() || 'บันทึกคำตอบของคุณเรียบร้อยแล้ว';
+    form.dataset.complete = 'true';
+    if (btn) btn.textContent = 'บันทึกแล้ว';
+    if (msgEl) msgEl.innerHTML = '<span style="color:#065f46; font-weight:600; display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' ' + escapeHtml(stripEmojis(confirmMsg)) + '</span>';
+    st.answers = {};
+    st.currentSectionIdx = 0;
+    st.historyStack = [];
+    form.reset();
+  } catch (err) {
+    if (identity !== currentStudentId) return;
+    if (err && err.message === 'identity') return;
+    if (err && err.message === 'quota_exceeded') {
+      await initFormSection(task);
+      renderFormQuotaReached(task, formEngineState[actId] || st);
+      return;
+    }
+    if (msgEl) msgEl.innerHTML = '<span style="color:#dc2626;">เกิดข้อผิดพลาด: ' + escapeHtml(err.message) + '</span>';
+    if (btn) { btn.disabled = false; btn.innerHTML = originalBtnHtml || ('<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.send + ' ส่งข้อมูลแบบฟอร์ม</span>'); }
+  }
+}
+
+document.addEventListener('input', function(event) {
+  var form = event.target && event.target.closest ? event.target.closest('form[id^="custom-form-"]') : null;
+  if (!form || !form.dataset.complete) return;
+  delete form.dataset.complete;
+  var button = form.querySelector('button[type="submit"]');
+  if (button) { button.disabled = false; button.textContent = 'ส่งข้อมูลแบบฟอร์ม'; }
+  var message = form.querySelector('[id^="form-msg-"]');
+  if (message) message.textContent = '';
+});
+
+// =============================================
+//  PRODUCT ORDER ENGINE
+// =============================================
+function renderProductOrder(task, cover) {
+  var fields = [['designs', 'แบบสินค้า'], ['colors', 'สี'], ['sizes', 'ไซส์']].map(function(pair) {
+    var key = pair[0], label = pair[1];
+    var options = DE06.productOptions(task[key]);
+    if (key === 'sizes' && task.hasCustomSize) options.push('ไซส์พิเศษ');
+    return options.length
+      ? '<label>' + label + '<select name="' + key + '" required onchange="updateProductTotal(' + DE06.arg(task.id) + ')"><option value="">เลือก' + label + '</option>' + options.map(function(x) { return '<option value="' + escapeHtml(x) + '">' + escapeHtml(x) + '</option>'; }).join('') + '</select></label>'
+      : '';
+  }).join('');
+
+  var displayPrice = task.salePrice !== '' && task.salePrice != null ? task.salePrice : task.price;
+  return '<div class="responsive-two-col">' +
+    '<div>' +
+      cover +
+      '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+      (task.desc ? '<p class="checkin-desc">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
+      '<p style="font-weight:600; color:var(--main-blue);">ราคา ' + escapeHtml(String(displayPrice)) + ' บาท</p>' +
+      (task.productDetails ? '<p style="white-space:pre-wrap; line-height:1.65;">' + escapeHtml(stripEmojis(task.productDetails)) + '</p>' : '') +
+    '</div>' +
+    '<form id="product-order-' + escapeHtml(task.id) + '" onsubmit="event.preventDefault(); submitProductOrder(' + DE06.arg(task.id) + ')" style="background:#ffffff; border:1px solid #dce2e8; border-radius:0.75rem; padding:1.25rem; text-align:left;">' +
+      fields +
+      '<label hidden>รายละเอียดไซส์พิเศษ<input name="customSize" maxlength="200"></label>' +
+      '<label>จำนวน<input name="quantity" type="number" min="1" max="' + (Number(task.maxQuantity) || 99) + '" step="1" value="1" required oninput="updateProductTotal(' + DE06.arg(task.id) + ')"></label>' +
+      '<p id="product-total-' + escapeHtml(task.id) + '" aria-live="polite" style="font-weight:600; color:var(--main-blue);">เลือกสินค้าเพื่อดูยอดสั่งซื้อ</p>' +
+      '<button type="submit" class="btn-success">ยืนยันการสั่งซื้อ</button>' +
+      '<p id="product-message-' + escapeHtml(task.id) + '" role="status"></p>' +
+    '</form>' +
+  '</div>';
+}
+
+function updateProductTotal(id) {
+  var form = document.getElementById('product-order-' + id);
+  var task = (allTasks || []).find(function(t) { return t.id === id; });
+  if (!form || !task) return;
+  var data = Object.fromEntries(new FormData(form));
+  var output = document.getElementById('product-total-' + id);
+  var custom = form.elements.customSize;
+  if (custom && custom.parentElement) {
+    custom.parentElement.hidden = data.sizes !== 'ไซส์พิเศษ';
+    custom.required = data.sizes === 'ไซส์พิเศษ';
+  }
+  try {
+    var quote = DE06.productQuote(task, data, Number(data.quantity));
+    if (output) output.textContent = 'ยอดสั่งซื้อ ' + quote.totalPrice.toLocaleString('th-TH') + ' บาท';
+  } catch (error) {
+    if (output) output.textContent = error.message;
+  }
+}
+
+async function submitProductOrder(id) {
+  var identity = currentStudentId;
+  var name = currentStudentName;
+  var form = document.getElementById('product-order-' + id);
+  var task = (allTasks || []).find(function(t) { return t.id === id; });
+  if (!identity || !form || !task) return;
+  updateProductTotal(id);
+  if (!form.reportValidity()) return;
+
+  var message = document.getElementById('product-message-' + id);
+  var button = form.querySelector('button[type="submit"]');
+  if (!navigator.onLine) {
+    if (message) message.textContent = 'กรุณาลองใหม่เมื่อออนไลน์';
+    return;
+  }
+  var key = 'student:write:product:' + identity + ':' + id;
+  if (form.dataset.complete || !DE06.lock(key)) return;
+  if (button) button.disabled = true;
+
+  try {
+    var timeOk = await ensureServerTimeForTask(task);
+    if (identity !== currentStudentId) return;
+    if (!timeOk) {
+      if (message) message.textContent = 'ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่';
+      if (button) button.disabled = false;
+      return;
+    }
+    if (!isActivityOpenNow(task)) {
+      if (message) message.textContent = 'สินค้านี้ปิดรับแล้ว';
+      if (button) button.disabled = false;
+      return;
+    }
+
+    var selection = Object.fromEntries(new FormData(form));
+    var quote = DE06.productQuote(task, selection, Number(selection.quantity));
+    var formData = {
+      'แบบสินค้า': selection.designs || '-',
+      'สี': selection.colors || '-',
+      'ไซส์': selection.sizes === 'ไซส์พิเศษ' ? 'ไซส์พิเศษ: ' + String(selection.customSize || '').trim() : (selection.sizes || '-'),
+      'จำนวน': quote.quantity,
+      'ราคาต่อชิ้น': quote.unitPrice,
+      'ยอดสั่งซื้อ': quote.totalPrice,
+      'สถานะ': 'รอดำเนินการ'
+    };
+
+    await db.collection('dynamic_submissions').add({
+      activityId: id,
+      activityTitle: task.title,
+      studentId: identity,
+      studentName: name,
+      formType: 'product_order',
+      formData: formData,
+      productSnapshot: Object.assign({ title: task.title, selection: selection }, quote),
+      status: 'pending',
+      submittedAt: formatBangkokNow(serverNowMs()),
+      timestamp: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    DE06.invalidate('student:');
+    invalidateUsageHistoryFlag();
+    if (identity !== currentStudentId) return;
+    form.dataset.complete = 'true';
+    if (message) message.textContent = 'บันทึกการสั่งซื้อแล้ว รอดำเนินการ';
+    if (button) button.textContent = 'บันทึกแล้ว';
+  } catch (error) {
+    if (identity === currentStudentId) {
+      if (message) message.textContent = error.message;
+      if (button) button.disabled = false;
+    }
+  } finally {
+    DE06.unlock(key);
+  }
+}
+
+// =============================================
+//  GEOFENCED CHECK-IN ENGINE (Global Server Time)
+// =============================================
+function getCheckinDeviceId() {
+  var key = 'de06_device_id';
+  var id = DE06.storage.getItem(key);
+  if (id && typeof id === 'string' && id.trim()) return id.trim();
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    id = crypto.randomUUID();
+  } else {
+    id = 'dev-' + serverNowMs().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + '-' + Math.random().toString(36).slice(2, 10);
+  }
+  DE06.storage.setItem(key, id);
+  return id;
+}
+
+function formatCheckinScheduleTime(str) {
+  if (!str) return '';
+  var ms = (typeof DE06 !== 'undefined' && DE06.geo && typeof DE06.geo.parseTime === 'function')
+    ? DE06.geo.parseTime(str)
+    : parseSafeDate(str).getTime();
+  if (!Number.isFinite(ms)) return '';
+  return new Date(ms).toLocaleString('th-TH', {
+    timeZone: 'Asia/Bangkok',
+    dateStyle: 'medium',
+    timeStyle: 'short'
+  }) + ' น.';
+}
+
+function checkinSkeletonHtml() {
+  return '<div class="checkin-skeleton" aria-hidden="true">' +
+    '<div class="skeleton-line" style="width:55%; height:1.25rem;"></div>' +
+    '<div class="skeleton-line" style="width:100%; height:4.5rem; margin-top:0.75rem;"></div>' +
+    '<div class="skeleton-line" style="width:100%; height:4.5rem; margin-top:0.75rem;"></div>' +
+    '<div class="skeleton-line" style="width:100%; height:3rem; margin-top:0.75rem;"></div>' +
+  '</div>';
+}
+
+function renderCheckinSectionBody(task, coverImgHtml) {
+  var radius = Number(task.checkinRadius) || 100;
+  var openText = formatCheckinScheduleTime(task.checkinStart);
+  var lateText = formatCheckinScheduleTime(task.checkinLateAfter);
+  var closeText = formatCheckinScheduleTime(task.endDate);
+
+  var metaRows = [];
+  if (task.checkinPlaceName) {
+    metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.mapPin + ' สถานที่</span><span class="checkin-meta-value">' + escapeHtml(stripEmojis(task.checkinPlaceName)) + '</span></div>');
+  }
+  metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.info + ' รัศมีพื้นที่</span><span class="checkin-meta-value">' + escapeHtml(String(radius)) + ' เมตร</span></div>');
+  if (openText) {
+    metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.clock + ' เปิดรับเช็คชื่อ</span><span class="checkin-meta-value">' + escapeHtml(openText) + '</span></div>');
+  }
+  if (lateText) {
+    metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.clock + ' เริ่มนับมาสาย</span><span class="checkin-meta-value">' + escapeHtml(lateText) + '</span></div>');
+  }
+  if (closeText) {
+    metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.calendar + ' ปิดรับเช็คชื่อ</span><span class="checkin-meta-value">' + escapeHtml(closeText) + '</span></div>');
+  }
+
+  return '<div class="responsive-two-col">' +
+    '<div>' +
+      coverImgHtml +
+      '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+      (task.desc ? '<p class="checkin-desc">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
+      '<div class="checkin-meta-card">' + metaRows.join('') + '</div>' +
+    '</div>' +
+    '<div>' +
+      '<div id="checkin-box-' + escapeHtml(task.id) + '" class="checkin-box" aria-live="polite" aria-busy="true">' +
+        checkinSkeletonHtml() +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function hasValidCheckinCoords(task) {
+  if (!task) return false;
+  var latStr = String(task.checkinLat == null ? '' : task.checkinLat).trim();
+  var lngStr = String(task.checkinLng == null ? '' : task.checkinLng).trim();
+  if (!latStr || !lngStr) return false;
+  return DE06.geo.valid(Number(latStr), Number(lngStr));
+}
+
+async function isCheckinDeviceLocked(actId, identity) {
+  var usedBy = DE06.storage.getItem('de06_checkin_' + actId);
+  if (!usedBy || usedBy === identity) return false;
+  var deviceId = getCheckinDeviceId();
+  var devDocId = actId + '_' + deviceId;
+  try {
+    var devSnap;
+    try {
+      devSnap = await db.collection('checkin_devices').doc(devDocId).get();
+    } catch (devErr) {
+      if (isPermissionError(devErr)) {
+        devSnap = await db.collection('dynamic_submissions').doc('checkin_device_' + devDocId).get();
+      } else {
+        throw devErr;
+      }
+    }
+    if (!devSnap || !devSnap.exists) {
+      DE06.storage.removeItem('de06_checkin_' + actId);
+      return false;
+    }
+    var data = devSnap.data() || {};
+    var lockOwner = data.studentId || data.ownerId || '';
+    if (lockOwner === identity) {
+      DE06.storage.removeItem('de06_checkin_' + actId);
+      return false;
+    }
+    return true;
+  } catch (e) {
+    return true;
+  }
+}
+
+function getOrCreateCheckinState(actId, identity) {
+  var st = checkinState[actId];
+  if (!st || st.studentId !== identity) {
+    st = { studentId: identity, location: null, photo: null, locating: false, submitting: false, photoGen: 0 };
+    checkinState[actId] = st;
+  }
+  return st;
+}
+
+async function initCheckinSection(task) {
+  if (!task || !currentStudentId) return;
+  var identity = currentStudentId;
+  var gen = ++checkinRequestGen;
+  var box = document.getElementById('checkin-box-' + task.id);
+  if (!box) return;
+
+  box.setAttribute('aria-busy', 'true');
+  box.innerHTML = checkinSkeletonHtml();
+
+  return DE06.request('student:checkin:' + identity + ':' + task.id, async function() {
+    try {
+      if (typeof DE06 !== 'undefined' && DE06.time && typeof DE06.time.ready === 'function') {
+        await DE06.time.ready();
+      }
+      if (identity !== currentStudentId || gen !== checkinRequestGen) return;
+
+      box = document.getElementById('checkin-box-' + task.id);
+      if (!box) return;
+
+      // Fail-closed: never open check-in without verified global server time
+      if (isTimeGatedActivity(task) && !isServerTimeSynced()) {
+        box.setAttribute('aria-busy', 'false');
+        box.innerHTML = serverTimeErrorHtml('retryInitCheckin(' + DE06.arg(task.id) + ')');
+        return;
+      }
+
+      var recId = task.id + '_' + identity;
+      var snap;
+      var usedFallback = false;
+      try {
+        snap = await db.collection('checkins').doc(recId).get();
+      } catch (readErr) {
+        if (isPermissionError(readErr)) {
+          usedFallback = true;
+          snap = await db.collection('dynamic_submissions').doc(recId).get();
+        } else {
+          throw readErr;
+        }
+      }
+      if (identity !== currentStudentId || gen !== checkinRequestGen) return;
+
+      box = document.getElementById('checkin-box-' + task.id);
+      if (!box) return;
+      box.setAttribute('aria-busy', 'false');
+
+      var recData = snap && snap.exists ? (snap.data() || {}) : null;
+      if (recData && (!usedFallback || recData.formType === 'checkin')) {
+        renderCheckinConfirmed(box, task, recData);
+        return;
+      }
+
+      var deviceLocked = await isCheckinDeviceLocked(task.id, identity);
+      if (identity !== currentStudentId || gen !== checkinRequestGen) return;
+      box = document.getElementById('checkin-box-' + task.id);
+      if (!box) return;
+      if (deviceLocked) {
+        renderCheckinDeviceLocked(box);
+        return;
+      }
+
+      var win = DE06.geo.window(task, serverNowMs());
+      if (win === 'before' || win === 'closed') {
+        renderCheckinWindowNotice(box, task, win);
+        return;
+      }
+
+      if (!hasValidCheckinCoords(task)) {
+        box.innerHTML = '<div class="checkin-status error"><strong>ยังไม่ได้ตั้งค่าพิกัดจุดเช็คชื่อ</strong><p>กรุณาติดต่อผู้ดูแลระบบเพื่อตั้งค่าตำแหน่งของกิจกรรมนี้</p></div>';
+        return;
+      }
+
+      renderCheckinFlow(box, task);
+    } catch (err) {
+      if (identity !== currentStudentId || gen !== checkinRequestGen) return;
+      box = document.getElementById('checkin-box-' + task.id);
+      if (!box) return;
+      box.setAttribute('aria-busy', 'false');
+      var errDetail = isPermissionError(err)
+        ? 'ไม่มีสิทธิ์เข้าถึงข้อมูลเช็คชื่อ กรุณาแจ้งผู้ดูแลระบบอัปเดตกฎ Firestore'
+        : 'กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง';
+      box.innerHTML = '<div class="checkin-status error">' +
+        '<strong>โหลดสถานะเช็คชื่อไม่สำเร็จ</strong>' +
+        '<p>' + escapeHtml(errDetail) + '</p>' +
+        '<button type="button" class="btn-secondary checkin-retry-btn" onclick="retryInitCheckin(' + DE06.arg(task.id) + ')">ลองใหม่</button>' +
+      '</div>';
+    }
+  });
+}
+
+async function retryInitCheckin(actId) {
+  if (typeof DE06 !== 'undefined' && DE06.time && typeof DE06.time.sync === 'function') {
+    await DE06.time.sync().catch(function() { return false; });
+  }
+  DE06.invalidate('student:checkin:');
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  if (task) initCheckinSection(task);
+}
+
+function renderCheckinConfirmed(box, task, rec) {
+  var isLate = rec.status === 'late';
+  var statusLabel = isLate ? 'มาสาย' : 'ตรงเวลา';
+  var badgeClass = isLate ? 'checkin-badge-late' : 'checkin-badge-ontime';
+  var timeStr = rec.checkedAt || '-';
+
+  var methodRow = '';
+  if (rec.isManual) {
+    methodRow = '<div class="checkin-confirmed-item"><span class="checkin-meta-label">วิธีเช็คชื่อ</span><span class="checkin-meta-value">แอดมินเช็คให้</span></div>';
+  } else if (rec.distance !== null && rec.distance !== undefined && Number.isFinite(Number(rec.distance))) {
+    methodRow = '<div class="checkin-confirmed-item"><span class="checkin-meta-label">ระยะห่างจากจุดเช็คชื่อ</span><span class="checkin-meta-value">' + escapeHtml(String(Number(rec.distance))) + ' เมตร</span></div>';
+  }
+
+  box.innerHTML = '<div class="checkin-confirmed-card">' +
+    '<div class="checkin-status ok">' +
+      '<div class="checkin-confirmed-head">' +
+        '<span class="checkin-confirmed-title">' + Icons.check + ' เช็คชื่อเรียบร้อยแล้ว</span>' +
+        '<span class="' + badgeClass + '">' + statusLabel + '</span>' +
+      '</div>' +
+    '</div>' +
+    '<div class="checkin-confirmed-grid">' +
+      '<div class="checkin-confirmed-item"><span class="checkin-meta-label">ผู้เช็คชื่อ</span><span class="checkin-meta-value">' + escapeHtml(stripEmojis(rec.studentName || currentStudentName || '-')) + '</span></div>' +
+      '<div class="checkin-confirmed-item"><span class="checkin-meta-label">รหัสนักศึกษา</span><span class="checkin-meta-value">' + escapeHtml(rec.studentId || currentStudentId || '-') + '</span></div>' +
+      '<div class="checkin-confirmed-item"><span class="checkin-meta-label">เวลาเช็คชื่อ</span><span class="checkin-meta-value">' + escapeHtml(timeStr) + '</span></div>' +
+      '<div class="checkin-confirmed-item"><span class="checkin-meta-label">สถานะ</span><span class="checkin-meta-value">' + statusLabel + '</span></div>' +
+      methodRow +
+    '</div>' +
+  '</div>';
+}
+
+function renderCheckinDeviceLocked(box) {
+  box.innerHTML = '<div class="checkin-status error">' +
+    '<strong>อุปกรณ์นี้ถูกใช้เช็คชื่อรอบนี้แล้ว</strong>' +
+    '<p>ไม่สามารถใช้เครื่องเดิมเช็คชื่อด้วยรหัสนักศึกษาอื่นได้ กรุณาใช้อุปกรณ์ของตนเอง</p>' +
+  '</div>';
+}
+
+function renderCheckinWindowNotice(box, task, win) {
+  if (win === 'before') {
+    var openStr = formatCheckinScheduleTime(task.checkinStart);
+    box.innerHTML = '<div class="checkin-status warn">' +
+      '<strong>ยังไม่ถึงเวลาเปิดรับเช็คชื่อ</strong>' +
+      '<p>' + (openStr ? 'เปิดรับเช็คชื่อเวลา ' + escapeHtml(openStr) : 'กรุณารอจนถึงเวลาเปิดรับเช็คชื่อ') + '</p>' +
+      '<button type="button" class="btn-secondary checkin-retry-btn" onclick="retryInitCheckin(' + DE06.arg(task.id) + ')">ตรวจสอบเวลาอีกครั้ง</button>' +
+    '</div>';
+  } else {
+    box.innerHTML = '<div class="checkin-status error">' +
+      '<strong>ปิดรับเช็คชื่อแล้ว</strong>' +
+      '<p>กิจกรรมนี้สิ้นสุดเวลาเปิดรับเช็คชื่อแล้ว</p>' +
+    '</div>';
+  }
+}
+
+function renderCheckinMeterHtml(distance, radius) {
+  var distOk = distance <= radius;
+  return '<div class="checkin-meter">' +
+    '<div class="checkin-meter-item">' +
+      '<span class="checkin-meter-label">ระยะห่างจากจุดเช็คชื่อ</span>' +
+      '<span class="checkin-meter-val ' + (distOk ? 'is-ok' : 'is-bad') + '">' + escapeHtml(String(distance)) + ' ม. / ' + escapeHtml(String(radius)) + ' ม.</span>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderCheckinFlow(box, task) {
+  var id = escapeHtml(task.id);
+  var st = getOrCreateCheckinState(task.id, currentStudentId);
+  var hasFreshLoc = !!(st.location && (serverNowMs() - st.location.fetchedAt <= CHECKIN_LOCATION_TTL_MS));
+  if (!hasFreshLoc) st.location = null;
+
+  var radius = Number(task.checkinRadius) || 100;
+
+  var initialLocHtml = hasFreshLoc
+    ? renderCheckinMeterHtml(st.location.distance, radius) +
+      '<div class="checkin-status ok">' + Icons.check + ' อยู่ในพื้นที่เช็คชื่อแล้ว</div>'
+    : '';
+
+  var hasPhoto = !!(st.photo && st.photo.dataUrl);
+  var photoDims = hasPhoto ? DE06.dimensions(st.photo.width, st.photo.height) : '';
+
+  box.innerHTML = '' +
+    '<div id="checkin-step-1-' + id + '" class="checkin-step' + (hasFreshLoc ? ' is-complete' : '') + '">' +
+      '<div class="checkin-step-header"><span id="checkin-step-num-1-' + id + '" class="checkin-step-num">' + (hasFreshLoc ? Icons.check : '1') + '</span><span class="checkin-step-title">ตรวจสอบตำแหน่ง</span></div>' +
+      '<button type="button" id="checkin-loc-btn-' + id + '" class="checkin-action-btn" onclick="locateForCheckin(' + DE06.arg(task.id) + ')">' +
+        Icons.mapPin + ' <span>' + (hasFreshLoc ? 'ตรวจสอบตำแหน่งอีกครั้ง' : 'ตรวจสอบตำแหน่ง') + '</span>' +
+      '</button>' +
+      '<div id="checkin-loc-status-' + id + '" class="checkin-feedback" aria-live="polite">' + initialLocHtml + '</div>' +
+    '</div>' +
+
+    '<div id="checkin-step-2-' + id + '" class="checkin-step' + (hasPhoto ? ' is-complete' : '') + '">' +
+      '<div class="checkin-step-header"><span id="checkin-step-num-2-' + id + '" class="checkin-step-num">' + (hasPhoto ? Icons.check : '2') + '</span><span class="checkin-step-title">แนบรูปยืนยันตัวตน</span></div>' +
+      '<label class="checkin-upload-label" for="checkin-file-' + id + '" tabindex="0" role="button">' +
+        Icons.camera + ' <span>เลือกรูปหรือถ่ายภาพ</span>' +
+      '</label>' +
+      '<input type="file" id="checkin-file-' + id + '" class="checkin-file-input" accept="image/*" onchange="handleCheckinPhotoSelect(' + DE06.arg(task.id) + ', this)">' +
+      '<div id="checkin-photo-msg-' + id + '" class="checkin-feedback" aria-live="polite">' + (hasPhoto ? '<div class="checkin-status ok">' + Icons.check + ' แนบรูปภาพเรียบร้อยแล้ว</div>' : '') + '</div>' +
+      '<div id="checkin-photo-preview-box-' + id + '" class="checkin-photo-preview" style="display:' + (hasPhoto ? 'block' : 'none') + ';">' +
+        '<img id="checkin-photo-preview-' + id + '" src="' + (hasPhoto ? DE06.image(st.photo.dataUrl) : '') + '"' + photoDims + ' alt="ตัวอย่างภาพยืนยันตัวตน" role="button" tabindex="0" onclick="openCheckinPhotoLightbox(' + DE06.arg(task.id) + ')">' +
+        '<button type="button" class="btn-secondary checkin-clear-photo-btn" onclick="clearCheckinPhoto(' + DE06.arg(task.id) + ')">ลบรูปและเลือกใหม่</button>' +
+      '</div>' +
+    '</div>' +
+
+    '<div id="checkin-step-3-' + id + '" class="checkin-step">' +
+      '<div class="checkin-step-header"><span class="checkin-step-num">3</span><span class="checkin-step-title">ยืนยันเช็คชื่อ</span></div>' +
+      '<button type="button" id="btn-checkin-submit-' + id + '" class="btn-success checkin-submit-btn" onclick="submitCheckin(' + DE06.arg(task.id) + ')" disabled>' +
+        Icons.check + ' <span>ยืนยันเช็คชื่อ</span>' +
+      '</button>' +
+      '<div id="checkin-submit-msg-' + id + '" class="checkin-feedback" aria-live="polite"></div>' +
+    '</div>';
+
+  updateCheckinSubmitState(task.id);
+}
+
+function updateCheckinSubmitState(actId) {
+  var btn = document.getElementById('btn-checkin-submit-' + actId);
+  var st = checkinState[actId];
+  var locValid = !!(st && st.studentId === currentStudentId && st.location && (serverNowMs() - st.location.fetchedAt <= CHECKIN_LOCATION_TTL_MS));
+  var photoValid = !!(st && st.studentId === currentStudentId && st.photo && st.photo.dataUrl);
+
+  var step1 = document.getElementById('checkin-step-1-' + actId);
+  var step1Num = document.getElementById('checkin-step-num-1-' + actId);
+  if (step1) step1.classList.toggle('is-complete', locValid);
+  if (step1Num) step1Num.innerHTML = locValid ? Icons.check : '1';
+
+  var step2 = document.getElementById('checkin-step-2-' + actId);
+  var step2Num = document.getElementById('checkin-step-num-2-' + actId);
+  if (step2) step2.classList.toggle('is-complete', photoValid);
+  if (step2Num) step2Num.innerHTML = photoValid ? Icons.check : '2';
+
+  if (btn) btn.disabled = !(locValid && photoValid && !st.locating && !st.submitting);
+}
+
+function locateForCheckin(actId) {
+  var identity = currentStudentId;
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  if (!identity || !task) return;
+
+  var box = document.getElementById('checkin-box-' + actId);
+  if (isTimeGatedActivity(task) && !isServerTimeSynced()) {
+    if (box) box.innerHTML = serverTimeErrorHtml('retryInitCheckin(' + DE06.arg(task.id) + ')');
+    return;
+  }
+
+  var win = DE06.geo.window(task, serverNowMs());
+  if (win !== 'open') {
+    if (box) renderCheckinWindowNotice(box, task, win);
+    return;
+  }
+
+  var st = getOrCreateCheckinState(actId, identity);
+  if (st.locating || st.submitting) return;
+
+  var statusEl = document.getElementById('checkin-loc-status-' + actId);
+  var btn = document.getElementById('checkin-loc-btn-' + actId);
+  var submitMsg = document.getElementById('checkin-submit-msg-' + actId);
+  if (submitMsg) submitMsg.innerHTML = '';
+
+  if (!hasValidCheckinCoords(task)) {
+    st.location = null;
+    if (statusEl) statusEl.innerHTML = '<div class="checkin-status error">ยังไม่ได้ตั้งค่าพิกัดจุดเช็คชื่อ กรุณาติดต่อผู้ดูแลระบบ</div>';
+    updateCheckinSubmitState(actId);
+    return;
+  }
+
+  if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+    st.location = null;
+    if (statusEl) statusEl.innerHTML = '<div class="checkin-status error">เบราว์เซอร์นี้ไม่รองรับการระบุตำแหน่ง</div>';
+    updateCheckinSubmitState(actId);
+    return;
+  }
+
+  st.locating = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = Icons.refresh + ' <span>กำลังตรวจสอบตำแหน่ง...</span>';
+  }
+  if (statusEl) statusEl.innerHTML = '<div class="checkin-status warn">กำลังค้นหาพิกัด GPS กรุณารอสักครู่</div>';
+  updateCheckinSubmitState(actId);
+
+  var radius = Number(task.checkinRadius) || 100;
+  var targetLat = Number(String(task.checkinLat).trim());
+  var targetLng = Number(String(task.checkinLng).trim());
+
+  function finishBtn() {
+    st.locating = false;
+    var b = document.getElementById('checkin-loc-btn-' + actId);
+    if (b) {
+      b.disabled = false;
+      b.innerHTML = Icons.mapPin + ' <span>ตรวจสอบตำแหน่งอีกครั้ง</span>';
+    }
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    function(pos) {
+      if (identity !== currentStudentId) return;
+      finishBtn();
+      var el = document.getElementById('checkin-loc-status-' + actId);
+      var coords = pos && pos.coords ? pos.coords : {};
+      var lat = Number(coords.latitude);
+      var lng = Number(coords.longitude);
+      var rawAcc = Number(coords.accuracy);
+
+      if (!DE06.geo.valid(lat, lng)) {
+        st.location = null;
+        if (el) el.innerHTML = '<div class="checkin-status error">พิกัดที่ได้รับไม่ถูกต้อง กรุณาลองตรวจสอบตำแหน่งอีกครั้ง</div>';
+        updateCheckinSubmitState(actId);
+        return;
+      }
+
+      var rawDist = DE06.geo.distance(lat, lng, targetLat, targetLng);
+      if (!Number.isFinite(rawDist)) {
+        st.location = null;
+        if (el) el.innerHTML = '<div class="checkin-status error">ไม่สามารถคำนวณระยะห่างได้ กรุณาติดต่อผู้ดูแลระบบ</div>';
+        updateCheckinSubmitState(actId);
+        return;
+      }
+
+      var distance = Math.round(rawDist * 10) / 10;
+      var accuracy = Number.isFinite(rawAcc) ? Math.round(rawAcc * 10) / 10 : null;
+      var meterHtml = renderCheckinMeterHtml(distance, radius);
+
+      if (rawDist > radius) {
+        st.location = null;
+        var outsideBy = Math.max(0.1, Math.round((rawDist - radius) * 10) / 10);
+        if (el) {
+          el.innerHTML = meterHtml + '<div class="checkin-status error">อยู่นอกพื้นที่เช็คชื่อ ห่างจากขอบเขต ' + escapeHtml(String(outsideBy)) + ' เมตร กรุณาเข้าใกล้จุดเช็คชื่อแล้วลองใหม่</div>';
+        }
+      } else {
+        st.location = {
+          lat: lat,
+          lng: lng,
+          accuracy: accuracy,
+          distance: distance,
+          fetchedAt: serverNowMs()
+        };
+        if (el) {
+          el.innerHTML = meterHtml + '<div class="checkin-status ok">' + Icons.check + ' อยู่ในพื้นที่เช็คชื่อแล้ว</div>';
+        }
+      }
+      updateCheckinSubmitState(actId);
+    },
+    function(err) {
+      if (identity !== currentStudentId) return;
+      finishBtn();
+      st.location = null;
+      var el = document.getElementById('checkin-loc-status-' + actId);
+      var msg = 'ตรวจสอบตำแหน่งไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+      if (err && err.code === 1) {
+        msg = 'ไม่ได้รับอนุญาตเข้าถึงตำแหน่ง กรุณาเปิดสิทธิ์ตำแหน่งในเบราว์เซอร์แล้วลองใหม่';
+      } else if (err && err.code === 2) {
+        msg = 'ไม่สามารถหาตำแหน่งได้ในขณะนี้ กรุณาเปิดบริการตำแหน่งแล้วลองใหม่';
+      } else if (err && err.code === 3) {
+        msg = 'หมดเวลาการค้นหาตำแหน่ง กรุณาลองตรวจสอบตำแหน่งอีกครั้ง';
+      }
+      if (el) el.innerHTML = '<div class="checkin-status error">' + escapeHtml(msg) + '</div>';
+      updateCheckinSubmitState(actId);
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+}
+
+async function handleCheckinPhotoSelect(actId, input) {
+  var identity = currentStudentId;
+  if (!identity || !input) return;
+  var file = input.files && input.files[0];
+  if (!file) return;
+
+  var st = getOrCreateCheckinState(actId, identity);
+  var photoGen = (st.photoGen = (st.photoGen || 0) + 1);
+  var msgEl = document.getElementById('checkin-photo-msg-' + actId);
+  var previewBox = document.getElementById('checkin-photo-preview-box-' + actId);
+  var previewImg = document.getElementById('checkin-photo-preview-' + actId);
+
+  var fileType = String(file.type || '').toLowerCase();
+  var fileName = String(file.name || '');
+  var allowedMime = /^image\/(jpeg|jpg|png|webp|heic|heif)$/.test(fileType);
+  var allowedEmptyMimeExt = fileType === '' && /\.(jpe?g|png|webp|heic|heif)$/i.test(fileName);
+  if (!allowedMime && !allowedEmptyMimeExt) {
+    st.photo = null;
+    input.value = '';
+    if (previewBox) previewBox.style.display = 'none';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">รองรับเฉพาะไฟล์ภาพ JPEG, PNG, WebP หรือ HEIC เท่านั้น</div>';
+    updateCheckinSubmitState(actId);
+    return;
+  }
+
+  if (file.size > 12 * 1024 * 1024) {
+    st.photo = null;
+    input.value = '';
+    if (previewBox) previewBox.style.display = 'none';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไฟล์ภาพต้องมีขนาดไม่เกิน 12 MB</div>';
+    updateCheckinSubmitState(actId);
+    return;
+  }
+
+  if (msgEl) msgEl.innerHTML = '<div class="checkin-status warn">กำลังเตรียมรูปภาพ...</div>';
+
+  try {
+    var compressed = await DE06.compress(file, 800, 0.7);
+    if (identity !== currentStudentId || st !== checkinState[actId] || photoGen !== st.photoGen) return;
+    st.photo = {
+      dataUrl: compressed.dataUrl,
+      width: compressed.width,
+      height: compressed.height
+    };
+    previewImg = document.getElementById('checkin-photo-preview-' + actId);
+    previewBox = document.getElementById('checkin-photo-preview-box-' + actId);
+    msgEl = document.getElementById('checkin-photo-msg-' + actId);
+    if (previewImg) {
+      previewImg.src = compressed.dataUrl;
+      previewImg.width = compressed.width;
+      previewImg.height = compressed.height;
+    }
+    if (previewBox) previewBox.style.display = 'block';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status ok">' + Icons.check + ' แนบรูปภาพเรียบร้อยแล้ว</div>';
+    updateCheckinSubmitState(actId);
+  } catch (err) {
+    if (identity !== currentStudentId || st !== checkinState[actId] || photoGen !== st.photoGen) return;
+    st.photo = null;
+    input.value = '';
+    previewBox = document.getElementById('checkin-photo-preview-box-' + actId);
+    msgEl = document.getElementById('checkin-photo-msg-' + actId);
+    if (previewBox) previewBox.style.display = 'none';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่สามารถอ่านไฟล์ภาพนี้ได้ หากเป็นไฟล์ HEIC จาก iPhone กรุณาบันทึกเป็น JPG หรือแคปหน้าจอแล้วเลือกใหม่</div>';
+    updateCheckinSubmitState(actId);
+  }
+}
+
+function clearCheckinPhoto(actId) {
+  var st = checkinState[actId];
+  if (st) {
+    st.photoGen = (st.photoGen || 0) + 1;
+    st.photo = null;
+  }
+  var fileInput = document.getElementById('checkin-file-' + actId);
+  if (fileInput) fileInput.value = '';
+  var previewImg = document.getElementById('checkin-photo-preview-' + actId);
+  if (previewImg) previewImg.removeAttribute('src');
+  var previewBox = document.getElementById('checkin-photo-preview-box-' + actId);
+  if (previewBox) previewBox.style.display = 'none';
+  var msgEl = document.getElementById('checkin-photo-msg-' + actId);
+  if (msgEl) msgEl.innerHTML = '';
+  updateCheckinSubmitState(actId);
+}
+
+function openCheckinPhotoLightbox(actId) {
+  var st = checkinState[actId];
+  if (st && st.photo && st.photo.dataUrl) {
+    openLightbox(st.photo.dataUrl);
+  }
+}
+
+async function submitCheckin(actId) {
+  var identity = currentStudentId;
+  var studentName = currentStudentName;
+  if (!identity) return;
+
+  var submitMsg = document.getElementById('checkin-submit-msg-' + actId);
+  if (!navigator.onLine) {
+    if (submitMsg) submitMsg.innerHTML = '<div class="checkin-status error">ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์</div>';
+    return;
+  }
+
+  var lockKey = 'student:write:checkin:' + identity + ':' + actId;
+  if (!DE06.lock(lockKey)) return;
+
+  var st = getOrCreateCheckinState(actId, identity);
+  var btn = document.getElementById('btn-checkin-submit-' + actId);
+
+  try {
+    var task = (allTasks || []).find(function(t) { return t.id === actId; });
+    var box = document.getElementById('checkin-box-' + actId);
+    if (!task) return;
+
+    // Fresh server time sync right before submit (fail-closed)
+    var timeOk = await ensureServerTimeForTask(task);
+    if (identity !== currentStudentId) return;
+    box = document.getElementById('checkin-box-' + actId);
+    submitMsg = document.getElementById('checkin-submit-msg-' + actId);
+    if (!timeOk) {
+      if (submitMsg) submitMsg.innerHTML = '<div class="checkin-status error">ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่</div>';
+      return;
+    }
+
+    var nowMs = serverNowMs();
+    var win = DE06.geo.window(task, nowMs);
+    if (win !== 'open') {
+      if (box) renderCheckinWindowNotice(box, task, win);
+      return;
+    }
+
+    var deviceLocked = await isCheckinDeviceLocked(actId, identity);
+    if (identity !== currentStudentId) return;
+    box = document.getElementById('checkin-box-' + actId);
+    if (deviceLocked) {
+      if (box) renderCheckinDeviceLocked(box);
+      return;
+    }
+
+    if (!st.location || (nowMs - st.location.fetchedAt > CHECKIN_LOCATION_TTL_MS)) {
+      st.location = null;
+      var locStatusEl = document.getElementById('checkin-loc-status-' + actId);
+      var expiredHtml = '<div class="checkin-status warn">ข้อมูลตำแหน่งหมดอายุเกิน 2 นาที กรุณากดตรวจสอบตำแหน่งใหม่</div>';
+      if (locStatusEl) locStatusEl.innerHTML = expiredHtml;
+      if (submitMsg) submitMsg.innerHTML = expiredHtml;
+      updateCheckinSubmitState(actId);
+      return;
+    }
+
+    if (!st.photo || !st.photo.dataUrl) {
+      if (submitMsg) submitMsg.innerHTML = '<div class="checkin-status warn">กรุณาแนบรูปยืนยันตัวตนก่อนยืนยันเช็คชื่อ</div>';
+      updateCheckinSubmitState(actId);
+      return;
+    }
+
+    st.submitting = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = Icons.refresh + ' <span>กำลังบันทึกการเช็คชื่อ...</span>';
+    }
+    if (submitMsg) submitMsg.innerHTML = '';
+
+    var status = DE06.geo.status(task, nowMs);
+    var deviceId = getCheckinDeviceId();
+    var checkedAt = formatBangkokNow(nowMs);
+    var serverTs = firebase.firestore.FieldValue.serverTimestamp();
+    var recDocId = actId + '_' + identity;
+    var devDocId = actId + '_' + deviceId;
+
+    var record = {
+      activityId: actId,
+      activityTitle: task.title || '',
+      studentId: identity,
+      studentName: studentName || '',
+      status: status,
+      lat: st.location.lat,
+      lng: st.location.lng,
+      accuracy: Number.isFinite(st.location.accuracy) ? Math.round(st.location.accuracy * 10) / 10 : null,
+      distance: Math.round(st.location.distance * 10) / 10,
+      deviceId: deviceId,
+      isManual: false,
+      manualBy: '',
+      checkedAt: checkedAt,
+      timestamp: serverTs,
+      formType: 'checkin'
+    };
+
+    var photo = {
+      activityId: actId,
+      studentId: identity,
+      imageUrl: st.photo.dataUrl,
+      imageWidth: st.photo.width,
+      imageHeight: st.photo.height
+    };
+
+    var deviceDoc = {
+      activityId: actId,
+      studentId: identity,
+      deviceId: deviceId,
+      timestamp: serverTs
+    };
+
+    try {
+      await db.runTransaction(async function(tx) {
+        var recRef = db.collection('checkins').doc(recDocId);
+        var devRef = db.collection('checkin_devices').doc(devDocId);
+        var snaps = await Promise.all([tx.get(recRef), tx.get(devRef)]);
+        if (identity !== currentStudentId) throw new Error('identity');
+        if (snaps[0].exists) throw new Error('already');
+        if (snaps[1].exists && snaps[1].data().studentId !== identity) throw new Error('device');
+        tx.set(recRef, record);
+        tx.set(db.collection('checkin_photos').doc(recDocId), photo);
+        tx.set(devRef, deviceDoc);
+      });
+    } catch (txErr) {
+      if (isPermissionError(txErr)) {
+        var fallbackPhoto = {
+          activityId: actId,
+          ownerId: identity,
+          imageUrl: st.photo.dataUrl,
+          imageWidth: st.photo.width,
+          imageHeight: st.photo.height,
+          formType: 'checkin_photo'
+        };
+        var fallbackDeviceDoc = {
+          activityId: actId,
+          ownerId: identity,
+          deviceId: deviceId,
+          timestamp: serverTs,
+          formType: 'checkin_device'
+        };
+        await db.runTransaction(async function(tx) {
+          var recRef = db.collection('dynamic_submissions').doc(recDocId);
+          var devRef = db.collection('dynamic_submissions').doc('checkin_device_' + devDocId);
+          var snaps = await Promise.all([tx.get(recRef), tx.get(devRef)]);
+          if (identity !== currentStudentId) throw new Error('identity');
+          if (snaps[0].exists) throw new Error('already');
+          if (snaps[1].exists && snaps[1].data().ownerId !== identity) throw new Error('device');
+          tx.set(recRef, record);
+          tx.set(db.collection('dynamic_submissions').doc('checkin_photo_' + recDocId), fallbackPhoto);
+          tx.set(devRef, fallbackDeviceDoc);
+        });
+      } else {
+        throw txErr;
+      }
+    }
+
+    if (identity !== currentStudentId) return;
+
+    syncRowToMasterSheet(
+      task,
+      identity,
+      ['รหัสนักศึกษา', 'ชื่อ', 'สถานะ', 'เวลา', 'ระยะ ม.', 'ความแม่นยำ ม.', 'Lat', 'Lng', 'วิธีเช็คชื่อ'],
+      [identity, studentName || '', status === 'late' ? 'มาสาย' : 'ตรงเวลา', checkedAt, record.distance, record.accuracy != null ? String(record.accuracy) : '', record.lat, record.lng, 'พื้นที่']
+    );
+
+    DE06.storage.setItem('de06_checkin_' + actId, identity);
+    delete checkinState[actId];
+    box = document.getElementById('checkin-box-' + actId);
+    if (box) renderCheckinConfirmed(box, task, record);
+  } catch (err) {
+    if (identity !== currentStudentId) return;
+    st.submitting = false;
+    var currentBox = document.getElementById('checkin-box-' + actId);
+    if (err && err.message === 'already') {
+      var retryTask = (allTasks || []).find(function(t) { return t.id === actId; });
+      if (retryTask) initCheckinSection(retryTask);
+      return;
+    }
+    if (err && err.message === 'device') {
+      if (currentBox) renderCheckinDeviceLocked(currentBox);
+      return;
+    }
+    if (err && err.message === 'identity') return;
+
+    var errMsgEl = document.getElementById('checkin-submit-msg-' + actId);
+    var submitErrText = isPermissionError(err)
+      ? 'ไม่มีสิทธิ์บันทึกข้อมูลเช็คชื่อ กรุณาแจ้งผู้ดูแลระบบอัปเดตกฎ Firestore'
+      : 'บันทึกการเช็คชื่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+    if (errMsgEl) errMsgEl.innerHTML = '<div class="checkin-status error">' + escapeHtml(submitErrText) + '</div>';
+    btn = document.getElementById('btn-checkin-submit-' + actId);
+    if (btn) btn.innerHTML = Icons.check + ' <span>ยืนยันเช็คชื่อ</span>';
+    updateCheckinSubmitState(actId);
+  } finally {
+    DE06.unlock(lockKey);
+  }
+}
+
+document.addEventListener('keydown', function(event) {
+  if ((event.key === 'Enter' || event.key === ' ') && event.target && event.target.classList && event.target.classList.contains('checkin-upload-label')) {
+    event.preventDefault();
+    event.target.click();
+  }
+});

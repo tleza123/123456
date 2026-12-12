@@ -46,8 +46,8 @@
     <h1>DE 06 Admin Dashboard</h1>
     <p>ระบบจัดการหลังบ้านและกิจกรรมนักศึกษา สาขาวิชาผู้ประกอบการดิจิทัล รุ่น 06</p>
     <div class="header-actions" style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-      <span id="currentAdminBadge" style="display:none; padding:0.3125rem 0.75rem; border-radius:1.25rem; font-size:0.75rem; font-weight:700;"></span>
-      <a href="index.html" target="_blank" class="btn-site-link">ไปที่หน้าเว็บนักศึกษา</a>
+      <span id="currentAdminBadge" style="display:none; padding:0.3125rem 0.75rem; border-radius:1.25rem; font-size:0.75rem; font-weight:600;"></span>
+      <a href="index.html" target="_blank" rel="noopener noreferrer" class="btn-site-link">ไปที่หน้าเว็บนักศึกษา</a>
       <button id="headerLogoutBtn" onclick="logoutAdmin()" class="btn-site-link" style="display:none; cursor:pointer; background:rgba(239, 68, 68, 0.2); border-color:rgba(239, 68, 68, 0.4); color:#fca5a5;">ออกจากระบบ Admin</button>
       <button id="headerRefreshBtn" onclick="refreshData()" class="btn-site-link" style="display:none; cursor:pointer; background:none;">โหลดข้อมูลใหม่</button>
     </div>
@@ -74,8 +74,6 @@
       <button type="button" class="nav-tab active" onclick="switchTab('tab-activities')">จัดการกิจกรรม</button>
       <button type="button" class="nav-tab" onclick="switchTab('tab-announcement')">ประกาศด่วนหน้าหลัก</button>
       <button type="button" class="nav-tab" onclick="switchTab('tab-responses')">ดูผลตอบรับและส่งออกชีต</button>
-      <button type="button" class="nav-tab" onclick="switchTab('tab-bookings')">ตรวจสอบการจองเสื้อและสลิป</button>
-      <button type="button" class="nav-tab" onclick="switchTab('tab-inquiries')">ข้อความสอบถาม</button>
       <button type="button" class="nav-tab" id="nav-tab-admins" onclick="switchTab('tab-admins')">จัดการแอดมิน</button>
       <button type="button" class="nav-tab" id="nav-tab-settings" onclick="switchTab('tab-settings')">ตั้งค่าระบบและรหัสผ่าน</button>
       <button type="button" class="nav-tab" id="nav-tab-logs" onclick="switchTab('tab-logs')">ประวัติการทำงาน</button>
@@ -109,9 +107,9 @@
           เมื่อเปิดใช้งาน แถบแจ้งเตือนนี้จะปรากฏเด่นชัดอยู่บนสุดของหน้า Home ในเว็บนักศึกษา
         </p>
 
-        <div style="display: flex; align-items: center; justify-content: space-between; background: #f8fafc; padding: 0.875rem 1.125rem; border-radius: 0.75rem; margin-bottom: 1rem; border: 1px solid #e2e8f0;">
+        <div style="display: flex; align-items: center; justify-content: space-between; background: #f8fafc; padding: 0.875rem 1.125rem; border-radius: 0.75rem; margin-bottom: 1rem; border: 1px solid #dce2e8;">
           <div>
-            <div style="font-weight: 700; color: var(--main-blue);">เปิดแสดงแถบแจ้งเตือนบนหน้าหลัก</div>
+            <div style="font-weight: 600; color: var(--main-blue);">เปิดแสดงแถบแจ้งเตือนบนหน้าหลัก</div>
             <div style="font-size: 0.75rem; color: var(--text-muted);">เปิดเพื่อให้ทุกคนที่เข้ามาเห็นประกาศนี้ทันที</div>
           </div>
           <label class="switch" style="margin: 0;">
@@ -150,151 +148,190 @@
           </div>
         </div>
       </div>
-    </div>
 
-    <!-- TAB 3:  ดูผลตอบรับ & ส่งออก Sheets -->
-    <div id="tab-responses" class="tab-pane">
-      <div class="box">
+      <div class="box" id="pushSenderCard">
         <div class="box-title">
-          <span> ผลการโหวต ความคิดเห็น และคำตอบแบบสอบถาม</span>
-          <button class="btn-secondary btn-sm" onclick="loadResponsesData()"> อัปเดตข้อมูล</button>
-        </div>
-
-        <label>เลือกกิจกรรมที่ต้องการดูข้อมูล:</label>
-        <select id="responseActivitySelect" onchange="displaySelectedActivityResponses()">
-          <option value="">-- กรุณาเลือกกิจกรรม --</option>
-        </select>
-
-        <div id="responsesContent" style="margin-top: 1.25rem;">
-          <div style="text-align: center; color: var(--text-muted); padding: 1.875rem;">
-            กรุณาเลือกกิจกรรมด้านบนเพื่อดูสถิติ ผลการโหวต หรือความคิดเห็น
+          <span>ส่งแจ้งเตือนเข้าโทรศัพท์</span>
+          <div class="responses-toolbar-actions">
+            <span id="pushSubCount" class="task-type-badge">กำลังตรวจสอบ...</span>
+            <button type="button" class="btn-secondary btn-sm" onclick="loadPushSubscriberCount()">รีเฟรช</button>
           </div>
         </div>
+
+        <label for="push_title">หัวข้อแจ้งเตือน</label>
+        <input type="text" id="push_title" placeholder="เช่น แจ้งเตือนเช็คชื่อเข้าเรียน">
+
+        <label for="push_body">ข้อความแจ้งเตือน</label>
+        <textarea id="push_body" placeholder="พิมพ์ข้อความสั้นกระชับสำหรับแสดงบนหน้าจอโทรศัพท์..."></textarea>
+
+        <div class="field-row">
+          <div>
+            <label for="push_target">ลิงก์ปลายทาง</label>
+            <select id="push_target">
+              <option value="">หน้าหลักนักศึกษา</option>
+              <option value="booking-section">หน้าระบบจองเสื้อช็อป</option>
+            </select>
+          </div>
+          <div>
+            <label for="push_secret">รหัสส่งแจ้งเตือน</label>
+            <input type="password" id="push_secret" placeholder="รหัสยืนยันส่งแจ้งเตือน" autocomplete="off">
+          </div>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+          <button type="button" id="btnSendPush" class="btn-success" onclick="sendPushNotification()">ส่งแจ้งเตือนทันที</button>
+        </div>
+        <p id="pushSendStatus" class="data-status" aria-live="polite" style="margin-top:0.75rem;"></p>
       </div>
     </div>
 
-    <!-- TAB 4:  ตรวจสอบการจองเสื้อช็อป -->
-    <div id="tab-bookings" class="tab-pane">
+    <!-- TAB 3: ดูผลตอบรับและส่งออกชีต -->
+    <div id="tab-responses" class="tab-pane">
       <div class="box">
         <div class="box-title">
-          <span> รายการจองเสื้อช็อปและสลิปชำระเงิน</span>
-          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-            <button class="btn-secondary btn-sm" onclick="copySizeSummaryToClipboard()"> คัดลอกสรุปไซส์</button>
-            <button class="btn-sheets btn-sm" onclick="exportBookingsToCSV()"> ส่งออก CSV</button>
-            <button class="btn-secondary btn-sm" onclick="copyBookingsToClipboard()"> คัดลอกไป Sheets</button>
-            <button class="btn-secondary btn-sm" onclick="loadBookingsData()"> ดึงข้อมูลล่าสุด</button>
+          <span>ดูผลตอบรับและส่งออกชีต</span>
+          <div class="responses-toolbar-actions">
+            <button type="button" id="btnSyncSheetTab" class="btn-sheets btn-sm" onclick="syncCurrentResponseToSheet()" hidden>ซิงค์เข้า Google Sheets</button>
+            <a id="btnOpenSheetTab" class="btn-secondary btn-sm checkin-map-link" href="#" target="_blank" rel="noopener noreferrer" hidden>เปิดแท็บชีตนี้</a>
+            <button type="button" class="btn-secondary btn-sm" onclick="loadResponsesData()">อัปเดตข้อมูล</button>
           </div>
         </div>
 
-        <!-- Bookings Summary Stats (4-Card Grid) -->
-        <label for="bookingDataScope">ข้อมูลในรายงาน</label>
-        <select id="bookingDataScope" onchange="loadBookingsData(true)">
-          <option value="current">การจองปัจจุบัน</option>
-          <option value="combined">รวมการจองจากระบบเดิม</option>
+        <label for="responseActivitySelect">เลือกข้อมูลหรือกิจกรรม</label>
+        <select id="responseActivitySelect" onchange="displaySelectedActivityResponses()">
+          <option value="">-- กรุณาเลือกกิจกรรม --</option>
         </select>
-        <div id="bookings-status" class="data-status" role="status"></div>
-        <div class="stats-summary-grid">
-          <div class="stat-card-premium" style="border-left: 0.25rem solid var(--main-blue);">
-            <div class="stat-icon"></div>
-            <div class="stat-title">ยอดเสื้อชำระแล้ว</div>
-            <div class="stat-value"><span id="stat_paid_shirts_val" style="color:var(--main-blue);">0</span> <span style="font-size:1rem; font-weight: 400; color:#64748b;">ตัว</span></div>
-            <div class="stat-subtext" id="stat_shirts_subtext">จากยอดจองทั้งหมด <b id="stat_total_shirts">0</b> ตัว • รอชำระ <b id="stat_pending_shirts_val" style="color:#b45309;">0</b> ตัว</div>
-          </div>
+        <p id="sheetSyncStatus" class="data-status" aria-live="polite"></p>
 
-          <div class="stat-card-premium" style="border-left: 0.25rem solid #10b981;">
-            <div class="stat-icon"></div>
-            <div class="stat-title">ผู้สั่งซื้อที่ชำระแล้ว</div>
-            <div class="stat-value"><span id="stat_paid_orders_val" style="color:#15803d;">0</span> <span style="font-size:1rem; font-weight: 400; color:#64748b;">คน</span></div>
-            <div class="stat-subtext" id="stat_orders_subtext">จากทั้งหมด <b id="stat_total_orders">0</b> คน • รอชำระ <b id="stat_pending_count" style="color:#b45309;">0</b> คน</div>
-          </div>
-
-          <div class="stat-card-premium" style="border-left: 0.25rem solid #f59e0b;">
-            <div class="stat-icon"></div>
-            <div class="stat-title">ยอดชำระที่บันทึก</div>
-            <div class="stat-value" id="stat_total_income" style="color:#15803d;">0 ฿</div>
-            <div class="stat-subtext" id="stat_income_subtext">จากยอดคำสั่งซื้อทั้งหมด 0 ฿</div>
-          </div>
-
-          <div class="stat-card-premium" style="border-left: 0.25rem solid #6366f1;">
-            <div class="stat-icon"></div>
-            <div class="stat-title">ความคืบหน้าการชำระเงิน</div>
-            <div class="stat-value" id="stat_payment_percentage" style="color:#4f46e5;">0%</div>
-            <div class="size-progress-bar" style="margin-top:0.375rem; height:0.375rem;">
-              <div id="stat_payment_progress_fill" class="size-progress-fill" style="width: 0%; background:linear-gradient(90deg,#4f46e5,#818cf8);"></div>
-            </div>
+        <div id="responsesContent" style="margin-top: 1.25rem;">
+          <div style="text-align: center; color: var(--text-muted); padding: 1.875rem;">
+            กรุณาเลือกข้อมูลหรือกิจกรรมด้านบนเพื่อดูผลตอบรับและส่งออก
           </div>
         </div>
 
-        <!-- Pending Bookings Alert Banner -->
-        <div id="pendingAlertBanner" style="display:none; background:#fffbeb; border:1px solid #fef3c7; border-left:0.25rem solid #f59e0b; border-radius:0.75rem; padding:0.75rem 1rem; margin: 0.9375rem 0; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.625rem;">
-          <div style="font-size:0.8125rem; color:#92400e; display:flex; align-items:center; gap:0.5rem;">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-            <span>มีคำสั่งซื้อที่<b>รอชำระเงิน <span id="pendingBannerCount">0</span> รายการ</b></span>
-          </div>
-          <button type="button" class="btn-secondary btn-sm" style="background:white; color:#b45309; border-color:#fde68a; font-weight: 400;" onclick="filterTableByPending()">ดูรายชื่อผู้รอชำระ →</button>
-        </div>
-
-        <!-- Size Breakdown Box -->
-        <div class="size-summary-box">
-          <div class="size-summary-header">
-            <div class="size-summary-title">
-              <span> สรุปยอดสั่งเสื้อแยกตามไซส์</span>
-              <span id="size_summary_badge" style="font-size:0.75rem; background:#dbeafe; color:#1e40af; padding:0.1875rem 0.625rem; border-radius:1.25rem; font-weight: 400;">รวม 0 ตัว</span>
-            </div>
-            <div class="size-filter-tabs">
-              <button class="size-filter-tab active" id="btn-size-paid" onclick="setSizeBreakdownView('paid')">เฉพาะชำระแล้ว</button>
-              <button class="size-filter-tab" id="btn-size-all" onclick="setSizeBreakdownView('all')">ยอดจองทั้งหมด</button>
-              <button class="size-filter-tab" id="btn-size-pending" onclick="setSizeBreakdownView('pending')">รอชำระเงิน</button>
+        <!-- Consolidated Bookings Panel -->
+        <div id="responsesBookingsPanel" hidden style="margin-top: 1.25rem;">
+          <div class="box-title">
+            <span>รายการจองเสื้อช็อปและสลิปชำระเงิน</span>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+              <button type="button" class="btn-secondary btn-sm" onclick="copySizeSummaryToClipboard()">คัดลอกสรุปไซส์</button>
+              <button type="button" class="btn-sheets btn-sm" onclick="exportBookingsToCSV()">ส่งออก CSV</button>
+              <button type="button" class="btn-secondary btn-sm" onclick="copyBookingsToClipboard()">คัดลอกไป Sheets</button>
+              <button type="button" class="btn-secondary btn-sm" onclick="loadBookingsData()">ดึงข้อมูลล่าสุด</button>
             </div>
           </div>
 
-          <div class="size-grid" id="sizeCardsGrid">
-            <!-- Rendered dynamically by renderSizeBreakdown() -->
+          <label for="bookingDataScope">ข้อมูลในรายงาน</label>
+          <select id="bookingDataScope" onchange="loadBookingsData(true)">
+            <option value="current">การจองปัจจุบัน</option>
+            <option value="combined">รวมการจองจากระบบเดิม</option>
+          </select>
+          <div id="bookings-status" class="data-status" role="status"></div>
+          <div class="stats-summary-grid">
+            <div class="stat-card-premium">
+              <div class="stat-icon"></div>
+              <div class="stat-title">ยอดเสื้อชำระแล้ว</div>
+              <div class="stat-value"><span id="stat_paid_shirts_val" style="color:var(--main-blue);">0</span> <span style="font-size:1rem; font-weight: 400; color:#526173;">ตัว</span></div>
+              <div class="stat-subtext" id="stat_shirts_subtext">จากยอดจองทั้งหมด <b id="stat_total_shirts">0</b> ตัว • รอชำระ <b id="stat_pending_shirts_val" style="color:#b45309;">0</b> ตัว</div>
+            </div>
+
+            <div class="stat-card-premium">
+              <div class="stat-icon"></div>
+              <div class="stat-title">ผู้สั่งซื้อที่ชำระแล้ว</div>
+              <div class="stat-value"><span id="stat_paid_orders_val" style="color:#15803d;">0</span> <span style="font-size:1rem; font-weight: 400; color:#526173;">คน</span></div>
+              <div class="stat-subtext" id="stat_orders_subtext">จากทั้งหมด <b id="stat_total_orders">0</b> คน • รอชำระ <b id="stat_pending_count" style="color:#b45309;">0</b> คน</div>
+            </div>
+
+            <div class="stat-card-premium">
+              <div class="stat-icon"></div>
+              <div class="stat-title">ยอดชำระที่บันทึก</div>
+              <div class="stat-value" id="stat_total_income" style="color:#15803d;">0 ฿</div>
+              <div class="stat-subtext" id="stat_income_subtext">จากยอดคำสั่งซื้อทั้งหมด 0 ฿</div>
+            </div>
+
+            <div class="stat-card-premium">
+              <div class="stat-icon"></div>
+              <div class="stat-title">ความคืบหน้าการชำระเงิน</div>
+              <div class="stat-value" id="stat_payment_percentage" style="color:var(--main-blue);">0%</div>
+              <div class="size-progress-bar" style="margin-top:0.375rem; height:0.375rem;">
+                <div id="stat_payment_progress_fill" class="size-progress-fill" style="width: 0%; background: var(--main-blue);"></div>
+              </div>
+            </div>
           </div>
 
-          <div id="customSizesContainer" class="custom-sizes-details" style="display:none;">
-            <!-- Rendered if custom sizes exist -->
+          <div id="pendingAlertBanner" style="display:none; background:#fffbeb; border:1px solid #fde68a; border-radius:0.75rem; padding:0.75rem 1rem; margin: 0.9375rem 0; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.625rem;">
+            <div style="font-size:0.8125rem; color:#92400e; display:flex; align-items:center; gap:0.5rem;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+              <span>มีคำสั่งซื้อที่<b>รอชำระเงิน <span id="pendingBannerCount">0</span> รายการ</b></span>
+            </div>
+            <button type="button" class="btn-secondary btn-sm" style="background:white; color:#b45309; border-color:#fde68a; font-weight: 400;" onclick="filterTableByPending()">ดูรายชื่อผู้รอชำระ →</button>
+          </div>
+
+          <div class="size-summary-box">
+            <div class="size-summary-header">
+              <div class="size-summary-title">
+                <span>สรุปยอดสั่งเสื้อแยกตามไซส์</span>
+                <span id="size_summary_badge" style="font-size:0.75rem; background:#dbeafe; color:#1e40af; padding:0.1875rem 0.625rem; border-radius:1.25rem; font-weight: 400;">รวม 0 ตัว</span>
+              </div>
+              <div class="size-filter-tabs">
+                <button type="button" class="size-filter-tab active" id="btn-size-paid" onclick="setSizeBreakdownView('paid')">เฉพาะชำระแล้ว</button>
+                <button type="button" class="size-filter-tab" id="btn-size-all" onclick="setSizeBreakdownView('all')">ยอดจองทั้งหมด</button>
+                <button type="button" class="size-filter-tab" id="btn-size-pending" onclick="setSizeBreakdownView('pending')">รอชำระเงิน</button>
+              </div>
+            </div>
+
+            <div class="size-grid" id="sizeCardsGrid"></div>
+            <div id="customSizesContainer" class="custom-sizes-details" style="display:none;"></div>
+          </div>
+
+          <div class="field-row" style="margin-bottom: 0.875rem;">
+            <div style="flex: 2;">
+              <input type="text" id="bookingSearchInput" placeholder="ค้นหารหัสนักศึกษา หรือ ชื่อ..." oninput="debounceFilterBookings()" style="margin-bottom: 0;">
+            </div>
+            <div style="flex: 1;">
+              <select id="bookingStatusFilter" onchange="filterBookingsTable()" style="margin-bottom: 0;">
+                <option value="all">สถานะทั้งหมด</option>
+                <option value="paid">ชำระแล้ว</option>
+                <option value="pending">รอชำระเงิน</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="data-table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>รหัส นศ.</th>
+                  <th>ชื่อ-สกุล</th>
+                  <th>รายการที่จอง</th>
+                  <th style="text-align:center;">จำนวน</th>
+                  <th>ยอดเงิน</th>
+                  <th>สถานะ</th>
+                  <th>วัน-เวลาโอน</th>
+                  <th>หลักฐานสลิป</th>
+                </tr>
+              </thead>
+              <tbody id="bookingsTableBody" aria-live="polite">
+                <tr>
+                  <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 1.875rem;">
+                    เลือกการจองเสื้อช็อปเพื่อโหลดข้อมูล
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div id="bookings-pager" class="pager"></div>
           </div>
         </div>
 
-        <!-- Filter & Search -->
-        <div class="field-row" style="margin-bottom: 0.875rem;">
-          <div style="flex: 2;">
-            <input type="text" id="bookingSearchInput" placeholder=" ค้นหารหัสนักศึกษา หรือ ชื่อ..." oninput="debounceFilterBookings()" style="margin-bottom: 0;">
+        <!-- Consolidated Inquiries Panel -->
+        <div id="responsesInquiriesPanel" hidden style="margin-top: 1.25rem;">
+          <div class="box-title" style="display:flex; justify-content:space-between; align-items:center;">
+            <span>ข้อความสอบถามจากนักศึกษา</span>
+            <button type="button" class="btn-secondary btn-sm" onclick="loadInquiriesData()">รีเฟรชข้อความ</button>
           </div>
-          <div style="flex: 1;">
-            <select id="bookingStatusFilter" onchange="filterBookingsTable()" style="margin-bottom: 0;">
-              <option value="all">สถานะทั้งหมด</option>
-              <option value="paid">ชำระแล้ว</option>
-              <option value="pending">รอชำระเงิน</option>
-            </select>
+          <div id="inquiriesContainer" style="overflow-x: auto;">
+            <div style="text-align:center; padding:1.875rem; color:#526173;">กำลังโหลดข้อความ...</div>
           </div>
-        </div>
-
-        <div class="data-table-container">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>รหัส นศ.</th>
-                <th>ชื่อ-สกุล</th>
-                <th>รายการที่จอง</th>
-                <th style="text-align:center;">จำนวน</th>
-                <th>ยอดเงิน</th>
-                <th>สถานะ</th>
-                <th>วัน-เวลาโอน</th>
-                <th>หลักฐานสลิป</th>
-              </tr>
-            </thead>
-            <tbody id="bookingsTableBody" aria-live="polite">
-              <tr>
-                <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 1.875rem;">
-                  คลิกแท็บนี้เพื่อโหลดข้อมูลการจอง
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <div id="bookings-pager" class="pager"></div>
-
         </div>
       </div>
     </div>
@@ -308,7 +345,7 @@
         <p style="color: var(--text-muted); font-size: 0.8125rem; margin-top: -0.625rem; margin-bottom: 0.875rem;">
           กำหนดรหัสผ่านสำหรับเข้าถึงและบันทึกการตั้งค่าหลังบ้านของแอดมินหลัก
         </p>
-        <label>รหัสผ่านแอดมินเดิม:</label>
+        <label for="cfg_adminPass">รหัสผ่านแอดมินเดิม</label>
         <input type="password" id="cfg_adminPass" placeholder="ใส่รหัสผ่านแอดมินที่ต้องการ...">
       </div>
 
@@ -316,18 +353,38 @@
         <div class="box-title">
           <span>ตั้งค่าการรับชำระเงิน</span>
         </div>
-        <label>เบอร์พร้อมเพย์รับเงินโอนค่าเสื้อ</label>
+        <label for="cfg_promptpay">เบอร์พร้อมเพย์รับเงินโอนค่าเสื้อ</label>
         <input type="text" id="cfg_promptpay" placeholder="เช่น 0643040487">
 
-        <label>ชื่อบัญชีผู้รับเงิน</label>
+        <label for="cfg_accountName">ชื่อบัญชีผู้รับเงิน</label>
         <input type="text" id="cfg_accountName" placeholder="เช่น นายพิชยะ ประจิตต์">
 
-        <label>Google Drive Folder ID สำหรับเก็บสลิป</label>
+        <label for="cfg_folder">Google Drive Folder ID สำหรับเก็บสลิป</label>
         <input type="text" id="cfg_folder" placeholder="Folder ID จาก Google Drive">
+      </div>
+
+      <div class="box">
+        <div class="box-title">
+          <span>เชื่อมโยง Google Sheets หลักของสาขา</span>
+        </div>
+        <label for="cfg_masterSheetUrl">ลิงก์ Google Sheet หลักของสาขา</label>
+        <input type="text" id="cfg_masterSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/..." oninput="updateMasterSheetLink()">
+        <a id="btnOpenMasterSheet" class="btn-secondary btn-sm checkin-map-link" href="#" target="_blank" rel="noopener noreferrer" hidden>เปิดไฟล์ชีตหลักของสาขา</a>
+      </div>
+
+      <div class="box">
+        <div class="box-title">
+          <span>ตั้งค่าการแจ้งเตือนเข้าโทรศัพท์</span>
+        </div>
+        <label for="cfg_vapidPublicKey">VAPID Public Key</label>
+        <input type="text" id="cfg_vapidPublicKey" placeholder="Public Key สำหรับ Web Push">
+
+        <label for="cfg_pushWorkerUrl">Push Worker URL</label>
+        <input type="text" id="cfg_pushWorkerUrl" placeholder="https://de06-push.example.workers.dev">
       </div>
     </div>
 
-    <!-- TAB: จัดการแอดมิน (เฉพาะแอดมินหลัก) -->
+    <!-- TAB: จัดการแอดมิน -->
     <div id="tab-admins" class="tab-pane">
       <div class="box">
         <div class="box-title">
@@ -338,18 +395,18 @@
         </p>
 
         <!-- Form Add Student Admin -->
-        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.875rem; padding:1.125rem; margin-bottom:1.5rem;">
-          <h4 style="margin:0 0 0.75rem 0; color:var(--main-blue); font-size:0.9375rem; font-weight:700;">เพิ่มนักศึกษาเป็นผู้ดูแลระบบ</h4>
+        <div style="background:#f8fafc; border:1px solid #dce2e8; border-radius:0.75rem; padding:1.125rem; margin-bottom:1.5rem;">
+          <h4 style="margin:0 0 0.75rem 0; color:var(--main-blue); font-size:0.9375rem; font-weight:600;">เพิ่มนักศึกษาเป็นผู้ดูแลระบบ</h4>
           <div class="field-row">
             <div style="flex:1;">
-              <label>รหัสนักศึกษา:</label>
+              <label>รหัสนักศึกษา</label>
               <div style="display:flex; gap:0.5rem;">
                 <input type="text" id="newAdminStudentId" placeholder="เช่น 6506021610011" style="margin:0;" oninput="lookupStudentNameForAdmin(this.value)">
                 <button type="button" class="btn-secondary btn-sm" onclick="lookupStudentNameForAdmin(document.getElementById('newAdminStudentId').value)" style="white-space:nowrap; padding:0 0.75rem;">ค้นหาชื่อ</button>
               </div>
             </div>
             <div style="flex:1;">
-              <label>ชื่อ-สกุล นักศึกษา:</label>
+              <label>ชื่อ-สกุล นักศึกษา</label>
               <input type="text" id="newAdminStudentName" placeholder="ชื่อจะแสดงอัตโนมัติเมื่อพบในระบบ..." style="margin:0;">
             </div>
           </div>
@@ -361,8 +418,8 @@
 
         <!-- Table of Active Student Admins -->
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
-          <h4 style="margin:0; color:var(--main-blue); font-size:0.9375rem; font-weight:700;">รายชื่อผู้ดูแลระบบที่เป็นนักศึกษา</h4>
-          <button class="btn-site-link btn-sm" onclick="renderStudentAdminsList()" style="color:var(--main-blue); border-color:#cbd5e1; background:#f8fafc; cursor:pointer;">รีเฟรชรายชื่อ</button>
+          <h4 style="margin:0; color:var(--main-blue); font-size:0.9375rem; font-weight:600;">รายชื่อผู้ดูแลระบบที่เป็นนักศึกษา</h4>
+          <button type="button" class="btn-secondary btn-sm" onclick="renderStudentAdminsList()">รีเฟรชรายชื่อ</button>
         </div>
         <div id="studentAdminsTableContainer">
           <!-- Rendered dynamically -->
@@ -370,46 +427,29 @@
       </div>
     </div>
 
-    <!-- TAB: ข้อความสอบถามจากนักศึกษา -->
-    <div id="tab-inquiries" class="tab-pane">
-      <div class="box">
-        <div class="box-title" style="display:flex; justify-content:space-between; align-items:center;">
-          <span>ข้อความสอบถามจากนักศึกษา</span>
-          <button class="btn-site-link btn-sm" onclick="loadInquiriesData()" style="color:var(--main-blue); border-color:#cbd5e1; background:#f8fafc; cursor:pointer;">รีเฟรชข้อความ</button>
-        </div>
-        <p style="color: var(--text-muted); font-size: 0.8125rem; margin-top: -0.625rem; margin-bottom: 1.25rem;">
-          ข้อความหรือคำถามที่นักศึกษาส่งเข้ามาผ่านแบบฟอร์มสอบถามบนหน้าเว็บไซต์
-        </p>
-
-        <div id="inquiriesContainer" style="overflow-x: auto;">
-          <div style="text-align:center; padding:1.875rem; color:#64748b;">กำลังโหลดข้อความ...</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- TAB: ประวัติการทำงานและการแก้ไขระบบ (เฉพาะแอดมินหลัก) -->
+    <!-- TAB: ประวัติการทำงานและการแก้ไขระบบ -->
     <div id="tab-logs" class="tab-pane">
       <div class="box">
         <div class="box-title" style="display:flex; justify-content:space-between; align-items:center;">
           <span>ประวัติการแก้ไขและบันทึกการทำงาน</span>
-          <button class="btn-site-link btn-sm" onclick="loadAdminAuditLogs()" style="color:var(--main-blue); border-color:#cbd5e1; background:#f8fafc; cursor:pointer;">รีเฟรชประวัติ</button>
+          <button type="button" class="btn-secondary btn-sm" onclick="loadAdminAuditLogs()">รีเฟรชประวัติ</button>
         </div>
         <p style="color: var(--text-muted); font-size: 0.8125rem; margin-top: -0.625rem; margin-bottom: 1.25rem;">
           บันทึกการแก้ไขข้อมูลและการทำงานทั้งหมดของผู้ดูแลระบบในแต่ละขั้นตอน
         </p>
         <div id="adminAuditLogsContainer" style="overflow-x: auto; margin-bottom: 1.875rem;">
-          <div style="text-align:center; padding:1.875rem; color:#64748b;">กำลังโหลดข้อมูลประวัติการแก้ไข...</div>
+          <div style="text-align:center; padding:1.875rem; color:#526173;">กำลังโหลดข้อมูลประวัติการแก้ไข...</div>
         </div>
 
-        <div class="box-title" style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #e2e8f0; padding-top:1.25rem; margin-top:1.25rem;">
+        <div class="box-title" style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #dce2e8; padding-top:1.25rem; margin-top:1.25rem;">
           <span>ประวัติการเข้าสู่ระบบ</span>
-          <button class="btn-site-link btn-sm" onclick="loadAdminLogs()" style="color:var(--main-blue); border-color:#cbd5e1; background:#f8fafc; cursor:pointer;">รีเฟรชข้อมูล</button>
+          <button type="button" class="btn-secondary btn-sm" onclick="loadAdminLogs()">รีเฟรชข้อมูล</button>
         </div>
         <p style="color: var(--text-muted); font-size: 0.8125rem; margin-top: -0.625rem; margin-bottom: 1.25rem;">
-          บันทึกเวลา, ชื่อรุ่น/ชื่อเครื่อง และ IP Address ของผู้ที่เข้าสู่ระบบหน้าแอดมิน (แสดง 50 รายการล่าสุด)
+          บันทึกเวลา ชื่อรุ่น อุปกรณ์ และ IP Address ของผู้ที่เข้าสู่ระบบหน้าแอดมิน 50 รายการล่าสุด
         </p>
         <div id="adminLogsContainer" style="overflow-x: auto;">
-          <div style="text-align:center; padding:1.875rem; color:#64748b;">กำลังโหลดข้อมูลประวัติ...</div>
+          <div style="text-align:center; padding:1.875rem; color:#526173;">กำลังโหลดข้อมูลประวัติ...</div>
         </div>
       </div>
     </div>

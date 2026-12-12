@@ -176,10 +176,12 @@ class MockSubmissionEngine {
 
   // 5. TEST SUITE: THAI TYPOGRAPHY & LETTER-SPACING AUDIT
   console.log('\n--- [TEST 5] Checking HTML & CSS Thai Typography Rules ---');
-  const indexHtml = require('./application_source.cjs')('index.html');
-  const adminHtml = require('./application_source.cjs')('admin.html');
+  const pagesToAudit = ['index.html', 'booking.html', 'shop.html', 'forms.html', 'history.html', 'activity.html', 'admin.html'].map(name => ({
+    name,
+    content: require('./application_source.cjs')(name)
+  }));
 
-  [ { name: 'index.html', content: indexHtml }, { name: 'admin.html', content: adminHtml } ].forEach(f => {
+  pagesToAudit.forEach(f => {
     // Check no negative letter-spacing
     assert.strictEqual(f.content.includes('letter-spacing: -'), false, `Violation: Negative letter-spacing found in ${f.name}!`);
     // Check no translateZ(0)

@@ -8,20 +8,31 @@ module.exports = async function auditRapidInteractions(browser, base, mockFireba
   await page.addInitScript(() => { window.unhandledErrors = []; addEventListener('unhandledrejection', event => unhandledErrors.push(String(event.reason))); });
   await page.route('**/*', route => /^(?:http:\/\/127\.0\.0\.1|blob:|data:)/.test(route.request().url()) ? route.continue() : route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
   try {
+    // Rapid in-page booking section transitions
     await page.goto(base + '/index.html?student');
     await page.waitForFunction(() => allTasks.length === 6 && currentStudentId === '66000000');
+    await page.goto(base + '/booking.html');
+    await page.waitForSelector('#booking-section.active');
     await page.evaluate(async () => {
-      mockDelay = 100;
       for (let i = 0; i < 50; i++) {
-        for (const section of ['dynamic-poll', 'dynamic-comment', 'dynamic-form', 'shop-section', 'check-booking-section', 'home-section']) switchSection(section);
+        switchSection('upload-section');
+        switchSection('done-section');
+        switchSection('booking-section');
       }
-      await new Promise(resolve => setTimeout(resolve, 350));
-      mockDelay = 0;
     });
     assert.equal(await page.locator('.section.active').count(), 1);
     assert.equal(await page.evaluate(() => mockListeners.size), 0);
-    assert.equal(await page.locator('.dynamic-section').count(), 6);
-    await page.evaluate(() => switchSection('dynamic-form'));
+
+    // Poll listener attaches and cleans up cleanly on pagehide/stopActivityListener
+    await page.goto(base + '/activity.html?id=poll');
+    await page.waitForSelector('#dynamic-poll.active');
+    await page.waitForFunction(() => mockListeners.size === 1);
+    await page.evaluate(() => stopActivityListener());
+    assert.equal(await page.evaluate(() => mockListeners.size), 0);
+
+    // Dynamic form error escaping, 30x double-submit guard, and edit retry on activity.html?id=form
+    await page.goto(base + '/activity.html?id=form');
+    await page.waitForSelector('#custom-form-form input');
     await page.locator('#custom-form-form input').fill('คำตอบทดสอบกดซ้ำ');
     await page.evaluate(async () => {
       const collection = db.collection;
@@ -42,7 +53,10 @@ module.exports = async function auditRapidInteractions(browser, base, mockFireba
     assert.equal(await page.locator('#btn-submit-form-form').isDisabled(), false);
     await page.evaluate(() => handleDynamicFormSubmit({ preventDefault() {} }, 'form'));
     assert.equal(await page.evaluate(() => mockWrites.length), before + 2);
-    // An old authentication read cannot restore a session after logout, even if its input is restored.
+
+    // Login concurrency & logout race on index.html
+    await page.goto(base + '/index.html?student');
+    await page.waitForFunction(() => currentStudentId === '66000000');
     await page.evaluate(async () => {
       logout(); DE06.storage.removeItem('de06_student_66000000');
       document.getElementById('studentId').value = '66000000'; mockDelay = 100;
@@ -65,6 +79,8 @@ module.exports = async function auditRapidInteractions(browser, base, mockFireba
     });
     assert.equal(await page.evaluate(() => currentStudentId), 'cached-other');
     assert.equal(await page.locator('#btnLogin').isDisabled(), false, 'Switch to a cached login must restore button state');
+
+    // Admin rapid response switches, 90 tab transitions & modal clicks
     await page.goto(base + '/admin.html');
     await page.evaluate(async () => {
       isAdminAuthenticated = true; currentAdminRole = 'master'; currentAdminId = 'master';
@@ -82,19 +98,18 @@ module.exports = async function auditRapidInteractions(browser, base, mockFireba
     assert((await page.locator('#responsesContent').innerText()).includes('การตอบรับแบบฟอร์ม'));
     await page.evaluate(async () => {
       mockDelay = 100;
-      for (let i = 0; i < 30; i++) { switchTab('tab-bookings'); switchTab('tab-activities'); switchTab('tab-settings'); }
+      for (let i = 0; i < 30; i++) { switchTab('tab-responses'); switchTab('tab-activities'); switchTab('tab-settings'); }
       await new Promise(resolve => setTimeout(resolve, 650)); mockDelay = 0;
     });
     assert.equal(await page.locator('.tab-pane.active').count(), 1);
     assert.equal(await page.evaluate(() => mockListeners.size), 0);
     await page.evaluate(() => switchTab('tab-activities'));
-    // Exercise modal handlers through actual clicks rather than invoking only their functions.
     for (let i = 0; i < 10; i++) {
       await page.getByRole('button', { name: 'เพิ่มกิจกรรม', exact: true }).evaluate(el => el.click());
       await page.keyboard.press('Escape');
     }
     assert.equal(await page.locator('#activityTypeDialog').evaluate(el => getComputedStyle(el).display), 'none');
     assert.deepEqual(errors, []); assert.deepEqual(await page.evaluate(() => unhandledErrors), []);
-    return '300 storefront transitions and 90 admin transitions under pending reads; 30 repeated logins/submissions/response switches; logout race, completed-form retry and modal clicks passed';
+    return 'Multi-page storefront transitions, 90 admin transitions, 30 repeated logins/submissions/response switches, logout race, completed-form retry and modal clicks passed';
   } finally { await page.close(); }
 };

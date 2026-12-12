@@ -19,6 +19,7 @@ function testHtmlScripts(filename) {
   }
 }
 
-testHtmlScripts('index.html');
-testHtmlScripts('admin.html');
+for (const page of ['index.html', 'booking.html', 'shop.html', 'forms.html', 'history.html', 'activity.html', 'admin.html']) {
+  testHtmlScripts(page);
+}
 console.log('ALL HTML SCRIPTS PASSED SYNTAX CHECK!');

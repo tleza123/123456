@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#133e87">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="media/apple-touch-icon.png">
+  <title>DIGITAL ENTREPRENEUR</title>
+  <meta name="description" content="DIGITAL ENTREPRENEUR">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="DIGITAL ENTREPRENEUR">
+  <meta property="og:title" content="DIGITAL ENTREPRENEUR">
+  <meta property="og:description" content="DIGITAL ENTREPRENEUR">
+  <meta property="og:image" content="https://de06.space/media/og-image.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="DIGITAL ENTREPRENEUR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="DIGITAL ENTREPRENEUR">
+  <meta name="twitter:description" content="DIGITAL ENTREPRENEUR">
+  <meta name="twitter:image" content="https://de06.space/media/og-image.png">
+
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+  <link rel="dns-prefetch" href="https://script.google.com">
+
+  <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/ibm-plex-sans-thai-thai-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/ibm-plex-sans-thai-thai-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+  <script defer src="js/runtime.js"></script>
+  <script defer src="js/student-core.js"></script>
+
+  <link rel="stylesheet" href="css/index.css">
+  <link rel="stylesheet" href="css/shared.css">
+</head>
+<body>
+
+<div id="lightboxOverlay" class="lightbox-overlay" onclick="closeLightbox()">
+  <img id="lightboxImage" class="lightbox-content" src="" alt="ภาพขยาย" loading="lazy" onclick="event.stopPropagation()">
+</div>
+
+<div class="container" id="main-container">
+  <div id="configuration-status" class="data-status" role="status" aria-live="polite"></div>
+
+  <div class="page-topbar">
+    <button type="button" class="btn-secondary page-back-btn" onclick="switchSection('home-section')">← กลับหน้าหลัก</button>
+  </div>
+
+  <div id="forms-section" class="section active">
+    <div class="page-header">
+      <h2>แบบฟอร์มและการสอบถาม</h2>
+      <p class="page-subtitle">ส่งคำถามถึงสาขาวิชาและร่วมตอบแบบสอบถามที่เปิดรับ</p>
+    </div>
+
+    <div class="inquiry-box">
+      <h3 class="section-subhead">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+        ส่งข้อความสอบถามสาขาวิชา
+      </h3>
+      <form id="inquiryForm" onsubmit="submitInquiry(event)">
+        <div class="form-group-dynamic">
+          <label for="inquiryTopic">หัวข้อที่ต้องการสอบถาม <span class="required-mark">*</span></label>
+          <select id="inquiryTopic" required>
+            <option value="เสื้อช็อปและการชำระเงิน">สอบถามเรื่องการจองเสื้อช็อปและการชำระเงิน</option>
+            <option value="กิจกรรมและโพลล์">สอบถามเรื่องกิจกรรมและโพลล์สำรวจ</option>
+            <option value="ปัญหาการใช้งานระบบ">แจ้งปัญหาการใช้งานระบบเว็บไซต์</option>
+            <option value="ข้อเสนอแนะทั่วไป">ข้อเสนอแนะหรือเรื่องอื่นๆ</option>
+          </select>
+        </div>
+        <div class="form-group-dynamic">
+          <label for="inquiryMessage">รายละเอียดข้อความสอบถาม <span class="required-mark">*</span></label>
+          <textarea id="inquiryMessage" placeholder="พิมพ์ข้อความหรือคำถามของคุณที่นี่" required style="min-height: 6.25rem;"></textarea>
+        </div>
+        <div class="form-group-dynamic">
+          <label for="inquiryContact">เบอร์โทรศัพท์ หรือ Line ID สำหรับติดต่อกลับ <span class="required-mark">*</span></label>
+          <input type="text" id="inquiryContact" placeholder="เช่น 0812345678 หรือ Line ID" required>
+        </div>
+        <button type="submit" class="btn-success" id="btnSubmitInquiry">ส่งข้อความสอบถาม →</button>
+        <div id="inquiryMsg" class="form-feedback-msg" role="status" aria-live="polite"></div>
+      </form>
+    </div>
+
+    <div class="forms-list-header">
+      <h3>แบบสอบถามที่เปิดรับคำตอบ</h3>
+    </div>
+    <div id="active-forms-list-container">
+      <div class="empty-state-box">กำลังโหลดรายการแบบสอบถาม</div>
+    </div>
+
+    <div class="page-footer-nav">
+      <button type="button" class="btn-secondary" onclick="switchSection('home-section')">← กลับหน้าหลัก</button>
+    </div>
+  </div>
+</div>
+
+<script defer src="js/page-forms.js"></script>
+</body>
+</html>

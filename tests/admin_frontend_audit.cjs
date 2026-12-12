@@ -119,7 +119,27 @@ module.exports = async function auditAdminFrontend(browser, base, init, original
     });
     const configured = await admin.evaluate(() => mockData);
     assert.equal(configured.config.main.HOME_ANNOUNCEMENT.target, 'booking-section');
-    assert.equal(await admin.evaluate(() => Array.from(document.getElementById('responseActivitySelect').options).filter(o => o.value).every(o => ['poll', 'comment', 'form', 'product'].includes(appActivities.find(a => a.id === o.value).type))), true);
+    // Phase 1: responseActivitySelect includes __bookings__, __inquiries__, and saved activities (poll/comment/form/product/checkin)
+    assert.equal(await admin.evaluate(() => {
+      const opts = Array.from(document.getElementById('responseActivitySelect').options).filter(o => o.value);
+      const hasBuiltins = opts.some(o => o.value === '__bookings__') && opts.some(o => o.value === '__inquiries__');
+      const allValid = opts.every(o => o.value === '__bookings__' || o.value === '__inquiries__' || ['poll', 'comment', 'form', 'product', 'checkin'].includes(appActivities.find(a => a.id === o.value).type));
+      return hasBuiltins && allValid;
+    }), true);
+    // Phase 1: Verify 6 consolidated nav tabs (no standalone tab-bookings or tab-inquiries buttons)
+    assert.equal(await admin.locator('.nav-tab[onclick*="tab-bookings"], .nav-tab[onclick*="tab-inquiries"]').count(), 0);
+    // Phase 1: Verify Hide/Show moves activity to bottom below hidden divider and back above hidden group
+    const hideCheck = await admin.evaluate(() => {
+      const targetId = appActivities[0].id;
+      toggleHideActivity(0);
+      const movedLast = appActivities[appActivities.length - 1].id === targetId && appActivities[appActivities.length - 1].active === false;
+      const hasDivider = !!document.querySelector('.activities-hidden-divider');
+      toggleHideActivity(appActivities.length - 1);
+      const restoredActive = appActivities.find(a => a.id === targetId).active === true;
+      const dividerGone = !document.querySelector('.activities-hidden-divider');
+      return { movedLast, hasDivider, restoredActive, dividerGone };
+    });
+    assert.deepEqual(hideCheck, { movedLast: true, hasDivider: true, restoredActive: true, dividerGone: true });
 
     const home = await createPage(configured);
     try {
@@ -127,21 +147,33 @@ module.exports = async function auditAdminFrontend(browser, base, init, original
       await home.waitForFunction(() => allTasks.length === 13 && !!document.querySelector('.admin-access-card'));
       assert((await home.locator('.home-banner').innerText()).includes('ประกาศด่วนจากหลังบ้าน'));
       assert(await home.locator('.home-banner.banner-urgent').count());
-      await home.locator('.home-banner button').click();
+      await Promise.all([
+        home.waitForURL(/booking\.html/),
+        home.locator('.home-banner button').click()
+      ]);
       assert(await home.locator('#booking-section').evaluate(el => el.classList.contains('active')));
-      await home.evaluate(() => { window.open = (url, target) => { window.openedLink = { url, target }; }; });
-      const taskButton = type => home.locator(`#active-tasks-container button`).filter({ hasText: type === 'booking' ? 'สั่งจองเสื้อช็อป' : type === 'poll' ? 'ร่วมลงคะแนนโหวต' : type === 'comment' ? 'เปิดกระดานพูดคุย' : type === 'form' ? 'เปิดแบบฟอร์ม' : 'เข้าสู่กิจกรรม' });
+
       for (const type of ['announcement', 'poll', 'form', 'comment', 'product', 'link', 'html']) {
-        await home.evaluate(() => switchSection('home-section'));
+        await home.goto(base + '/index.html?student');
+        await home.waitForFunction(() => allTasks.length === 13);
+        await home.evaluate(() => { window.open = (url, target) => { window.openedLink = { url, target }; }; });
         const card = home.locator('.task-card').filter({ hasText: 'ทดสอบ ' + type });
-        await card.locator('button').click();
-        if (type === 'booking') assert(await home.locator('#booking-section').evaluate(el => el.classList.contains('active')));
-        else if (type === 'link') assert.equal(await home.evaluate(() => openedLink.url), 'https://example.test/activity');
-        else assert(await home.locator('#dynamic-' + added[type]).evaluate(el => el.classList.contains('active')));
+        if (type === 'link') {
+          await card.locator('button').click();
+          assert.equal(await home.evaluate(() => openedLink.url), 'https://example.test/activity');
+          continue;
+        }
+        await Promise.all([
+          home.waitForURL(new RegExp('activity\\.html\\?id=' + added[type].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))),
+          card.locator('button').click()
+        ]);
+        await home.waitForSelector('#dynamic-' + added[type] + '.active');
+        await home.evaluate(() => { window.open = (url, target) => { window.openedLink = { url, target }; }; });
+
         if (type === 'announcement') {
           assert((await home.locator('#dynamic-' + added[type]).innerText()).includes('รายละเอียดจากหลังบ้าน'));
           assert(await home.locator('#dynamic-' + added[type] + ' .badge-urgent').count());
-          assert.equal(await home.locator('#dynamic-' + added[type] + ' .btn-success').count(), 1, JSON.stringify(await home.evaluate(id => ({ task: allTasks.find(t => t.id === id), html: document.getElementById('dynamic-' + id).innerHTML, errors: window.lastAlert }), added[type])));
+          assert.equal(await home.locator('#dynamic-' + added[type] + ' .btn-success').count(), 1);
           await home.locator('#dynamic-' + added[type] + ' .btn-success').click();
           assert.equal(await home.evaluate(() => openedLink.url), 'https://example.test/announcement');
         }
@@ -191,13 +223,27 @@ module.exports = async function auditAdminFrontend(browser, base, init, original
           await admin.evaluate(rows => { mockData.dynamic_submissions = Object.fromEntries(rows.map((row, i) => ['product-test-' + i, row])); }, orders);
           await admin.evaluate(async id => { document.getElementById('responseActivitySelect').value = id; await displaySelectedActivityResponses(); }, added[type]);
           assert((await admin.locator('#responsesContent').innerText()).includes('760'));
-
         }
         if (type === 'html') assert.equal(await home.locator('#dynamic-' + added[type] + ' iframe').getAttribute('sandbox'), 'allow-forms allow-scripts allow-popups');
       }
-      await home.evaluate(() => { const task = allTasks.find(t => t.type === 'announcement'); task.active = false; switchSection('home-section'); });
-      await home.evaluate(() => switchSection('dynamic-announcement'));
-      assert(await home.locator('#home-section').evaluate(el => el.classList.contains('active')));
+
+      // Closed/inactive activity shows clear closed notice and returns home cleanly
+      const closedConfigured = structuredClone(configured);
+      closedConfigured.activities.announcement.active = false;
+      const closedPage = await createPage(closedConfigured);
+      try {
+        await closedPage.goto(base + '/index.html?student');
+        await closedPage.waitForFunction(() => currentStudentId === '66000000');
+        await closedPage.goto(base + '/activity.html?id=announcement');
+        await closedPage.waitForFunction(() => document.body.innerText.includes('กิจกรรมนี้ปิดรับแล้ว'));
+        await Promise.all([
+          closedPage.waitForURL(/index\.html/),
+          closedPage.getByRole('button', { name: '← กลับหน้าหลัก', exact: true }).click()
+        ]);
+      } finally { await closedPage.close(); }
+
+      await home.goto(base + '/index.html?student');
+      await home.waitForFunction(() => allTasks.length === 13 && !!document.querySelector('.admin-access-card'));
       await home.evaluate(() => { DE06.session.setItem('de06_admin_auth', 'true'); DE06.session.setItem('de06_admin_role', 'master'); DE06.session.setItem('de06_admin_id', 'master'); });
       await home.getByRole('button', { name: 'เข้าหลังบ้าน', exact: true }).click();
       await home.waitForURL('**/admin.html');

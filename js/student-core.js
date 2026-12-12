@@ -1,0 +1,379 @@
+/* Shared foundation for all DE 06 student pages: Firebase, session, cache, routing, icons, and lightbox. */
+
+var Icons = {
+  search: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>',
+  calendar: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>',
+  check: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>',
+  clock: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>',
+  refresh: '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>',
+  message: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>',
+  poll: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>',
+  camera: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>',
+  send: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>',
+  user: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>',
+  shirt: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>',
+  link: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>',
+  announcement: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>',
+  file: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>',
+  tag: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>',
+  info: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>',
+  globe: '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#133e87" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>',
+  shirtLarge: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#526173" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>',
+  mapPin: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>',
+  x: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>'
+};
+
+function stripEmojis(str) {
+  return DE06.stripEmojis(str).trim();
+}
+
+function escapeHtml(str) {
+  return DE06.escape(str);
+}
+
+function isPermissionError(err) {
+  return DE06.isPermissionError(err);
+}
+
+function getTaskIcon(taskType) {
+  switch (taskType) {
+    case 'poll': return Icons.poll;
+    case 'comment': return Icons.message;
+    case 'announcement': return Icons.announcement;
+    case 'form': return Icons.file;
+    case 'booking':
+    case 'product':
+    case 'shop': return Icons.shirt;
+    case 'link': return Icons.link;
+    case 'checkin': return Icons.mapPin;
+    default: return Icons.tag;
+  }
+}
+
+if (typeof firebase !== 'undefined' && (!firebase.apps || !firebase.apps.length)) {
+  firebase.initializeApp({
+    apiKey: "AIzaSyBzlyOGkiO0QZ9C37Psv1K4zPfJuUtq6G0",
+    authDomain: "de06-af21e.firebaseapp.com",
+    projectId: "de06-af21e",
+    storageBucket: "de06-af21e.firebasestorage.app",
+    messagingSenderId: "177448084810",
+    appId: "1:177448084810:web:b10aae7fef65dfa504cdb3"
+  });
+}
+
+var db = typeof firebase !== 'undefined' ? firebase.firestore() : null;
+if (db && typeof db.enablePersistence === 'function') {
+  db.enablePersistence({ synchronizeTabs: true }).catch(function(err) {
+    console.warn('Firestore persistence:', err.code);
+  });
+}
+
+var API_URL = 'https://script.google.com/macros/s/AKfycbwBLZoIb9BpTV_HgLyn1zx0ot74Rl6A_OJfM2M-k9NtLRQlzQ8u6kCCTSba_bd9C9eJTg/exec';
+var PRICE_PER_SHIRT = 379;
+var EXTRA_PRICE = 30;
+
+var currentStudentId = '';
+var currentStudentName = '';
+var appConfig = {};
+var allTasks = [];
+var eligibleAdminStudentId = '';
+var studentLoginGeneration = 0;
+var configGeneration = 0;
+var sectionScroll = {};
+var sectionScrollFrame = null;
+
+function parseSafeDate(dateStr) {
+  if (!dateStr) return new Date('2099-12-31T23:59:59+07:00');
+  var ms = DE06.geo.parseTime(String(dateStr));
+  return ms !== null ? new Date(ms) : new Date('2099-12-31T23:59:59+07:00');
+}
+
+function activityIsOpen(task) {
+  if (!task || task.active === false) return false;
+  if (!task.endDate) return true;
+  if (!DE06.time.isSynced()) return false;
+  var endMs = DE06.geo.parseTime(task.endDate);
+  return endMs === null || endMs > DE06.time.now();
+}
+
+function openExternal(value, newTab) {
+  var url = DE06.safeUrl(value);
+  if (url) window.open(url, newTab === false ? '_self' : '_blank', 'noopener');
+}
+
+function openLightbox(src) {
+  src = DE06.safeUrl(src, true);
+  if (!src) return;
+  var overlay = document.getElementById('lightboxOverlay');
+  var img = document.getElementById('lightboxImage');
+  if (!overlay || !img) return;
+  img.src = src;
+  overlay.style.display = 'flex';
+}
+
+function closeLightbox() {
+  var overlay = document.getElementById('lightboxOverlay');
+  if (overlay) overlay.style.display = 'none';
+}
+
+(function bindLightboxDialog() {
+  var overlay = document.getElementById('lightboxOverlay');
+  if (overlay) DE06.bindDialog(overlay, closeLightbox);
+})();
+
+function getSafeNextUrl() {
+  try {
+    var params = new URLSearchParams(location.search);
+    var raw = params.get('next');
+    if (raw) {
+      var cleaned = String(raw).trim().replace(/^\.?\//, '');
+      if (/^(?:booking|shop|forms|history|activity)\.html(?:[?#][^\r\n]*)?$/i.test(cleaned)) {
+        return cleaned;
+      }
+    }
+    var deepAct = params.get('activity') || params.get('form');
+    if (deepAct) {
+      var cleanId = String(deepAct).trim();
+      if (cleanId && !/[\/\\\r\n]/.test(cleanId)) {
+        return 'activity.html?id=' + encodeURIComponent(cleanId);
+      }
+    }
+    var storedNext = DE06.session.getItem('de06_pending_next');
+    if (storedNext) {
+      var cleanStored = String(storedNext).trim().replace(/^\.?\//, '');
+      if (/^(?:booking|shop|forms|history|activity)\.html(?:[?#][^\r\n]*)?$/i.test(cleanStored)) {
+        return cleanStored;
+      }
+    }
+  } catch (e) {}
+  return '';
+}
+
+function restoreStudentSession() {
+  try {
+    var raw = DE06.storage.getItem('de06_current_session') || DE06.session.getItem('de06_student');
+    if (!raw) return false;
+    var s = JSON.parse(raw);
+    if (!s || !s.studentId || !s.name) return false;
+    currentStudentId = String(s.studentId);
+    currentStudentName = String(s.name);
+    var homeNameEl = document.getElementById('homeStudentName');
+    if (homeNameEl) homeNameEl.innerText = currentStudentName;
+    var bookNameEl = document.getElementById('studentName');
+    if (bookNameEl) bookNameEl.innerText = currentStudentName;
+    var inputEl = document.getElementById('studentId');
+    if (inputEl) inputEl.value = currentStudentId;
+    DE06.session.setItem('de06_student', JSON.stringify({ studentId: currentStudentId, name: currentStudentName }));
+    DE06.storage.setItem('de06_current_session', JSON.stringify({
+      studentId: currentStudentId,
+      name: currentStudentName,
+      activeSection: s.activeSection || 'home-section'
+    }));
+    return true;
+  } catch (e) {
+    console.warn('Session restore notice:', e);
+    return false;
+  }
+}
+
+function requireStudentSession() {
+  if (currentStudentId || restoreStudentSession()) return true;
+  var file = (location.pathname.split('/').pop() || 'index.html');
+  var next = file + (location.search || '') + (location.hash || '');
+  location.replace('index.html?next=' + encodeURIComponent(next));
+  return false;
+}
+
+function sectionToPageUrl(sectionId) {
+  var id = String(sectionId || 'home-section');
+  if (id === 'home-section' || id === 'login-section') return 'index.html';
+  if (id === 'booking-section') return 'booking.html';
+  if (id === 'upload-section') return 'booking.html?mode=reupload';
+  if (id === 'done-section') return 'booking.html#done';
+  if (id === 'shop-section') return 'shop.html';
+  if (id === 'forms-section') return 'forms.html';
+  if (id === 'check-booking-section') return 'history.html';
+  if (id.startsWith('dynamic-')) return 'activity.html?id=' + encodeURIComponent(id.slice('dynamic-'.length));
+  return 'index.html';
+}
+
+function switchSection(sectionId, skipSessionPersist) {
+  var id = String(sectionId || 'home-section');
+  if (id.startsWith('dynamic-')) {
+    var task = allTasks.find(function(t) { return 'dynamic-' + t.id === id; });
+    if (task && task.type === 'booking') id = 'booking-section';
+  }
+  var target = document.getElementById(id);
+  if (!target) {
+    location.assign(sectionToPageUrl(id));
+    return;
+  }
+  var previous = document.querySelector('.section.active');
+  if (previous && previous.id === id) {
+    if (typeof window.onDE06SectionChange === 'function') window.onDE06SectionChange(id);
+    return;
+  }
+  if (previous) {
+    sectionScroll[previous.id] = DE06.scrollTop;
+    previous.classList.remove('active');
+  }
+  target.classList.add('active');
+  if (sectionScrollFrame) cancelAnimationFrame(sectionScrollFrame);
+  sectionScrollFrame = requestAnimationFrame(function() {
+    sectionScrollFrame = null;
+    window.scrollTo({ top: sectionScroll[id] || 0, behavior: 'instant' });
+  });
+  if (currentStudentId && id !== 'login-section' && !skipSessionPersist) {
+    try {
+      DE06.storage.setItem('de06_current_session', JSON.stringify({
+        studentId: currentStudentId,
+        name: currentStudentName,
+        activeSection: id
+      }));
+    } catch (e) {}
+  }
+  if (typeof window.onDE06SectionChange === 'function') window.onDE06SectionChange(id);
+}
+
+function goToSection(sectionId) {
+  switchSection(sectionId);
+}
+
+function viewMyBooking() {
+  if (!currentStudentId) return;
+  switchSection('check-booking-section');
+}
+
+function logout() {
+  studentLoginGeneration++;
+  eligibleAdminStudentId = '';
+  if (DE06.session.getItem('de06_admin_role') === 'subadmin') {
+    ['de06_admin_auth', 'de06_admin_role', 'de06_admin_id', 'de06_admin_name', 'de06_admin_logged_session'].forEach(function(key) {
+      DE06.session.removeItem(key);
+    });
+  }
+  if (typeof window.onDE06Logout === 'function') {
+    try { window.onDE06Logout(); } catch (e) {}
+  }
+  sectionScroll = {};
+  DE06.invalidate('student:');
+  currentStudentId = '';
+  currentStudentName = '';
+  DE06.session.removeItem('de06_student');
+  DE06.session.removeItem('de06_pending_next');
+  DE06.storage.removeItem('de06_current_session');
+
+  if (document.getElementById('login-section')) {
+    var inputEl = document.getElementById('studentId');
+    if (inputEl) inputEl.value = '';
+    var btnLogin = document.getElementById('btnLogin');
+    if (btnLogin) { btnLogin.disabled = false; btnLogin.innerText = 'เข้าสู่ระบบ →'; }
+    switchSection('login-section', true);
+  } else {
+    location.assign('index.html');
+  }
+}
+
+function applyConfigToUI() {
+  var ppNum = (appConfig.PROMPTPAY_NUMBER || '').toString().replace(/[^0-9]/g, '');
+  if (ppNum.length === 9) ppNum = '0' + ppNum;
+  appConfig.PROMPTPAY_NUMBER = ppNum;
+  var ppEl = document.getElementById('show-pp-number');
+  var accEl = document.getElementById('show-acc-name');
+  if (ppEl) ppEl.innerText = ppNum || '0643040487';
+  if (accEl) accEl.innerText = appConfig.ACCOUNT_NAME || 'นายพิชยะ ประจิตต์';
+}
+
+function notifyConfigReady() {
+  applyConfigToUI();
+  if (typeof window.onDE06ConfigReady === 'function') window.onDE06ConfigReady();
+}
+
+async function loadConfigFromFirestore() {
+  return DE06.request('configuration', async function() {
+    var generation = ++configGeneration;
+    var cachedCfg = DE06.read('de06_cached_config', function(v) { return v && typeof v === 'object' && !Array.isArray(v); });
+    if (cachedCfg) {
+      cachedCfg = {
+        PROMPTPAY_NUMBER: cachedCfg.PROMPTPAY_NUMBER || '',
+        ACCOUNT_NAME: cachedCfg.ACCOUNT_NAME || '',
+        HOME_ANNOUNCEMENT: cachedCfg.HOME_ANNOUNCEMENT || {},
+        MASTER_SHEET_URL: cachedCfg.MASTER_SHEET_URL || '',
+        VAPID_PUBLIC_KEY: cachedCfg.VAPID_PUBLIC_KEY || ''
+      };
+      DE06.write('de06_cached_config', cachedCfg);
+    }
+    var cachedActs = DE06.read('de06_cached_acts', function(v) {
+      return Array.isArray(v) && v.every(function(t) { return t && typeof t.id === 'string' && typeof t.title === 'string'; });
+    });
+    var loadingScreen = document.getElementById('loading-screen');
+    if (loadingScreen) loadingScreen.style.display = 'none';
+    var status = document.getElementById('configuration-status');
+
+    if (cachedCfg && cachedActs) {
+      appConfig = cachedCfg;
+      allTasks = cachedActs;
+      notifyConfigReady();
+    }
+    if (status) status.textContent = cachedActs ? 'กำลังตรวจสอบข้อมูลล่าสุด' : 'กำลังโหลดข้อมูลกิจกรรม';
+    var home = document.getElementById('active-tasks-container');
+    if (!cachedActs && home && !allTasks.length) home.innerHTML = DE06.skeleton();
+
+    try {
+      var results = await Promise.all([
+        db.collection('config').doc('main').get(),
+        db.collection('activities').orderBy('order').get()
+      ]);
+      if (generation !== configGeneration) return;
+      var config = results[0].exists ? results[0].data() : {};
+      var tasks = [];
+      results[1].forEach(function(doc) {
+        var data = doc.data();
+        data.id = doc.id;
+        if (!data.type) data.type = data.action && data.action.includes('booking-section') ? 'booking' : data.htmlCode ? 'html' : 'announcement';
+        tasks.push(data);
+      });
+      var changed = JSON.stringify(appConfig) !== JSON.stringify(config) || JSON.stringify(allTasks) !== JSON.stringify(tasks);
+      appConfig = config;
+      allTasks = tasks;
+      // Public UI cache must never contain administrator credentials or identities.
+      var publicConfig = {
+        PROMPTPAY_NUMBER: config.PROMPTPAY_NUMBER || '',
+        ACCOUNT_NAME: config.ACCOUNT_NAME || '',
+        HOME_ANNOUNCEMENT: config.HOME_ANNOUNCEMENT || {},
+        MASTER_SHEET_URL: config.MASTER_SHEET_URL || '',
+        VAPID_PUBLIC_KEY: config.VAPID_PUBLIC_KEY || ''
+      };
+      DE06.write('de06_cached_config', publicConfig);
+      DE06.write('de06_cached_acts', tasks);
+      if (changed || !cachedActs) notifyConfigReady();
+      if (status) status.textContent = '';
+    } catch (error) {
+      if (status) {
+        status.textContent = cachedActs ? 'แสดงข้อมูลที่บันทึกไว้ อัปเดตล่าสุดไม่สำเร็จ ' : 'โหลดข้อมูลไม่สำเร็จ ';
+        var retry = document.createElement('button');
+        retry.className = 'btn-secondary';
+        retry.textContent = 'ลองใหม่';
+        retry.onclick = loadConfigFromFirestore;
+        status.appendChild(retry);
+      }
+      if (!cachedActs && home) home.innerHTML = '';
+    }
+  });
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', function() {
+    if (!document.hidden && db) loadConfigFromFirestore();
+  });
+}
+
+if (typeof DE06 !== 'undefined' && DE06.time && typeof DE06.time.ready === 'function') {
+  DE06.time.ready().then(function() {
+    if (allTasks.length || Object.keys(appConfig).length) notifyConfigReady();
+  });
+}
+
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof location !== 'undefined' && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(function() {});
+}

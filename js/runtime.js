@@ -54,6 +54,7 @@
       try { const url = new URL(value, location.href); return ['http:', 'https:'].includes(url.protocol) || (image && url.protocol === 'blob:' && url.origin === location.origin) ? url.href : ''; } catch { return ''; }
     },
     escape(value) { return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;'); },
+    isPermissionError(err) { return !!(err && (err.code === 'permission-denied' || (err.message && /permissions|permission-denied/i.test(err.message)))); },
     arg(value) { return runtime.escape(JSON.stringify(String(value ?? ''))); },
     image(value) { return runtime.escape(runtime.safeUrl(value, true)); },
     dimensions(width, height) { return Number.isFinite(Number(width)) && Number.isFinite(Number(height)) && Number(width) > 0 && Number(height) > 0 ? ' width="' + Math.round(Number(width)) + '" height="' + Math.round(Number(height)) + '"' : ''; },
@@ -111,7 +112,7 @@
           if (!response.ok) throw new Error('การเชื่อมต่อล้มเหลว');
           let result;
           try { result = await response.json(); } catch { throw new Error('ยังยืนยันผลการส่งข้อมูลไม่ได้'); }
-          if (!result || result.success !== true) throw new Error(result?.message || 'ระบบปลายทางยังไม่ยืนยันผลสำเร็จ');
+          if (!result || (result.success !== true && result.ok !== true)) throw new Error(result?.message || 'ระบบปลายทางยังไม่ยืนยันผลสำเร็จ');
           return result;
         } catch (error) {
           if (attempt >= retries) throw error;
@@ -119,6 +120,48 @@
         } finally { clearTimeout(timeout); }
       }
     }
+  };
+  let anchorServerMs = 0;
+  let anchorPerfMs = 0;
+  let timeSynced = false;
+  let timeInFlight = null;
+  let timeInitial = null;
+  const perfNow = () => (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now();
+  const canSyncTime = () => typeof fetch === 'function' && typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
+  const time = {
+    sync() {
+      if (timeInFlight) return timeInFlight;
+      if (!canSyncTime()) { timeSynced = false; return Promise.resolve(false); }
+      const basePath = location.pathname || '/index.html';
+      const url = basePath + '?_ts=' + Math.random().toString(36).slice(2);
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 3500) : null;
+      const t0 = perfNow();
+      const promise = Promise.resolve().then(() => fetch(url, { method: 'HEAD', cache: 'no-store', signal: controller ? controller.signal : undefined }))
+        .then(res => {
+          const t1 = perfNow();
+          if (!res || res.ok === false || (typeof res.status === 'number' && (res.status < 200 || res.status >= 300))) { timeSynced = false; return false; }
+          const dateHdr = res.headers && typeof res.headers.get === 'function' ? res.headers.get('date') : null;
+          const parsed = dateHdr ? Date.parse(dateHdr) : NaN;
+          if (!Number.isFinite(parsed)) { timeSynced = false; return false; }
+          anchorServerMs = parsed + Math.round(Math.max(0, t1 - t0) / 2);
+          anchorPerfMs = t1;
+          timeSynced = true;
+          return true;
+        })
+        .catch(() => { timeSynced = false; return false; })
+        .finally(() => { if (timer) clearTimeout(timer); if (timeInFlight === promise) timeInFlight = null; });
+      timeInFlight = promise;
+      timeInitial = promise;
+      return promise;
+    },
+    ready() {
+      if (timeSynced) return Promise.resolve(true);
+      if (!timeInitial) timeInitial = time.sync();
+      return timeInitial;
+    },
+    isSynced() { return timeSynced; },
+    now() { return timeSynced ? Math.round(anchorServerMs + (perfNow() - anchorPerfMs)) : Date.now(); }
   };
   const geo = {
     valid(lat, lng) {
@@ -153,17 +196,32 @@
       if (typeof str !== 'string') return null;
       const s = str.trim();
       if (!s) return null;
+      const naive = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T\s](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?)?$/);
+      if (naive) {
+        const y = Number(naive[1]), mo = Number(naive[2]), d = Number(naive[3]);
+        const h = naive[4] != null ? Number(naive[4]) : 0;
+        const mi = naive[5] != null ? Number(naive[5]) : 0;
+        const sec = naive[6] != null ? Number(naive[6]) : 0;
+        const frac = naive[7] != null ? Number(naive[7].padEnd(3, '0')) : 0;
+        if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || sec > 59) return null;
+        const iso = naive[1] + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0') + 'T' + String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0') + ':' + String(sec).padStart(2, '0') + (naive[7] != null ? '.' + naive[7].padEnd(3, '0') : '') + '+07:00';
+        let ms = Date.parse(iso);
+        if (Number.isFinite(ms)) return ms;
+        if (typeof Date.UTC === 'function') return Date.UTC(y, mo - 1, d, h, mi, sec, frac) - 25200000;
+        ms = Date.parse(naive[1] + '/' + String(mo).padStart(2, '0') + '/' + String(d).padStart(2, '0') + ' ' + String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0') + ':' + String(sec).padStart(2, '0') + ' GMT+0700');
+        return Number.isFinite(ms) ? ms : null;
+      }
       let ms = Date.parse(s);
       if (Number.isFinite(ms)) return ms;
       ms = Date.parse(s.replace(/-/g, '/').replace('T', ' ').split('.')[0]);
       return Number.isFinite(ms) ? ms : null;
     },
-    status(act, timeMs = Date.now()) {
+    status(act, timeMs = time.now()) {
       if (!act || !act.checkinLateAfter) return 'ontime';
       const lateMs = geo.parseTime(act.checkinLateAfter);
       return lateMs !== null && Number.isFinite(timeMs) && timeMs > lateMs ? 'late' : 'ontime';
     },
-    window(act, nowMs = Date.now()) {
+    window(act, nowMs = time.now()) {
       if (!act || act.active === false) return 'closed';
       const startMs = geo.parseTime(act.checkinStart);
       if (startMs !== null && nowMs < startMs) return 'before';
@@ -172,7 +230,159 @@
       return 'open';
     }
   };
+  const FORM_TYPES = new Set(['text', 'textarea', 'number', 'radio', 'checkbox', 'select', 'date', 'time', 'scale', 'image_upload', 'section']);
+  const form = {
+    normalizeQuestion(q, idx = 0) {
+      const src = q && typeof q === 'object' ? q : {};
+      const type = FORM_TYPES.has(src.type) ? src.type : 'text';
+      const rawOptions = Array.isArray(src.options) ? src.options : (typeof src.options === 'string' ? src.options.split(/\r?\n|,/) : []);
+      const options = rawOptions.map(x => String(x ?? '').trim()).filter(Boolean);
+      const rawMin = Number(src.scaleMin);
+      const scaleMin = Number.isInteger(rawMin) && rawMin >= 0 && rawMin <= 9 ? rawMin : 1;
+      const rawMax = Number(src.scaleMax);
+      const scaleMax = Number.isInteger(rawMax) && rawMax > scaleMin && rawMax <= 10 ? rawMax : Math.max(scaleMin + 1, 5);
+      const branchTargets = {};
+      if (src.branchTargets && typeof src.branchTargets === 'object' && !Array.isArray(src.branchTargets)) {
+        Object.keys(src.branchTargets).forEach(k => {
+          const v = String(src.branchTargets[k] ?? '').trim();
+          if (v) branchTargets[String(k)] = v;
+        });
+      }
+      return {
+        id: String(src.id ?? '').trim() || ('q_' + (idx + 1)),
+        type,
+        label: String(src.label ?? '').trim(),
+        description: String(src.description ?? '').trim(),
+        imageUrl: String(src.imageUrl ?? '').trim(),
+        required: type === 'section' ? false : Boolean(src.required),
+        options,
+        allowOther: Boolean(src.allowOther),
+        scaleMin,
+        scaleMax,
+        scaleMinLabel: String(src.scaleMinLabel ?? '').trim(),
+        scaleMaxLabel: String(src.scaleMaxLabel ?? '').trim(),
+        branchTargets
+      };
+    },
+    splitSections(questions) {
+      const list = Array.isArray(questions) ? questions : [];
+      const sections = [{ id: 'sec_0', title: '', description: '', questions: [] }];
+      list.forEach((raw, idx) => {
+        const item = form.normalizeQuestion(raw, idx);
+        if (item.type === 'section') {
+          const next = { id: item.id, title: item.label, description: item.description, questions: [] };
+          if (sections.length === 1 && sections[0].questions.length === 0 && !sections[0].title && !sections[0].description) {
+            sections[0] = next;
+          } else {
+            sections.push(next);
+          }
+        } else {
+          sections[sections.length - 1].questions.push(item);
+        }
+      });
+      return sections;
+    },
+    nextSectionIndex(sections, currentIdx, answers) {
+      if (!Array.isArray(sections) || currentIdx < 0 || currentIdx >= sections.length) return -1;
+      const sec = sections[currentIdx];
+      const ans = answers && typeof answers === 'object' ? answers : {};
+      const qs = Array.isArray(sec?.questions) ? sec.questions : [];
+      for (let i = 0; i < qs.length; i++) {
+        const q = qs[i];
+        if ((q.type !== 'radio' && q.type !== 'select') || !q.branchTargets) continue;
+        const raw = ans[q.id] !== undefined ? ans[q.id] : ans[q.label];
+        const val = raw && typeof raw === 'object' && !Array.isArray(raw) ? String(raw.value ?? '') : String(raw ?? '');
+        if (!val) continue;
+        const optIdx = Array.isArray(q.options) ? q.options.indexOf(val) : -1;
+        const target = optIdx >= 0 ? q.branchTargets[String(optIdx)] : (val === '__other__' ? q.branchTargets['__other__'] : undefined);
+        if (!target) continue;
+        if (target === '__submit__') return -1;
+        const targetIdx = sections.findIndex(s => s && s.id === target);
+        if (targetIdx > currentIdx) return targetIdx;
+      }
+      return currentIdx + 1 < sections.length ? currentIdx + 1 : -1;
+    },
+    validateSection(sectionQuestions, answers) {
+      const qs = Array.isArray(sectionQuestions) ? sectionQuestions : [];
+      const ans = answers && typeof answers === 'object' ? answers : {};
+      for (let i = 0; i < qs.length; i++) {
+        const q = form.normalizeQuestion(qs[i], i);
+        if (q.type === 'section') continue;
+        const raw = ans[q.id];
+        let val = raw;
+        let otherFromObj = '';
+        if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+          val = Array.isArray(raw.values) ? raw.values : raw.value;
+          otherFromObj = String(raw.other ?? raw.otherText ?? '');
+        }
+        const otherText = String(ans[q.id + '__other'] ?? otherFromObj ?? '').trim();
+        const isEmpty = q.type === 'checkbox'
+          ? (!Array.isArray(val) || val.length === 0)
+          : (val === null || val === undefined || String(val).trim() === '');
+        if (q.required && isEmpty) {
+          return { ok: false, questionId: q.id, message: 'กรุณาตอบคำถาม: ' + (q.label || q.id) };
+        }
+        if (isEmpty) continue;
+        if (q.type === 'number') {
+          if (!Number.isFinite(Number(val))) return { ok: false, questionId: q.id, message: 'กรุณาระบุตัวเลขที่ถูกต้อง: ' + (q.label || q.id) };
+        } else if (q.type === 'scale') {
+          const n = Number(val);
+          if (!Number.isFinite(n) || n < q.scaleMin || n > q.scaleMax) {
+            return { ok: false, questionId: q.id, message: 'กรุณาเลือกคะแนนระหว่าง ' + q.scaleMin + ' ถึง ' + q.scaleMax + ': ' + (q.label || q.id) };
+          }
+        } else if (q.type === 'radio' && q.allowOther && String(val) === '__other__' && !otherText) {
+          return { ok: false, questionId: q.id, message: 'กรุณาระบุรายละเอียดเพิ่มเติม: ' + (q.label || q.id) };
+        } else if (q.type === 'checkbox' && q.allowOther && Array.isArray(val) && val.includes('__other__') && !otherText) {
+          return { ok: false, questionId: q.id, message: 'กรุณาระบุรายละเอียดเพิ่มเติม: ' + (q.label || q.id) };
+        }
+      }
+      return { ok: true };
+    },
+    formatAnswer(question, value) {
+      const q = question && typeof question === 'object' ? question : {};
+      if (value === null || value === undefined) return '';
+      if (q.type === 'image_upload') {
+        const s = typeof value === 'string' ? value.trim() : String(value.dataUrl ?? value.imageUrl ?? value.url ?? '').trim();
+        return s ? 'แนบรูปภาพ' : '';
+      }
+      if (Array.isArray(value)) {
+        return value.map(x => String(x ?? '').trim()).filter(Boolean).join(', ');
+      }
+      if (typeof value === 'object') {
+        if (Array.isArray(value.values)) {
+          const other = String(value.other ?? value.otherText ?? '').trim();
+          return value.values.map(v => v === '__other__' ? other : String(v ?? '').trim()).filter(Boolean).join(', ');
+        }
+        if (String(value.value ?? '') === '__other__') return String(value.other ?? value.otherText ?? '').trim();
+        return String(value.value ?? '').trim();
+      }
+      return String(value).trim();
+    }
+  };
+  const sheets = {
+    sanitizeTabName(name) {
+      const cleaned = String(name ?? '')
+        .replace(/[\[\]:*?/\\]/g, ' ')
+        .replace(/[\x00-\x1F\x7F]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 90)
+        .trim();
+      return cleaned || 'DE06_Activity';
+    },
+    async syncTab(apiUrl, action, payload = {}) {
+      if (!apiUrl || !action) return { ok: false };
+      try {
+        return await runtime.api(apiUrl, action, payload, 1);
+      } catch (error) {
+        return { ok: false, message: error?.message || 'sync_failed' };
+      }
+    }
+  };
+  runtime.time = time;
   runtime.geo = geo;
+  runtime.form = form;
+  runtime.sheets = sheets;
   global.DE06 = runtime;
   if (typeof globalThis !== 'undefined' && !globalThis.DE06) globalThis.DE06 = runtime;
   if (typeof global.addEventListener === 'function') global.addEventListener('scroll', () => { runtime.scrollTop = global.scrollY; }, { passive: true });
@@ -180,7 +390,9 @@
     document.addEventListener('keydown', event => {
       if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('img[role="button"], .poll-option-card[role="button"]')) { event.preventDefault(); event.target.click(); }
     });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && canSyncTime()) time.sync(); });
   }
+  if (canSyncTime()) time.ready();
 })(typeof window !== 'undefined' ? window : globalThis);
 
 // Product orders retain their own price snapshot; legacy shirt calculations remain independent.

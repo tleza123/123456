@@ -66,6 +66,7 @@ function mockFirebase(data) {
 }
 const root = path.resolve(__dirname, '..');
 const server = http.createServer((req, res) => {
+  if (req.method === 'HEAD') { res.writeHead(200); res.end(); return; }
   if (req.url === '/fixture-api') {
     req.resume(); res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ success: true, imageUrl: '/IMG_3131.jpeg', fileUrl: '/fixture-upload.jpg' })); return;
@@ -100,33 +101,31 @@ const server = http.createServer((req, res) => {
       const started = Date.now(); await page.goto(`http://127.0.0.1:${server.address().port}/${file}`); await page.waitForTimeout(350);
       results.measurements.push({ file, coldLoadMs: Date.now() - started, ...await page.evaluate(() => metrics) });
       if (file === 'index.html') {
-        await page.evaluate(() => { currentStudentId = '66000000'; currentStudentName = 'นักศึกษา'; switchSection('home-section'); });
-        await page.evaluate(async () => { await loadUsageHistory(); });
-        assert(await page.locator('.history-card').count() >= 3);
-        await page.evaluate(() => { switchSection('booking-section'); document.getElementById('qty-m').value = 2; calculateTotal(); });
-        assert.equal(await page.locator('#total-price').innerText(), '748');
-        await page.evaluate(async () => { switchSection('dynamic-poll'); await initPollSection(allTasks.find(t => t.id === 'poll')); });
-        assert((await page.locator('#poll-total-poll').innerText()).includes('1'));
-        if (!baseline) assert.equal(await page.evaluate(() => mockListeners.size), 1);
-        await page.evaluate(async () => { switchSection('dynamic-comment'); await initCommentSection(allTasks.find(t => t.id === 'comment')); });
-        await page.evaluate(() => switchSection('home-section'));
-        if (!baseline) assert.equal(await page.evaluate(() => mockListeners.size), 0);
+        await page.evaluate(() => {
+          localStorage.setItem('de06_current_session', JSON.stringify({ studentId: '66000000', name: 'นักศึกษา', activeSection: 'home-section' }));
+          currentStudentId = '66000000'; currentStudentName = 'นักศึกษา'; switchSection('home-section');
+        });
         if (!baseline) {
-          // The actual form node and its value must survive navigation and unchanged refreshes.
-          await page.evaluate(() => switchSection('dynamic-form'));
-          const formInput = page.locator('#custom-form-form input').first();
-          await formInput.fill('เก็บข้อความที่ยังไม่ได้ส่ง');
-          await page.evaluate(async () => { window.savedForm = document.getElementById('custom-form-form'); switchSection('home-section'); switchSection('dynamic-form'); await loadConfigFromFirestore(); });
-          assert(await page.evaluate(() => savedForm === document.getElementById('custom-form-form')));
-          assert.equal(await formInput.inputValue(), 'เก็บข้อความที่ยังไม่ได้ส่ง');
-          // A submitted form must not steal navigation after its completion timer.
+          // Offline cache is visible and does not block the shell; malformed cache is recoverable.
+          await page.evaluate(async () => { mockFailure = 'activities'; await loadConfigFromFirestore(); mockFailure = ''; });
+          assert((await page.locator('#configuration-status').innerText()).includes('แสดงข้อมูลที่บันทึกไว้'));
+          await page.evaluate(async () => { localStorage.setItem('de06_cached_acts', '{invalid'); await loadConfigFromFirestore(); });
+          assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('de06_cached_acts')).length), 6);
+
+          // History page: cards, coalesced reads, and account race guard
+          await page.goto(`http://127.0.0.1:${server.address().port}/history.html`);
+          await page.waitForFunction(() => document.querySelectorAll('.history-card').length >= 3);
           await page.evaluate(async () => {
-            await handleDynamicFormSubmit({ preventDefault() {} }, 'form');
-            switchSection('shop-section');
+            const prior = mockReads.length; await Promise.all([loadUsageHistory(), loadUsageHistory(), loadUsageHistory()]);
+            window.historyCoalescedReads = mockReads.length - prior;
           });
-          await page.waitForTimeout(1900);
-          assert(await page.locator('#shop-section').evaluate(el => el.classList.contains('active')), 'Completed form must not redirect a later navigation');
-          // Price boundaries use the shipped calculation, not a copied implementation.
+          assert.equal(await page.evaluate(() => historyCoalescedReads), 6);
+          await page.evaluate(async () => { mockDelay = 75; const result = loadUsageHistory(); currentStudentId = 'different'; document.getElementById('booking-details-content').textContent = 'บัญชีใหม่'; await result; mockDelay = 0; });
+          assert.equal(await page.locator('#booking-details-content').innerText(), 'บัญชีใหม่');
+
+          // Booking page: prices, 20x duplicate submit, 10x slip merge, SVG rejection, Canvas upload, API ack, 16px mobile input & keyboard tab
+          await page.goto(`http://127.0.0.1:${server.address().port}/booking.html`);
+          await page.waitForSelector('#qty-m');
           for (const [normal, special, expected] of [[0, 0, 0], [1, 0, 379], [2, 0, 748], [0, 2, 808], [-1, 0, 0]]) {
             const amount = await page.evaluate(([normal, special]) => { document.getElementById('qty-m').value = normal; document.getElementById('qty-other-num').value = special; calculateTotal(); return document.getElementById('total-price').textContent; }, [normal, special]);
             assert.equal(amount, String(expected));
@@ -142,32 +141,40 @@ const server = http.createServer((req, res) => {
           });
           assert.equal(await page.evaluate(() => mockData.bookings['66000000'].slips.length), 3);
           await page.waitForFunction(() => document.getElementById('receipt-status').textContent.includes('ยังยืนยัน'));
-          await page.evaluate(async () => {
-            const prior = mockReads.length; await Promise.all([loadUsageHistory(), loadUsageHistory(), loadUsageHistory()]);
-            window.historyCoalescedReads = mockReads.length - prior;
-          });
-          assert.equal(await page.evaluate(() => historyCoalescedReads), 6);
-          await page.evaluate(async () => { mockDelay = 75; const result = loadUsageHistory(); currentStudentId = 'different'; document.getElementById('booking-details-content').textContent = 'บัญชีใหม่'; await result; mockDelay = 0; });
-          assert.equal(await page.locator('#booking-details-content').innerText(), 'บัญชีใหม่');
-          await page.evaluate(() => { currentStudentId = '66000000'; switchSection('home-section'); });
-          // Offline cache is visible and does not block the shell; malformed cache is recoverable.
-          await page.evaluate(async () => { mockFailure = 'activities'; await loadConfigFromFirestore(); mockFailure = ''; });
-          assert((await page.locator('#configuration-status').innerText()).includes('แสดงข้อมูลที่บันทึกไว้'));
-          await page.evaluate(async () => { localStorage.setItem('de06_cached_acts', '{invalid'); await loadConfigFromFirestore(); });
-          assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('de06_cached_acts')).length), 6);
-          // Canvas rejects active SVG uploads; JavaScript URLs never reach an image or external link.
           assert.equal(await page.evaluate(() => DE06.safeUrl('javascript:alert(1)', true)), '');
           assert.equal(await page.evaluate(() => DE06.safeUrl('data:image/svg+xml;base64,AAAA', true)), '');
           assert(await page.evaluate(async () => { try { await DE06.compress(new File(['<svg/>'], 'bad.svg', { type: 'image/svg+xml' })); return false; } catch { return true; } }));
-          await page.evaluate(() => { window.originalApiUrl = API_URL; API_URL = location.origin + '/fixture-api'; });
+          await page.evaluate(() => { switchSection('upload-section'); window.originalApiUrl = API_URL; API_URL = location.origin + '/fixture-api'; });
           await page.locator('#slipFileInput').setInputFiles(path.join(root, 'IMG_3131.jpeg'));
           await page.waitForFunction(() => uploadedSlips.some(slip => slip.status === 'done' || slip.status === 'error'));
           assert.equal(await page.evaluate(() => uploadedSlips[0].error || ''), '', 'Canvas upload must finish without an error');
           assert.deepEqual(await page.evaluate(() => { const slip = uploadedSlips.find(s => s.status === 'done'); return [slip.width, slip.height]; }), [885, 1200]);
           await page.evaluate(() => { API_URL = originalApiUrl; uploadedSlips.forEach(slip => { if (slip.previewUrl) URL.revokeObjectURL(slip.previewUrl); }); uploadedSlips = []; renderSlipsList(); });
-          await page.evaluate(() => { window.apiRejected = false; });
           assert(await page.evaluate(async () => { try { await callAPI('sendEmail', {}); return false; } catch { return true; } }));
-          results.checks.push({ file, dataIntegrity: 'prices, duplicate submits, slip merge, account race, cache recovery, API acknowledgment passed' });
+          await page.setViewportSize({ width: 390, height: 844 });
+          await page.evaluate(() => switchSection('booking-section'));
+          assert((await page.locator('#qty-m').evaluate(e => parseFloat(getComputedStyle(e).fontSize))) >= 16);
+          await page.locator('#qty-m').focus(); await page.keyboard.press('Tab');
+          assert(await page.evaluate(() => document.activeElement !== document.body));
+
+          // Activity pages: poll listener, comment, form DOM preservation across config refresh
+          await page.goto(`http://127.0.0.1:${server.address().port}/activity.html?id=poll`);
+          await page.waitForSelector('#poll-total-poll');
+          assert((await page.locator('#poll-total-poll').innerText()).includes('1'));
+          assert.equal(await page.evaluate(() => mockListeners.size), 1);
+
+          await page.goto(`http://127.0.0.1:${server.address().port}/activity.html?id=form`);
+          await page.waitForSelector('#custom-form-form input');
+          const formInput = page.locator('#custom-form-form input').first();
+          await formInput.fill('เก็บข้อความที่ยังไม่ได้ส่ง');
+          await page.evaluate(async () => { window.savedForm = document.getElementById('custom-form-form'); await loadConfigFromFirestore(); });
+          assert(await page.evaluate(() => savedForm === document.getElementById('custom-form-form')));
+          assert.equal(await formInput.inputValue(), 'เก็บข้อความที่ยังไม่ได้ส่ง');
+
+          // Return to index.html for measurements & multi-page responsive checks
+          await page.goto(`http://127.0.0.1:${server.address().port}/index.html?student`);
+          await page.waitForFunction(() => allTasks.length === 6);
+          results.checks.push({ file, dataIntegrity: 'multi-page prices, duplicate submits, slip merge, account race, cache recovery, poll/form, API acknowledgment passed' });
         }
       } else {
         await page.evaluate(async () => { isAdminAuthenticated = true; currentAdminRole = 'master'; appConfig = (await db.collection('config').doc('main').get()).data(); document.getElementById('adminPanel').style.display = 'block'; await loadInitialData(); switchTab('tab-bookings'); await loadBookingsData(); });
@@ -246,39 +253,64 @@ const server = http.createServer((req, res) => {
       if (!baseline) { assert.deepEqual(errors, []); assert.deepEqual(overflows, []); }
       const durations = await page.evaluate(file => {
         const values = [];
-        for (let i = 0; i < 20; i++) { const t = performance.now(); if (file === 'index.html') { switchSection('shop-section'); switchSection('home-section'); } else { switchTab('tab-activities'); switchTab('tab-settings'); } values.push(performance.now() - t); }
+        for (let i = 0; i < 20; i++) { const t = performance.now(); if (file === 'index.html') { switchSection('login-section', true); switchSection('home-section'); } else { switchTab('tab-activities'); switchTab('tab-settings'); } values.push(performance.now() - t); }
         return values;
       }, file);
       results.measurements.push({ file, navigationPairMaxMs: Math.max(...durations), navigationPairMeanMs: durations.reduce((a, b) => a + b, 0) / durations.length });
       if (!baseline) {
         assert(Math.max(...durations) < 50, 'Navigation must not produce a >50ms task');
-        const sections = file === 'index.html' ? ['home-section', 'shop-section', 'forms-section', 'booking-section', 'upload-section', 'done-section', 'check-booking-section', 'dynamic-form', 'dynamic-poll', 'dynamic-comment', 'dynamic-link', 'dynamic-announcement', 'dynamic-html'] : ['tab-activities', 'tab-announcement', 'tab-responses', 'tab-bookings', 'tab-settings', 'tab-admins', 'tab-inquiries', 'tab-logs'];
-        for (const width of [320, 375, 390, 414, 768, 1024, 1440, 2560]) {
-          await page.setViewportSize({ width, height: 900 });
-          for (const section of sections) {
-            await page.evaluate(([file, section]) => file === 'index.html' ? switchSection(section) : switchTab(section), [file, section]);
-            await page.waitForTimeout(20);
-            const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth ? Array.from(document.querySelectorAll('body *')).filter(el => el.getClientRects().length && el.getBoundingClientRect().right > innerWidth + 1).slice(0, 8).map(el => el.tagName + '#' + el.id + '.' + el.className) : []);
-            assert.deepEqual(overflow, [], `${file}/${section}: overflow at ${width}: ${JSON.stringify(overflow)}`);
-            const handlerErrors = await page.evaluate(() => Array.from(document.querySelectorAll('*')).flatMap(element => Array.from(element.attributes).filter(attribute => attribute.name.startsWith('on')).flatMap(attribute => { try { new Function('event', attribute.value); return []; } catch (error) { return [element.tagName + ':' + attribute.name + ':' + error.message]; } })));
-            assert.deepEqual(handlerErrors, [], `${file}/${section}: malformed inline handler`);
-          }
-        }
-        await page.emulateMedia({ reducedMotion: 'reduce' });
-        await page.setViewportSize({ width: 844, height: 390 });
-        for (const section of sections) {
-          await page.evaluate(([file, section]) => file === 'index.html' ? switchSection(section) : switchTab(section), [file, section]);
-          assert(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)), file + ': landscape overflow');
-        }
-        const motion = await page.evaluate(() => getComputedStyle(document.querySelector('.section.active, .tab-pane.active')).animationDuration);
-        assert(parseFloat(motion) <= .001);
-        await page.setViewportSize({ width: 390, height: 844 });
         if (file === 'index.html') {
-          await page.evaluate(() => switchSection('booking-section'));
-          assert((await page.locator('#qty-m').evaluate(e => parseFloat(getComputedStyle(e).fontSize))) >= 16);
-          await page.locator('#qty-m').focus(); await page.keyboard.press('Tab');
-          assert(await page.evaluate(() => document.activeElement !== document.body));
+          const studentPages = ['index.html?student', 'booking.html', 'shop.html', 'forms.html', 'history.html', 'activity.html?id=poll', 'activity.html?id=form', 'activity.html?id=comment', 'activity.html?id=announcement', 'activity.html?id=html'];
+          for (const targetPage of studentPages) {
+            await page.goto(`http://127.0.0.1:${server.address().port}/${targetPage}`);
+            await page.waitForTimeout(80);
+            for (const width of [320, 375, 390, 414, 768, 1024, 1440, 2560]) {
+              await page.setViewportSize({ width, height: 900 });
+              const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth ? Array.from(document.querySelectorAll('body *')).filter(el => el.getClientRects().length && el.getBoundingClientRect().right > innerWidth + 1).slice(0, 8).map(el => el.tagName + '#' + el.id + '.' + el.className) : []);
+              assert.deepEqual(overflow, [], `${targetPage}: overflow at ${width}: ${JSON.stringify(overflow)}`);
+            }
+            const handlerErrors = await page.evaluate(() => Array.from(document.querySelectorAll('*')).flatMap(element => Array.from(element.attributes).filter(attribute => attribute.name.startsWith('on')).flatMap(attribute => { try { new Function('event', attribute.value); return []; } catch (error) { return [element.tagName + ':' + attribute.name + ':' + error.message]; } })));
+            assert.deepEqual(handlerErrors, [], `${targetPage}: malformed inline handler`);
+          }
+          await page.emulateMedia({ reducedMotion: 'reduce' });
+          await page.setViewportSize({ width: 844, height: 390 });
+          await page.goto(`http://127.0.0.1:${server.address().port}/index.html?student`);
+          await page.waitForTimeout(80);
+          assert(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)), 'index.html: landscape overflow');
+          const motion = await page.evaluate(() => getComputedStyle(document.querySelector('.section.active')).animationDuration);
+          assert(parseFloat(motion) <= .001);
+        } else {
+          const sections = ['tab-activities', 'tab-announcement', 'tab-responses', 'tab-settings', 'tab-admins', 'tab-logs'];
+          for (const width of [320, 375, 390, 414, 768, 1024, 1440, 2560]) {
+            await page.setViewportSize({ width, height: 900 });
+            for (const section of sections) {
+              await page.evaluate(section => switchTab(section), section);
+              await page.waitForTimeout(20);
+              const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth ? Array.from(document.querySelectorAll('body *')).filter(el => el.getClientRects().length && el.getBoundingClientRect().right > innerWidth + 1).slice(0, 8).map(el => el.tagName + '#' + el.id + '.' + el.className) : []);
+              assert.deepEqual(overflow, [], `${file}/${section}: overflow at ${width}: ${JSON.stringify(overflow)}`);
+              const handlerErrors = await page.evaluate(() => Array.from(document.querySelectorAll('*')).flatMap(element => Array.from(element.attributes).filter(attribute => attribute.name.startsWith('on')).flatMap(attribute => { try { new Function('event', attribute.value); return []; } catch (error) { return [element.tagName + ':' + attribute.name + ':' + error.message]; } })));
+              assert.deepEqual(handlerErrors, [], `${file}/${section}: malformed inline handler`);
+            }
+          }
+          // Also verify consolidated __bookings__ and __inquiries__ sub-panels at key widths
+          for (const subVal of ['__bookings__', '__inquiries__']) {
+            await page.evaluate(val => { switchTab('tab-responses'); document.getElementById('responseActivitySelect').value = val; return displaySelectedActivityResponses(); }, subVal);
+            for (const width of [320, 390, 768, 1440]) {
+              await page.setViewportSize({ width, height: 900 });
+              const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+              assert.equal(overflow, false, `${file}/${subVal}: overflow at ${width}`);
+            }
+          }
+          await page.emulateMedia({ reducedMotion: 'reduce' });
+          await page.setViewportSize({ width: 844, height: 390 });
+          for (const section of sections) {
+            await page.evaluate(section => switchTab(section), section);
+            assert(!(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)), file + ': landscape overflow');
+          }
+          const motion = await page.evaluate(() => getComputedStyle(document.querySelector('.tab-pane.active')).animationDuration);
+          assert(parseFloat(motion) <= .001);
         }
+        await page.setViewportSize({ width: 390, height: 844 });
         // Network throttling affects real static assets; database latency is injected into the fixture.
         if (engine === 'chromium') {
           const cdp = await page.context().newCDPSession(page);
@@ -288,7 +320,8 @@ const server = http.createServer((req, res) => {
           if (file === 'admin.html') {
             await page.locator('#loginBox input:visible').first().click();
             await page.evaluate(async () => { isAdminAuthenticated = true; currentAdminRole = 'master'; document.getElementById('adminPanel').style.display = 'block'; document.getElementById('loginBox').style.display = 'none'; await loadInitialData(); });
-            await page.locator('.nav-tab[onclick*="tab-bookings"]').click(); await page.evaluate(() => loadBookingsData(false));
+            await page.locator('.nav-tab[onclick*="tab-responses"]').click();
+            await page.evaluate(() => { document.getElementById('responseActivitySelect').value = '__bookings__'; return displaySelectedActivityResponses(); });
           }
           else await page.waitForFunction(() => document.querySelectorAll('#active-tasks-container .task-card').length === 6);
           results.measurements.push({ file, slowNetworkLoadMs: Date.now() - slowStart, slowNetworkMetrics: await page.evaluate(() => metrics) });

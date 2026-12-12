@@ -69,5 +69,13 @@ service cloud.firestore {
     match /checkin_devices/{document=**} {
       allow read, write: if true;
     }
+    
+    // 11. Web Push Subscriptions & Logs
+    match /push_subscriptions/{document=**} {
+      allow read, write: if true;
+    }
+    match /push_logs/{document=**} {
+      allow read, write: if true;
+    }
   }
 }

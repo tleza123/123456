@@ -1,0 +1,13 @@
+name = "de06-push-worker"
+main = "push-worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+ALLOWED_ORIGIN = "https://de06.space"
+FIREBASE_PROJECT_ID = "de06-af21e"
+VAPID_SUBJECT = "mailto:admin@de06.space"
+
+# ตั้งค่าความลับผ่าน CLI เท่านั้น ห้ามใส่ลงไฟล์นี้หรือ Git:
+# npx wrangler secret put VAPID_PUBLIC_KEY
+# npx wrangler secret put VAPID_PRIVATE_KEY
+# npx wrangler secret put PUSH_ADMIN_SECRET

@@ -1,9 +1,10 @@
 const fs = require('fs');
+const path = require('path');
 const assert = require('assert');
 const http = require('http');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const html = require('./application_source.cjs')('index.html');
-const script = html.slice(html.indexOf('  var usageHistory ='), html.indexOf('  async function goToReuploadSlips()'));
+const html = require('./application_source.cjs')('history.html');
+const script = fs.readFileSync(path.join(__dirname, '..', 'js', 'page-history.js'), 'utf8');
 const server = http.createServer((req, res) => {
   if (req.url.startsWith('/fonts/')) { res.end(fs.readFileSync('.' + req.url)); return; }
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -18,9 +19,10 @@ const server = http.createServer((req, res) => {
     page.on('pageerror', e => errors.push(e.message));
     await page.route('**/*', route => route.request().url().startsWith('http://127.0.0.1') ? route.continue() : route.abort());
     await page.goto('http://127.0.0.1:' + server.address().port);
-    await page.addScriptTag({ content: `var currentStudentId = 'test'; var allTasks = []; function stripEmojis(s) { return s; } function escapeHtml(s) { var e=document.createElement('span'); e.textContent=s; return e.innerHTML.replace(/"/g, '&quot;'); }` + script });
+    await page.addScriptTag({ content: `var currentStudentId = 'test'; var allTasks = []; function requireStudentSession() { return true; } function loadConfigFromFirestore() {} function stripEmojis(s) { return s; } function escapeHtml(s) { var e=document.createElement('span'); e.textContent=s; return e.innerHTML.replace(/"/g, '&quot;'); }` + script });
     await page.evaluate(() => {
-      document.getElementById('loading-screen').style.display = 'none';
+      var ls = document.getElementById('loading-screen');
+      if (ls) ls.style.display = 'none';
       document.querySelectorAll('.section').forEach(e => e.classList.remove('active'));
       document.getElementById('check-booking-section').classList.add('active');
       usageHistory.rows = [historyBooking({ summary: 'M 1 ตัว, XL 1 ตัว', totalPrice: 590, paidAmount: 590, status: 'paid', bookedAt: '2026-09-12T10:30:00+07:00', slips: [{ imageUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==', transferDateTime: '12/9/2569 เวลา 10:35 น.' }] }, 'bookings'), historySubmission({ activityTitle: 'เลือกวันจัดกิจกรรม', optionText: 'วันเสาร์', votedAt: '12/9/2569 11:00' }, 'votes'), historySubmission({ activityTitle: 'แบบสอบถามกิจกรรม', formData: { 'อยากเข้าร่วมกิจกรรมอะไร': 'การทำธุรกิจออนไลน์', 'ข้อเสนอแนะเพิ่มเติม': 'ข้อความยาว'.repeat(60) }, timestamp: { seconds: 1789200000 } }, 'dynamic_submissions'), historySubmission({ activityTitle: 'กระดานความคิดเห็น', message: 'ขอบคุณสำหรับกิจกรรมครับ', createdAt: { seconds: 1789200000 } }, 'comments')];
