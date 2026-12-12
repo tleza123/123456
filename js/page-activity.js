@@ -3117,6 +3117,16 @@ async function submitRegistrationCheckin(actId) {
   }
 }
 
+function getCurrentActivityId() {
+  if (activeActivityId) return String(activeActivityId).trim();
+  try {
+    var params = new URLSearchParams(location.search || '');
+    return String(params.get('id') || params.get('activity') || params.get('form') || '').trim();
+  } catch (e) {
+    return '';
+  }
+}
+
 function getActivityShareUrl(actId) {
   var id = String(actId || '').trim();
   if (!id) return '';
@@ -3127,7 +3137,7 @@ function getActivityShareUrl(actId) {
 }
 
 async function shareCurrentActivityLink(btn) {
-  var actId = getRequestedActivityId();
+  var actId = getCurrentActivityId();
   var url = getActivityShareUrl(actId);
   if (!url) return;
   var task = (allTasks || []).find(function(t) { return t.id === actId; });
@@ -3154,11 +3164,13 @@ async function shareCurrentActivityLink(btn) {
     try {
       var ta = document.createElement('textarea');
       ta.value = url;
-      ta.setAttribute('readonly', '');
       ta.style.position = 'fixed';
-      ta.style.opacity = '0';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
       document.body.appendChild(ta);
+      ta.focus();
       ta.select();
+      if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(0, url.length);
       copied = document.execCommand('copy');
       document.body.removeChild(ta);
     } catch (e) {}
@@ -3175,8 +3187,8 @@ async function shareCurrentActivityLink(btn) {
 
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('pageshow', function(e) {
-    if (!e || !e.persisted || !currentStudentId || typeof getRequestedActivityId !== 'function') return;
-    var actId = getRequestedActivityId();
+    if (!e || !e.persisted || !currentStudentId) return;
+    var actId = getCurrentActivityId();
     var task = (allTasks || []).find(function(t) { return t.id === actId; });
     if (task && task.type === 'registration') {
       DE06.invalidate('student:reg:' + currentStudentId + ':' + task.id);

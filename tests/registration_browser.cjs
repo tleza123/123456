@@ -536,11 +536,21 @@ async function setupPage(browser, initPayload) {
     });
     assert.strictEqual(await st1Page.locator('#btn-reg-submit-reg-before').count(), 0);
 
-    // 2C. Student 1 registers on reg-main -> DE-010, verifies share link button & direct deep-link login, then self-checks in
+    // 2C. Student 1 registers on reg-main -> DE-010, verifies share link button click & direct deep-link login, then self-checks in
     await st1Page.goto(baseUrl + '/activity.html?id=reg-main');
     await st1Page.waitForSelector('#btn-reg-submit-reg-main');
     await st1Page.waitForSelector('#btnShareActivity');
-    const sharedUrl = await st1Page.evaluate(() => getActivityShareUrl('reg-main'));
+    await st1Page.evaluate(() => {
+      window.__copiedShareUrl = '';
+      Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async text => { window.__copiedShareUrl = text; } }
+      });
+    });
+    await st1Page.locator('#btnShareActivity').click();
+    await st1Page.waitForFunction(() => document.getElementById('btnShareActivity').textContent.includes('คัดลอกลิงก์แล้ว'));
+    const sharedUrl = await st1Page.evaluate(() => window.__copiedShareUrl);
     assert.strictEqual(sharedUrl, baseUrl + '/activity.html?id=reg-main');
 
     // Guest opening shared link must log in first and land directly on activity (not home)
