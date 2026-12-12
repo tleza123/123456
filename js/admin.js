@@ -107,10 +107,40 @@
     DE06.session.setItem('de06_admin_name', currentAdminName);
   }
 
+  function decodeAdminRestValue(val) {
+    if (!val || typeof val !== 'object') return null;
+    if ('stringValue' in val) return val.stringValue;
+    if ('booleanValue' in val) return !!val.booleanValue;
+    if ('integerValue' in val) return Number(val.integerValue);
+    if ('doubleValue' in val) return Number(val.doubleValue);
+    if ('nullValue' in val) return null;
+    if ('arrayValue' in val) return (val.arrayValue.values || []).map(decodeAdminRestValue);
+    if ('mapValue' in val) {
+      const out = {};
+      const f = (val.mapValue && val.mapValue.fields) || {};
+      Object.keys(f).forEach(k => { out[k] = decodeAdminRestValue(f[k]); });
+      return out;
+    }
+    return null;
+  }
+
   async function readAdminConfigDoc() {
     try {
       return await db.collection('config').doc('main').get({ source: 'server' });
     } catch (err) {
+      if (typeof fetch === 'function' && typeof location !== 'undefined' && location.protocol === 'https:' && db && db.app && db.app.options && db.app.options.projectId) {
+        try {
+          const url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(db.app.options.projectId) + '/databases/(default)/documents/config/main';
+          const res = await fetch(url, { cache: 'no-store' });
+          if (res.ok) {
+            const raw = await res.json();
+            const data = {};
+            const fields = (raw && raw.fields) || {};
+            Object.keys(fields).forEach(k => { data[k] = decodeAdminRestValue(fields[k]); });
+            return { exists: true, data: () => data };
+          }
+        } catch (restErr) {}
+      }
       const msg = String((err && err.message) || '');
       if ((err && err.code === 'unavailable') || /Failed to get document from server|offline/i.test(msg)) {
         return await db.collection('config').doc('main').get();

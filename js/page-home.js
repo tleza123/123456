@@ -152,18 +152,34 @@ async function openAdminFromHome(button) {
   if (!identity || !DE06.lock('admin:handoff')) return;
   if (button) button.disabled = true;
   try {
-    var doc;
+    var admins = null;
     try {
-      doc = await db.collection('config').doc('main').get({ source: 'server' });
+      var doc = await db.collection('config').doc('main').get({ source: 'server' });
+      admins = doc.exists ? doc.data().ADMIN_STUDENTS : [];
     } catch (serverErr) {
-      var errMsg = String((serverErr && serverErr.message) || '');
-      if ((serverErr && serverErr.code === 'unavailable') || /Failed to get document from server|offline/i.test(errMsg)) {
-        doc = await db.collection('config').doc('main').get();
-      } else {
-        throw serverErr;
+      if (typeof canFetchFirestoreRest === 'function' && canFetchFirestoreRest() && typeof decodeFirestoreDoc === 'function') {
+        try {
+          var restUrl = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(db.app.options.projectId) + '/databases/(default)/documents/config/main';
+          var res = await fetch(restUrl, { cache: 'no-store' });
+          if (res.ok) {
+            var restData = decodeFirestoreDoc(await res.json());
+            admins = restData && restData.ADMIN_STUDENTS;
+          }
+        } catch (restErr) {}
+      }
+      if (admins === null) {
+        try {
+          var cachedDoc = await db.collection('config').doc('main').get();
+          admins = cachedDoc.exists ? cachedDoc.data().ADMIN_STUDENTS : [];
+        } catch (cacheErr) {
+          if (appConfig && Array.isArray(appConfig.ADMIN_STUDENTS)) {
+            admins = appConfig.ADMIN_STUDENTS;
+          } else {
+            throw serverErr;
+          }
+        }
       }
     }
-    var admins = doc.exists && doc.data().ADMIN_STUDENTS;
     if (identity !== currentStudentId) return;
     if (!Array.isArray(admins) || !admins.some(function(admin) { return String(admin.studentId) === identity; })) {
       eligibleAdminStudentId = '';
