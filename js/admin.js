@@ -2564,10 +2564,13 @@
           ])
         };
 
+        const availRegGroups = DE06.registration.groups(activity).map(g => DE06.registration.sanitizeGroup(g));
+        const unassignedGroupCount = regList.filter(r => !r.regGroup || (!r.regGroup.name && !r.regGroup.shape)).length;
+
         currentRegView = {
           actId,
           activityTitle: activity.title || 'ลงทะเบียน',
-          groups: DE06.registration.groups(activity).map(g => DE06.registration.sanitizeGroup(g)),
+          groups: availRegGroups,
           list: regList,
           search: ''
         };
@@ -2576,6 +2579,7 @@
           <div class="export-actions-bar">
             <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออกรายชื่อลงทะเบียนเป็น CSV</button>
             <button type="button" class="btn-secondary btn-sm" onclick="copyCurrentResponsesToClipboard()">คัดลอกไป Google Sheets</button>
+            ${availRegGroups.length > 0 ? `<button type="button" id="btnRegRandomizeUnassigned" class="btn-secondary btn-sm" onclick="adminRegRandomizeUnassigned(${DE06.arg(actId)})" ${unassignedGroupCount === 0 ? 'disabled' : ''}>สุ่มกลุ่มให้คนที่ยังไม่มีกลุ่ม ${unassignedGroupCount} คน</button>` : ''}
           </div>
 
           <div class="checkin-summary-grid">
@@ -2703,6 +2707,82 @@
   function filterRegistrationList(val) {
     currentRegView.search = val || '';
     renderRegistrationTable();
+  }
+
+  async function adminRegRandomizeUnassigned(...args) {
+    return runAdminWrite('adminRegRandomizeUnassigned', perform_adminRegRandomizeUnassigned, args, {
+      key: p => String(p[0] || ''),
+      invalidate: 'admin:responses:'
+    });
+  }
+  async function perform_adminRegRandomizeUnassigned(actId) {
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    const activity = appActivities.find(a => a.id === actId);
+    const groups = DE06.registration.groups(activity);
+    if (!activity || !groups.length) {
+      return showGlobalToast('กรุณาเปิดใช้งานและตั้งค่ากลุ่มของกิจกรรมนี้ก่อน', 'error');
+    }
+    try {
+      const snap = await DE06.allDocuments(db.collection('dynamic_submissions').where('activityId', '==', actId));
+      const groupCounts = {};
+      groups.forEach((_, idx) => { groupCounts[String(idx)] = 0; });
+      const unassigned = [];
+
+      snap.forEach(doc => {
+        const d = doc.data() || {};
+        if (d.formType !== 'registration') return;
+        const g = d.regGroup;
+        if (!g || (!g.name && !g.shape)) {
+          unassigned.push({ docId: doc.id, studentId: String(d.studentId || ''), regNumber: d.regNumber });
+          return;
+        }
+        let matchIdx = groups.findIndex(cfg =>
+          String(cfg.name || '').trim() === String(g.name || '').trim() &&
+          (cfg.shape || 'heart') === (g.shape || 'heart') &&
+          String(cfg.color || '').toLowerCase() === String(g.color || '').toLowerCase()
+        );
+        if (matchIdx < 0 && g.name) {
+          matchIdx = groups.findIndex(cfg => String(cfg.name || '').trim() === String(g.name || '').trim());
+        }
+        if (matchIdx >= 0) groupCounts[String(matchIdx)] = (groupCounts[String(matchIdx)] || 0) + 1;
+      });
+
+      if (!unassigned.length) {
+        showGlobalToast('ผู้ลงทะเบียนทุกคนมีกลุ่มครบแล้ว', 'success');
+        await displaySelectedActivityResponses();
+        return;
+      }
+      if (!confirm('ยืนยันสุ่มกลุ่มให้ผู้ลงทะเบียนที่ยังไม่มีกลุ่ม ' + unassigned.length + ' คน ใช่หรือไม่?')) return;
+
+      const randomAct = { ...activity, regGroupMode: 'random' };
+      const updates = [];
+      unassigned.forEach(rec => {
+        const res = DE06.registration.assignGroup(randomAct, rec.regNumber, rec.studentId, groupCounts);
+        if (!res || !res.group) return;
+        groupCounts[String(res.index)] = (groupCounts[String(res.index)] || 0) + 1;
+        updates.push({ docId: rec.docId, group: res.group });
+      });
+
+      const chunkSize = 400;
+      for (let i = 0; i < updates.length; i += chunkSize) {
+        const batch = db.batch();
+        updates.slice(i, i + chunkSize).forEach(item => {
+          batch.set(db.collection('dynamic_submissions').doc(item.docId), { regGroup: item.group }, { merge: true });
+        });
+        await batch.commit();
+      }
+      await db.collection('dynamic_submissions').doc('reg_counter_' + actId).set({ groupCounts }, { merge: true });
+      await recordAuditLog(
+        'สุ่มกลุ่มลงทะเบียนย้อนหลัง',
+        'สุ่มกลุ่มให้ผู้ลงทะเบียนที่ยังไม่มีกลุ่ม ' + updates.length + ' คน กิจกรรม ' + (activity.title || actId)
+      );
+      showGlobalToast('สุ่มกลุ่มให้ผู้ลงทะเบียน ' + updates.length + ' คนเรียบร้อย', 'success');
+      DE06.invalidate('admin:responses:');
+      await displaySelectedActivityResponses();
+    } catch (err) {
+      console.error(err);
+      showGlobalToast('ไม่สามารถสุ่มกลุ่มได้: ' + err.message, 'error');
+    }
   }
 
   async function adminRegSetGroup(...args) {

@@ -715,6 +715,19 @@ async function setupPage(browser, initPayload) {
     assert.strictEqual(await adminRespPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Admin mobile overflow');
     await adminRespPage.setViewportSize({ width: 1280, height: 800 });
 
+    // Admin clear group for Student 2 (DE-011), then retroactively randomize unassigned -> balanced pick หัวใจน้ำเงิน
+    await adminRespPage.locator('#regListContainer tbody tr').nth(1).locator('select').selectOption('');
+    await adminRespPage.waitForFunction(() => {
+      const btn = document.getElementById('btnRegRandomizeUnassigned');
+      return btn && !btn.disabled && btn.textContent.includes('1 คน');
+    });
+    await adminRespPage.locator('#btnRegRandomizeUnassigned').click();
+    await adminRespPage.waitForFunction(() =>
+      window.mockData.dynamic_submissions['reg_reg-main_66000002'] &&
+      window.mockData.dynamic_submissions['reg_reg-main_66000002'].regGroup &&
+      window.mockData.dynamic_submissions['reg_reg-main_66000002'].regGroup.name === 'หัวใจน้ำเงิน'
+    );
+
     // Admin change group for Student 2 (DE-011) -> หัวใจแดง (index 0)
     await adminRespPage.locator('#regListContainer tbody tr').nth(1).locator('select').selectOption('0');
     await adminRespPage.waitForFunction(() =>
