@@ -2640,6 +2640,51 @@ function retryInitRegistration(actId) {
   if (task) initRegistrationSection(task);
 }
 
+function regLocalCacheKey(actId, identity) {
+  return 'de06_reg_pass_' + String(actId || '') + '_' + String(identity || '');
+}
+
+function saveRegLocalCache(actId, identity, record) {
+  try {
+    if (!actId || !identity || !record) return;
+    localStorage.setItem(regLocalCacheKey(actId, identity), JSON.stringify(record));
+  } catch (e) {}
+}
+
+function loadRegLocalCache(actId, identity) {
+  try {
+    if (!actId || !identity) return null;
+    var raw = localStorage.getItem(regLocalCacheKey(actId, identity));
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+function clearRegLocalCache(actId, identity) {
+  try {
+    if (!actId || !identity) return;
+    localStorage.removeItem(regLocalCacheKey(actId, identity));
+  } catch (e) {}
+}
+
+async function readRegDocFresh(docId) {
+  try {
+    return await db.collection('dynamic_submissions').doc(docId).get({ source: 'server' });
+  } catch (serverErr) {
+    if (typeof canFetchFirestoreRest === 'function' && canFetchFirestoreRest() && typeof decodeFirestoreDoc === 'function') {
+      try {
+        var url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(db.app.options.projectId) + '/databases/(default)/documents/dynamic_submissions/' + encodeURIComponent(docId);
+        var res = await fetch(url, { cache: 'no-store' });
+        if (res.status === 404) return { exists: false, data: function() { return undefined; } };
+        if (res.ok) {
+          var decoded = decodeFirestoreDoc(await res.json());
+          return { exists: true, data: function() { return decoded; } };
+        }
+      } catch (restErr) {}
+    }
+    return await db.collection('dynamic_submissions').doc(docId).get();
+  }
+}
+
 async function initRegistrationSection(task) {
   if (!task || !currentStudentId) return;
   var identity = currentStudentId;
@@ -2669,8 +2714,8 @@ async function initRegistrationSection(task) {
       var regId = 'reg_' + task.id + '_' + identity;
       var cntId = 'reg_counter_' + task.id;
       var snaps = await Promise.all([
-        db.collection('dynamic_submissions').doc(regId).get(),
-        db.collection('dynamic_submissions').doc(cntId).get()
+        readRegDocFresh(regId),
+        readRegDocFresh(cntId)
       ]);
       if (identity !== currentStudentId || gen !== regRequestGen) return;
 
@@ -2679,8 +2724,20 @@ async function initRegistrationSection(task) {
       box.setAttribute('aria-busy', 'false');
 
       if (snaps[0] && snaps[0].exists) {
-        renderRegistrationPass(box, task, snaps[0].data() || {});
+        var regRec = snaps[0].data() || {};
+        saveRegLocalCache(task.id, identity, regRec);
+        renderRegistrationPass(box, task, regRec);
         return;
+      }
+      var fromCache = !!(snaps[0] && snaps[0].metadata && snaps[0].metadata.fromCache);
+      if (fromCache) {
+        var cachedPass = loadRegLocalCache(task.id, identity);
+        if (cachedPass) {
+          renderRegistrationPass(box, task, cachedPass);
+          return;
+        }
+      } else {
+        clearRegLocalCache(task.id, identity);
       }
 
       var bounds = getRegBounds(task);
@@ -2916,6 +2973,7 @@ async function submitRegistration(actId) {
     });
 
     if (identity !== currentStudentId || !createdRecord) return;
+    saveRegLocalCache(actId, identity, createdRecord);
     DE06.invalidate('student:reg:' + identity + ':' + actId);
     syncRowToMasterSheet(
       task,
@@ -3012,6 +3070,7 @@ async function submitRegistrationCheckin(actId) {
     });
 
     if (identity !== currentStudentId || !updatedRecord) return;
+    saveRegLocalCache(actId, identity, updatedRecord);
     delete regState[actId];
     DE06.invalidate('student:reg:' + identity + ':' + actId);
     syncRowToMasterSheet(
@@ -3041,4 +3100,16 @@ async function submitRegistrationCheckin(actId) {
     st.submitting = false;
     DE06.unlock(lockKey);
   }
+}
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('pageshow', function(e) {
+    if (!e || !e.persisted || !currentStudentId || typeof getRequestedActivityId !== 'function') return;
+    var actId = getRequestedActivityId();
+    var task = (allTasks || []).find(function(t) { return t.id === actId; });
+    if (task && task.type === 'registration') {
+      DE06.invalidate('student:reg:' + currentStudentId + ':' + task.id);
+      initRegistrationSection(task);
+    }
+  });
 }
