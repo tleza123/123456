@@ -75,7 +75,7 @@ function historySubmission(data, source) {
     if (image) body += '<details><summary>รูปภาพที่แนบ</summary><img loading="lazy" decoding="async" src="' + escapeHtml(image) + '" alt="รูปภาพประกอบความคิดเห็น"></details>';
   } else if (type === 'registration') {
     var groupLine = '';
-    if (data.regGroup && (data.regGroup.name || data.regGroup.shape)) {
+    if (data.regGroup && (data.regGroup.name || data.regGroup.shape) && !(task && task.regGroupDisplay === 'hidden')) {
       var gDisp = task && ['both', 'icon', 'text'].includes(task.regGroupDisplay) ? task.regGroupDisplay : 'both';
       var gShowIcon = gDisp !== 'text' && typeof DE06 !== 'undefined' && DE06.registration;
       var gName = String(data.regGroup.name || '').trim();

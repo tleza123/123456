@@ -1161,7 +1161,8 @@
       grp_locked: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
       disp_both: DE06.registration.groupIcon({ shape: 'heart', color: '#dc2626' }, 14) + '<span>Ab</span>',
       disp_icon: DE06.registration.groupIcon({ shape: 'heart', color: '#dc2626' }, 15),
-      disp_text: '<span>Ab</span>'
+      disp_text: '<span>Ab</span>',
+      disp_hidden: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
     };
     return icons[key] || '';
   }
@@ -1241,7 +1242,7 @@
   function renderRegGroupsEditor(act, index) {
     const groups = Array.isArray(act.regGroups) ? act.regGroups : [];
     const mode = ['random', 'sequential', 'locked'].includes(act.regGroupMode) ? act.regGroupMode : 'random';
-    const display = ['both', 'icon', 'text'].includes(act.regGroupDisplay) ? act.regGroupDisplay : 'both';
+    const display = ['both', 'icon', 'text', 'hidden'].includes(act.regGroupDisplay) ? act.regGroupDisplay : 'both';
     const shapeOptions = [
       ['heart', 'หัวใจ'],
       ['star', 'ดาว'],
@@ -1306,7 +1307,8 @@
               options: [
                 { value: 'both', label: 'แสดงสัญลักษณ์และข้อความ', preview: vpIcon('disp_both') },
                 { value: 'icon', label: 'แสดงเฉพาะสัญลักษณ์', preview: vpIcon('disp_icon') },
-                { value: 'text', label: 'แสดงเฉพาะข้อความ', preview: vpIcon('disp_text') }
+                { value: 'text', label: 'แสดงเฉพาะข้อความ', preview: vpIcon('disp_text') },
+                { value: 'hidden', label: 'ซ่อนไว้ก่อน รอเปิดแสดงทีหลัง', preview: vpIcon('disp_hidden') }
               ]
             })}
           </div>
@@ -1323,7 +1325,7 @@
     act.regGroupEnabled = !!enabled;
     if (act.regGroupEnabled) {
       if (!['random', 'sequential', 'locked'].includes(act.regGroupMode)) act.regGroupMode = 'random';
-      if (!['both', 'icon', 'text'].includes(act.regGroupDisplay)) act.regGroupDisplay = 'both';
+      if (!['both', 'icon', 'text', 'hidden'].includes(act.regGroupDisplay)) act.regGroupDisplay = 'both';
       if (!Array.isArray(act.regGroups) || act.regGroups.length === 0) {
         act.regGroups = [
           { name: '', shape: 'heart', color: '#dc2626', lockedIds: [] },
@@ -1585,7 +1587,7 @@
       if (a.regEnd === undefined) a.regEnd = '';
       if (a.regGroupEnabled === undefined) a.regGroupEnabled = false;
       if (!['random', 'sequential', 'locked'].includes(a.regGroupMode)) a.regGroupMode = 'random';
-      if (!['both', 'icon', 'text'].includes(a.regGroupDisplay)) a.regGroupDisplay = 'both';
+      if (!['both', 'icon', 'text', 'hidden'].includes(a.regGroupDisplay)) a.regGroupDisplay = 'both';
       if (!Array.isArray(a.regGroups)) a.regGroups = [];
       if (a.regCheckinEnabled === undefined) a.regCheckinEnabled = false;
       if (a.regCheckinStart === undefined) a.regCheckinStart = '';
@@ -2725,7 +2727,7 @@
           <div class="export-actions-bar">
             <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออกรายชื่อลงทะเบียนเป็น CSV</button>
             <button type="button" class="btn-secondary btn-sm" onclick="copyCurrentResponsesToClipboard()">คัดลอกไป Google Sheets</button>
-            ${availRegGroups.length > 0 ? `<button type="button" id="btnRegRandomizeUnassigned" class="btn-secondary btn-sm" onclick="adminRegRandomizeUnassigned(${DE06.arg(actId)})" ${unassignedGroupCount === 0 ? 'disabled' : ''}>สุ่มกลุ่มให้คนที่ยังไม่มีกลุ่ม ${unassignedGroupCount} คน</button>` : ''}
+            <button type="button" id="btnRegRandomizeUnassigned" class="${unassignedGroupCount > 0 && availRegGroups.length > 0 ? 'btn-sm' : 'btn-secondary btn-sm'}" onclick="adminRegRandomizeUnassigned(${DE06.arg(actId)})" ${availRegGroups.length > 0 && unassignedGroupCount === 0 ? 'disabled' : ''}>สุ่มกลุ่มให้คนที่ยังไม่มีกลุ่ม ${unassignedGroupCount} คน</button>
           </div>
 
           <div class="checkin-summary-grid">
@@ -4100,7 +4102,7 @@
           }
           const regGroupEnabled = !!act.regGroupEnabled;
           const regGroupMode = ['random', 'sequential', 'locked'].includes(act.regGroupMode) ? act.regGroupMode : 'random';
-          const regGroupDisplay = ['both', 'icon', 'text'].includes(act.regGroupDisplay) ? act.regGroupDisplay : 'both';
+          const regGroupDisplay = ['both', 'icon', 'text', 'hidden'].includes(act.regGroupDisplay) ? act.regGroupDisplay : 'both';
           const cleanGroups = (Array.isArray(act.regGroups) ? act.regGroups : [])
             .map(g => ({
               name: String((g && g.name) || '').trim(),

@@ -2785,7 +2785,7 @@ function renderRegistrationPass(box, task, rec) {
   var id = escapeHtml(task.id);
   var codeText = rec.regCode || DE06.registration.formatCode(task, rec.regNumber) || String(rec.regNumber || '-');
   var groupBadgeHtml = '';
-  if (rec.regGroup && (rec.regGroup.name || rec.regGroup.shape)) {
+  if (rec.regGroup && (rec.regGroup.name || rec.regGroup.shape) && task.regGroupDisplay !== 'hidden') {
     var grpDisp = ['both', 'icon', 'text'].includes(task.regGroupDisplay) ? task.regGroupDisplay : 'both';
     var grpNameText = stripEmojis(rec.regGroup.name || '').trim();
     var showIcon = grpDisp !== 'text';
