@@ -244,25 +244,42 @@ assert.strictEqual(geo.status(null, tLate), 'ontime');
     assert.strictEqual(failed, true, 'Expected compress to reject ' + bad.name);
   }
 
-  // 7. DE06.time monotonic server time anchor (immune to client Date.now() spoofing & fail-closed on HEAD failure)
+  // 7. DE06.time monotonic server time anchor (immune to client Date.now() spoofing & fail-closed on HEAD+GET failure) & isInAppBrowser
   let fakePerf = 1000;
   let fakeClientDate = Date.parse('2026-09-12T08:00:00+07:00');
   const serverBaseMs = Date.parse('2026-09-12T08:00:00+07:00');
   let fetchMode = 'ok';
+  const fetchCalls = [];
   const timeCtx = vm.createContext({
     console, Math, Number, String, Array, Object, Map, Set, Promise, setTimeout, clearTimeout, AbortController,
     Date: { now: () => fakeClientDate, parse: Date.parse, UTC: Date.UTC },
     performance: { now: () => fakePerf },
     location: { protocol: 'https:', pathname: '/activity.html' },
-    fetch: async (_url, opts) => {
-      assert.strictEqual(opts.method, 'HEAD');
+    navigator: { userAgent: 'Mozilla/5.0 Instagram 320.0.0' },
+    fetch: async (url, opts) => {
+      fetchCalls.push({ url, method: opts.method });
       fakePerf += 100; // 100ms RTT -> +50ms compensation
+      if (fetchMode === 'head-fail-get-ok') {
+        if (opts.method === 'HEAD') throw new Error('head_blocked');
+        return { ok: true, status: 200, headers: { get: h => h.toLowerCase() === 'date' ? new Date(serverBaseMs).toUTCString() : null } };
+      }
+      if (fetchMode === 'head-nodate-get-ok') {
+        if (opts.method === 'HEAD') return { ok: true, status: 200, headers: { get: () => null } };
+        return { ok: true, status: 200, headers: { get: h => h.toLowerCase() === 'date' ? new Date(serverBaseMs).toUTCString() : null } };
+      }
+      if (fetchMode === '503') return { ok: false, status: 503, headers: { get: h => h.toLowerCase() === 'date' ? new Date(serverBaseMs).toUTCString() : null } };
       if (fetchMode === 'fail') throw new Error('offline');
-      if (fetchMode === 'no-date') return { headers: { get: () => null } };
-      return { headers: { get: h => h.toLowerCase() === 'date' ? new Date(serverBaseMs).toUTCString() : null } };
+      if (fetchMode === 'no-date') return { ok: true, status: 200, headers: { get: () => null } };
+      return { ok: true, status: 200, headers: { get: h => h.toLowerCase() === 'date' ? new Date(serverBaseMs).toUTCString() : null } };
     }
   });
   vm.runInContext(runtimeCode, timeCtx, { filename: 'js/runtime.js' });
+  assert.strictEqual(timeCtx.DE06.isInAppBrowser(), true, 'Must detect Instagram UA as in-app browser');
+  timeCtx.navigator.userAgent = 'Mozilla/5.0 Line/14.5.0 Mobile';
+  assert.strictEqual(timeCtx.DE06.isInAppBrowser(), true, 'Must detect LINE UA as in-app browser');
+  timeCtx.navigator.userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1';
+  assert.strictEqual(timeCtx.DE06.isInAppBrowser(), false, 'Standard Safari must not be flagged as in-app browser');
+
   const synced = await timeCtx.DE06.time.ready();
   assert.strictEqual(synced, true);
   assert.strictEqual(timeCtx.DE06.time.isSynced(), true);
@@ -278,12 +295,28 @@ assert.strictEqual(geo.status(null, tLate), 'ontime');
   fakePerf += 5000;
   assert.strictEqual(timeCtx.DE06.time.now(), serverBaseMs + 5050);
 
-  // Failed HEAD sync -> fail-closed (isSynced() === false)
+  // HEAD blocked/missing Date in IG/LINE proxy -> falls back cleanly to GET manifest.webmanifest
+  fetchCalls.length = 0;
+  fetchMode = 'head-fail-get-ok';
+  assert.strictEqual(await timeCtx.DE06.time.sync(), true, 'Must recover via GET manifest.webmanifest when HEAD fails');
+  assert.strictEqual(fetchCalls.length, 2);
+  assert.strictEqual(fetchCalls[0].method, 'HEAD');
+  assert(fetchCalls[1].method === 'GET' && fetchCalls[1].url.startsWith('manifest.webmanifest?_ts='), 'Fallback must GET manifest.webmanifest');
+
+  fetchCalls.length = 0;
+  fetchMode = 'head-nodate-get-ok';
+  assert.strictEqual(await timeCtx.DE06.time.sync(), true, 'Must recover via GET manifest.webmanifest when HEAD lacks Date');
+  assert.strictEqual(fetchCalls.length, 2);
+
+  // Both fail, 503, or missing Date header -> fail-closed (isSynced() === false)
+  fetchMode = '503';
+  assert.strictEqual(await timeCtx.DE06.time.sync(), false);
+  assert.strictEqual(timeCtx.DE06.time.isSynced(), false);
+
   fetchMode = 'fail';
   assert.strictEqual(await timeCtx.DE06.time.sync(), false);
   assert.strictEqual(timeCtx.DE06.time.isSynced(), false);
 
-  // Missing Date header -> fail-closed
   fetchMode = 'no-date';
   assert.strictEqual(await timeCtx.DE06.time.sync(), false);
   assert.strictEqual(timeCtx.DE06.time.isSynced(), false);

@@ -11,7 +11,19 @@
   });
 
   const db = firebase.firestore();
-  db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+  const adminInAppBrowser = typeof DE06 !== 'undefined' && typeof DE06.isInAppBrowser === 'function' && DE06.isInAppBrowser();
+  if (typeof db.settings === 'function') {
+    try {
+      if (adminInAppBrowser) {
+        db.settings({ experimentalForceLongPolling: true, useFetchStreams: false });
+      } else {
+        db.settings({ experimentalAutoDetectLongPolling: true });
+      }
+    } catch (e) {}
+  }
+  if (!adminInAppBrowser && typeof db.enablePersistence === 'function') {
+    db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+  }
   const API_URL = 'https://script.google.com/macros/s/AKfycbwBLZoIb9BpTV_HgLyn1zx0ot74Rl6A_OJfM2M-k9NtLRQlzQ8u6kCCTSba_bd9C9eJTg/exec';
 
   let appConfig = {};

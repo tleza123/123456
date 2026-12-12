@@ -29,6 +29,7 @@ new Function(swCode);
 assert(swCode.includes("addEventListener('push'"), 'sw.js must handle push event');
 assert(swCode.includes("addEventListener('notificationclick'"), 'sw.js must handle notificationclick event');
 assert(swCode.includes('.woff2'), 'sw.js must cache-first local WOFF2 fonts');
+assert(!swCode.includes('event.respondWith(fetch(req))'), 'sw.js must bypass non-font requests without respondWith to avoid WebView stalls');
 
 // 4. Validate worker/push-worker.js, wrangler.toml, README.md & zero hardcoded secrets
 const workerPath = path.join(root, 'worker', 'push-worker.js');

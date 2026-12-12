@@ -290,7 +290,7 @@ let serverHeadMode = 'real'; // 'real' | 'fixed' | 'fail'
 let serverFixedDateMs = Date.now();
 
 const server = http.createServer((req, res) => {
-  if (req.method === 'HEAD') {
+  if (req.method === 'HEAD' || req.url.includes('?_ts=')) {
     if (serverHeadMode === 'fail') {
       res.sendDate = false;
       res.writeHead(503);

@@ -61,8 +61,18 @@ if (typeof firebase !== 'undefined' && (!firebase.apps || !firebase.apps.length)
   });
 }
 
+var inAppBrowser = typeof DE06 !== 'undefined' && typeof DE06.isInAppBrowser === 'function' && DE06.isInAppBrowser();
 var db = typeof firebase !== 'undefined' ? firebase.firestore() : null;
-if (db && typeof db.enablePersistence === 'function') {
+if (db && typeof db.settings === 'function') {
+  try {
+    if (inAppBrowser) {
+      db.settings({ experimentalForceLongPolling: true, useFetchStreams: false });
+    } else {
+      db.settings({ experimentalAutoDetectLongPolling: true });
+    }
+  } catch (e) {}
+}
+if (db && !inAppBrowser && typeof db.enablePersistence === 'function') {
   db.enablePersistence({ synchronizeTabs: true }).catch(function(err) {
     console.warn('Firestore persistence:', err.code);
   });
@@ -289,6 +299,112 @@ function notifyConfigReady() {
   if (typeof window.onDE06ConfigReady === 'function') window.onDE06ConfigReady();
 }
 
+function decodeFirestoreValue(val) {
+  if (!val || typeof val !== 'object') return null;
+  if ('nullValue' in val) return null;
+  if ('booleanValue' in val) return Boolean(val.booleanValue);
+  if ('integerValue' in val) return Number(val.integerValue);
+  if ('doubleValue' in val) return Number(val.doubleValue);
+  if ('stringValue' in val) return val.stringValue;
+  if ('timestampValue' in val) return val.timestampValue;
+  if ('arrayValue' in val) {
+    var arr = val.arrayValue && Array.isArray(val.arrayValue.values) ? val.arrayValue.values : [];
+    return arr.map(decodeFirestoreValue);
+  }
+  if ('mapValue' in val) {
+    var out = {};
+    var fields = (val.mapValue && val.mapValue.fields) || {};
+    Object.keys(fields).forEach(function(k) { out[k] = decodeFirestoreValue(fields[k]); });
+    return out;
+  }
+  return null;
+}
+
+function decodeFirestoreDoc(doc) {
+  var out = {};
+  var fields = (doc && doc.fields) || {};
+  Object.keys(fields).forEach(function(k) { out[k] = decodeFirestoreValue(fields[k]); });
+  return out;
+}
+
+function normalizeTaskData(data, docId) {
+  data.id = docId;
+  if (!data.type) data.type = data.action && data.action.includes('booking-section') ? 'booking' : data.htmlCode ? 'html' : 'announcement';
+  return data;
+}
+
+function canFetchFirestoreRest() {
+  return navigator.onLine !== false &&
+    typeof fetch === 'function' &&
+    typeof location !== 'undefined' &&
+    location.protocol === 'https:' &&
+    !!(db && db.app && db.app.options && db.app.options.projectId);
+}
+
+async function fetchConfigAndActivitiesRest() {
+  if (!canFetchFirestoreRest()) return null;
+  var projectId = db.app.options.projectId;
+  var base = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(projectId) + '/databases/(default)/documents';
+  var controller = typeof AbortController === 'function' ? new AbortController() : null;
+  var timer = controller ? setTimeout(function() { controller.abort(); }, 5000) : null;
+  var sig = controller ? controller.signal : undefined;
+  try {
+    var cfgPromise = fetch(base + '/config/main', { cache: 'no-store', signal: sig }).then(async function(res) {
+      if (res.status === 404) return {};
+      if (!res.ok) throw new Error('rest_config_' + res.status);
+      return decodeFirestoreDoc(await res.json());
+    });
+    var actsPromise = (async function() {
+      var list = [];
+      var pageToken = '';
+      for (var p = 0; p < 5; p++) {
+        var url = base + '/activities?pageSize=100' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '');
+        var res = await fetch(url, { cache: 'no-store', signal: sig });
+        if (res.status === 404) break;
+        if (!res.ok) throw new Error('rest_activities_' + res.status);
+        var json = await res.json();
+        var docs = Array.isArray(json && json.documents) ? json.documents : [];
+        docs.forEach(function(doc) {
+          var docId = String(doc.name || '').split('/').pop();
+          if (docId) list.push(normalizeTaskData(decodeFirestoreDoc(doc), docId));
+        });
+        if (!json || !json.nextPageToken) break;
+        pageToken = json.nextPageToken;
+      }
+      list.sort(function(a, b) { return (Number(a.order) || 0) - (Number(b.order) || 0); });
+      return list;
+    })();
+    var resPair = await Promise.all([cfgPromise, actsPromise]);
+    return { config: resPair[0], tasks: resPair[1] };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function fetchConfigAndActivitiesSdk() {
+  var timer = null;
+  var timeoutPromise = new Promise(function(_, reject) {
+    timer = setTimeout(function() { reject(new Error('firestore_timeout')); }, 6000);
+  });
+  try {
+    var results = await Promise.race([
+      Promise.all([
+        db.collection('config').doc('main').get(),
+        db.collection('activities').orderBy('order').get()
+      ]),
+      timeoutPromise
+    ]);
+    var config = results[0].exists ? results[0].data() : {};
+    var tasks = [];
+    results[1].forEach(function(doc) {
+      tasks.push(normalizeTaskData(doc.data(), doc.id));
+    });
+    return { config: config, tasks: tasks };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function loadConfigFromFirestore() {
   return DE06.request('configuration', async function() {
     var generation = ++configGeneration;
@@ -320,19 +436,21 @@ async function loadConfigFromFirestore() {
     if (!cachedActs && home && !allTasks.length) home.innerHTML = DE06.skeleton();
 
     try {
-      var results = await Promise.all([
-        db.collection('config').doc('main').get(),
-        db.collection('activities').orderBy('order').get()
-      ]);
+      var loaded = null;
+      if (inAppBrowser && canFetchFirestoreRest()) {
+        try { loaded = await fetchConfigAndActivitiesRest(); } catch (restErr) { loaded = null; }
+      }
+      if (!loaded) {
+        try {
+          loaded = await fetchConfigAndActivitiesSdk();
+        } catch (sdkErr) {
+          if (canFetchFirestoreRest()) loaded = await fetchConfigAndActivitiesRest();
+          else throw sdkErr;
+        }
+      }
       if (generation !== configGeneration) return;
-      var config = results[0].exists ? results[0].data() : {};
-      var tasks = [];
-      results[1].forEach(function(doc) {
-        var data = doc.data();
-        data.id = doc.id;
-        if (!data.type) data.type = data.action && data.action.includes('booking-section') ? 'booking' : data.htmlCode ? 'html' : 'announcement';
-        tasks.push(data);
-      });
+      var config = loaded.config;
+      var tasks = loaded.tasks;
       var changed = JSON.stringify(appConfig) !== JSON.stringify(config) || JSON.stringify(allTasks) !== JSON.stringify(tasks);
       appConfig = config;
       allTasks = tasks;
@@ -374,6 +492,6 @@ if (typeof DE06 !== 'undefined' && DE06.time && typeof DE06.time.ready === 'func
   });
 }
 
-if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof location !== 'undefined' && location.protocol === 'https:') {
+if (!inAppBrowser && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof location !== 'undefined' && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(function() {});
 }

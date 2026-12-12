@@ -15,6 +15,7 @@
   const runtime = {
     scrollTop: 0,
     storage: storage('localStorage'), session: storage('sessionStorage'),
+    isInAppBrowser() { return typeof navigator !== 'undefined' && /Line\/|Instagram|FBAN|FBAV|FB_IAB|Messenger/i.test(String(navigator.userAgent || '')); },
     fingerprint(value) { return JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item) ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item); },
     stripEmojis(value) { return String(value ?? '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, ''); },
     read(key, validate) {
@@ -133,24 +134,33 @@
       if (timeInFlight) return timeInFlight;
       if (!canSyncTime()) { timeSynced = false; return Promise.resolve(false); }
       const basePath = location.pathname || '/index.html';
-      const url = basePath + '?_ts=' + Math.random().toString(36).slice(2);
-      const controller = typeof AbortController === 'function' ? new AbortController() : null;
-      const timer = controller ? setTimeout(() => controller.abort(), 3500) : null;
-      const t0 = perfNow();
-      const promise = Promise.resolve().then(() => fetch(url, { method: 'HEAD', cache: 'no-store', signal: controller ? controller.signal : undefined }))
-        .then(res => {
-          const t1 = perfNow();
-          if (!res || res.ok === false || (typeof res.status === 'number' && (res.status < 200 || res.status >= 300))) { timeSynced = false; return false; }
-          const dateHdr = res.headers && typeof res.headers.get === 'function' ? res.headers.get('date') : null;
-          const parsed = dateHdr ? Date.parse(dateHdr) : NaN;
-          if (!Number.isFinite(parsed)) { timeSynced = false; return false; }
-          anchorServerMs = parsed + Math.round(Math.max(0, t1 - t0) / 2);
-          anchorPerfMs = t1;
+      const suffix = '?_ts=' + Math.random().toString(36).slice(2);
+      const probeDate = (probeUrl, method) => {
+        const controller = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 3500) : null;
+        const t0 = perfNow();
+        return Promise.resolve().then(() => fetch(probeUrl, { method, cache: 'no-store', signal: controller ? controller.signal : undefined }))
+          .then(res => {
+            const t1 = perfNow();
+            if (!res || res.ok === false || (typeof res.status === 'number' && (res.status < 200 || res.status >= 300))) return null;
+            const dateHdr = res.headers && typeof res.headers.get === 'function' ? res.headers.get('date') : null;
+            const parsed = dateHdr ? Date.parse(dateHdr) : NaN;
+            return Number.isFinite(parsed) ? { parsed, t0, t1 } : null;
+          })
+          .catch(() => null)
+          .finally(() => { if (timer) clearTimeout(timer); });
+      };
+      const promise = probeDate(basePath + suffix, 'HEAD')
+        .then(hit => hit || probeDate('manifest.webmanifest' + suffix, 'GET'))
+        .then(hit => {
+          if (!hit) { timeSynced = false; return false; }
+          anchorServerMs = hit.parsed + Math.round(Math.max(0, hit.t1 - hit.t0) / 2);
+          anchorPerfMs = hit.t1;
           timeSynced = true;
           return true;
         })
         .catch(() => { timeSynced = false; return false; })
-        .finally(() => { if (timer) clearTimeout(timer); if (timeInFlight === promise) timeInFlight = null; });
+        .finally(() => { if (timeInFlight === promise) timeInFlight = null; });
       timeInFlight = promise;
       timeInitial = promise;
       return promise;

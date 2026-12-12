@@ -1,7 +1,7 @@
 /* DE 06 Service Worker: Network-First for app code, Cache-First only for local WOFF2 fonts, plus Web Push handlers. */
 'use strict';
 
-const FONT_CACHE = 'de06-fonts-v1';
+const FONT_CACHE = 'de06-fonts-v2';
 
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());
@@ -38,8 +38,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Network-First for HTML/JS/CSS and all other same-origin requests (never cache stale app code)
-  event.respondWith(fetch(req));
+  // Let HTML/JS/CSS and all other non-font requests bypass SW directly so WebViews never stall.
 });
 
 self.addEventListener('push', event => {
