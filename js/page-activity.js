@@ -2792,7 +2792,8 @@ function renderRegistrationPass(box, task, rec) {
     var showText = grpDisp !== 'icon' && !!grpNameText;
     if (showIcon || showText) {
       var ariaAttr = showIcon && !showText ? ' aria-label="' + escapeHtml(DE06.registration.groupLabel(rec.regGroup)) + '"' : '';
-      groupBadgeHtml = '<div class="reg-group-badge" style="border-color:' + escapeHtml(rec.regGroup.color || '#133e87') + ';"' + ariaAttr + '>' +
+      var styleAttr = showIcon ? ' style="border-color:' + escapeHtml(rec.regGroup.color || '#133e87') + ';"' : '';
+      groupBadgeHtml = '<div class="reg-group-badge"' + styleAttr + ariaAttr + '>' +
         (showIcon ? DE06.registration.groupIcon(rec.regGroup, showText ? 28 : 36) : '') +
         (showText ? '<span>' + escapeHtml(grpNameText) + '</span>' : '') +
       '</div>';

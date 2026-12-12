@@ -762,6 +762,13 @@ async function setupPage(browser, initPayload) {
       window.mockData.dynamic_submissions['reg_reg-main_66000002'].regGroup.name === 'หัวใจแดง'
     );
 
+    // Admin reshuffle ALL registrants -> locked Student 1 stays หัวใจแดง, Student 2 balanced to หัวใจน้ำเงิน
+    await adminRespPage.locator('#btnRegRandomizeAll').click();
+    await adminRespPage.waitForFunction(() =>
+      window.mockData.dynamic_submissions['reg_reg-main_66000001'].regGroup.name === 'หัวใจแดง' &&
+      window.mockData.dynamic_submissions['reg_reg-main_66000002'].regGroup.name === 'หัวใจน้ำเงิน'
+    );
+
     // Admin manual check-in for Student 2 (DE-011)
     await adminRespPage.locator('#regListContainer tbody tr').nth(1).locator('button:has-text("เช็คอิน")').click();
     await adminRespPage.waitForFunction(() => {

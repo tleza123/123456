@@ -763,7 +763,7 @@
           <div class="reg-section-block">
             <label class="form-check-row">
               <input type="checkbox" id="reg-group-enabled-${index}" ${act.regGroupEnabled ? 'checked' : ''} onchange="toggleRegGroupEnabled(${index}, this.checked)">
-              <span>เปิดระบบจับกลุ่มอัตโนมัติด้วยสัญลักษณ์</span>
+              <span>เปิดระบบจับกลุ่ม</span>
             </label>
             ${act.regGroupEnabled ? renderRegGroupsEditor(act, index) : ''}
           </div>
@@ -1267,13 +1267,13 @@
           preview: DE06.registration.groupIcon({ shape: val, color: safeColor }, 16)
         }))
       });
+      const isTextOnly = display === 'text';
       return `
         <div class="reg-group-card">
           <div class="reg-group-main">
-            <span id="reg-group-icon-${index}-${gIdx}" class="reg-group-icon-preview">${DE06.registration.groupIcon({ shape: safeShape, color: safeColor }, 24)}</span>
-            <input type="text" class="reg-group-name" aria-label="ชื่อกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeName)}" placeholder="${display === 'icon' ? 'ชื่ออ้างอิงหลังบ้าน ไม่แสดงให้นักศึกษา' : 'พิมพ์ข้อความหรือเลขกลุ่มที่จะแสดง'}" oninput="updateRegGroupField(${index}, ${gIdx}, 'name', this.value)">
-            ${shapePicker}
-            <input type="color" class="reg-group-color" aria-label="สีกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeColor)}" oninput="updateRegGroupField(${index}, ${gIdx}, 'color', this.value)">
+            ${isTextOnly ? '' : `<span id="reg-group-icon-${index}-${gIdx}" class="reg-group-icon-preview">${DE06.registration.groupIcon({ shape: safeShape, color: safeColor }, 24)}</span>`}
+            <input type="text" class="reg-group-name" aria-label="ชื่อกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeName)}" placeholder="${display === 'icon' ? 'ชื่ออ้างอิงหลังบ้าน ไม่แสดงให้นักศึกษา' : (isTextOnly ? 'เช่น กลุ่ม 1 หรือ ทีม A' : 'พิมพ์ข้อความหรือเลขกลุ่มที่จะแสดง')}" oninput="updateRegGroupField(${index}, ${gIdx}, 'name', this.value)">
+            ${isTextOnly ? '' : `${shapePicker}<input type="color" class="reg-group-color" aria-label="สีกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeColor)}" oninput="updateRegGroupField(${index}, ${gIdx}, 'color', this.value)">`}
             <button type="button" class="btn-danger btn-sm" onclick="removeRegGroup(${index}, ${gIdx})" ${groups.length <= 1 ? 'disabled' : ''}>ลบ</button>
           </div>
           <input type="text" class="reg-group-locked" aria-label="รหัสนักศึกษาที่ล็อกเข้ากลุ่มที่ ${gIdx + 1}" value="${escapeHtml(lockedText)}" placeholder="ล็อกรหัสนักศึกษาเข้ากลุ่มนี้ คั่นด้วยจุลภาค เช่น 66000001, 66000002" oninput="updateRegGroupField(${index}, ${gIdx}, 'lockedIds', this.value)">
@@ -1307,7 +1307,7 @@
               options: [
                 { value: 'both', label: 'แสดงสัญลักษณ์และข้อความ', preview: vpIcon('disp_both') },
                 { value: 'icon', label: 'แสดงเฉพาะสัญลักษณ์', preview: vpIcon('disp_icon') },
-                { value: 'text', label: 'แสดงเฉพาะข้อความ', preview: vpIcon('disp_text') },
+                { value: 'text', label: 'แบบทางการ เฉพาะชื่อกลุ่มไม่มีสัญลักษณ์', preview: vpIcon('disp_text') },
                 { value: 'hidden', label: 'ซ่อนไว้ก่อน รอเปิดแสดงทีหลัง', preview: vpIcon('disp_hidden') }
               ]
             })}
@@ -2718,6 +2718,7 @@
         currentRegView = {
           actId,
           activityTitle: activity.title || 'ลงทะเบียน',
+          groupDisplay: activity.regGroupDisplay || 'both',
           groups: availRegGroups,
           list: regList,
           search: ''
@@ -2727,7 +2728,8 @@
           <div class="export-actions-bar">
             <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออกรายชื่อลงทะเบียนเป็น CSV</button>
             <button type="button" class="btn-secondary btn-sm" onclick="copyCurrentResponsesToClipboard()">คัดลอกไป Google Sheets</button>
-            <button type="button" id="btnRegRandomizeUnassigned" class="${unassignedGroupCount > 0 && availRegGroups.length > 0 ? 'btn-sm' : 'btn-secondary btn-sm'}" onclick="adminRegRandomizeUnassigned(${DE06.arg(actId)})" ${availRegGroups.length > 0 && unassignedGroupCount === 0 ? 'disabled' : ''}>สุ่มกลุ่มให้คนที่ยังไม่มีกลุ่ม ${unassignedGroupCount} คน</button>
+            <button type="button" id="btnRegRandomizeUnassigned" class="${unassignedGroupCount > 0 && availRegGroups.length > 0 ? 'btn-sm' : 'btn-secondary btn-sm'}" onclick="adminRegRandomizeUnassigned(${DE06.arg(actId)}, false)" ${availRegGroups.length > 0 && unassignedGroupCount === 0 ? 'disabled' : ''}>สุ่มกลุ่มให้คนที่ยังไม่มีกลุ่ม ${unassignedGroupCount} คน</button>
+            ${regCount > 0 ? `<button type="button" id="btnRegRandomizeAll" class="btn-secondary btn-sm" onclick="adminRegRandomizeUnassigned(${DE06.arg(actId)}, true)">สุ่มกลุ่มใหม่ทั้งหมด ${regCount} คน</button>` : ''}
           </div>
 
           <div class="checkin-summary-grid">
@@ -2786,20 +2788,21 @@
     });
     const actId = currentRegView.actId;
     const availGroups = Array.isArray(currentRegView.groups) ? currentRegView.groups : [];
+    const showGroupIcons = currentRegView.groupDisplay !== 'text';
     const rowsHtml = filtered.length === 0
       ? '<tr><td colspan="8" style="text-align:center; color:#64748b; padding:1.5rem;">' + (query ? 'ไม่พบข้อมูลที่ตรงกับคำค้นหา' : 'ยังไม่มีผู้ลงทะเบียน') + '</td></tr>'
       : filtered.map(rec => {
+          const recIcon = showGroupIcons && rec.regGroup && (rec.regGroup.name || rec.regGroup.shape) ? DE06.registration.groupIcon(rec.regGroup, 18) : '';
           let groupCell = rec.regGroup && (rec.regGroup.name || rec.regGroup.shape)
-            ? `<span class="reg-group-cell">${DE06.registration.groupIcon(rec.regGroup, 18)}<span>${escapeHtml(DE06.registration.groupLabel(rec.regGroup))}</span></span>`
+            ? `<span class="reg-group-cell">${recIcon}<span>${escapeHtml(DE06.registration.groupLabel(rec.regGroup))}</span></span>`
             : '-';
           if (availGroups.length > 0) {
-            const curIcon = rec.regGroup && (rec.regGroup.name || rec.regGroup.shape) ? DE06.registration.groupIcon(rec.regGroup, 18) : '';
             const curMatchIdx = rec.regGroup ? availGroups.findIndex(g =>
-              g.name === (rec.regGroup.name || '') && g.shape === (rec.regGroup.shape || 'heart') && g.color === (rec.regGroup.color || '#133e87')
+              g.name === (rec.regGroup.name || '') && (!showGroupIcons || ((g.shape || 'heart') === (rec.regGroup.shape || 'heart') && g.color === (rec.regGroup.color || '#133e87')))
             ) : -1;
             const opts = `<option value="" ${curMatchIdx < 0 ? 'selected' : ''}>ยังไม่ระบุกลุ่ม</option>` +
               availGroups.map((g, gi) => `<option value="${gi}" ${curMatchIdx === gi ? 'selected' : ''}>${escapeHtml(DE06.registration.groupLabel(g, gi))}</option>`).join('');
-            groupCell = `<div class="reg-group-cell">${curIcon}<select class="reg-group-select" aria-label="เปลี่ยนกลุ่มของ ${escapeHtml(rec.studentId)}" onchange="adminRegSetGroup(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, this.value, ${DE06.arg(rec.studentName)})">${opts}</select></div>`;
+            groupCell = `<div class="reg-group-cell">${recIcon}<select class="reg-group-select" aria-label="เปลี่ยนกลุ่มของ ${escapeHtml(rec.studentId)}" onchange="adminRegSetGroup(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, this.value, ${DE06.arg(rec.studentName)})">${opts}</select></div>`;
           }
           const statusHtml = rec.checkedIn
             ? '<span class="checkin-badge checkin-badge-ontime">เช็คอินแล้ว</span>'
@@ -2863,25 +2866,25 @@
       invalidate: 'admin:responses:'
     });
   }
-  async function perform_adminRegRandomizeUnassigned(actId) {
+  async function perform_adminRegRandomizeUnassigned(actId, reshuffleAll) {
     if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
     const activity = appActivities.find(a => a.id === actId);
     const groups = DE06.registration.groups(activity);
     if (!activity || !groups.length) {
-      return showGlobalToast('กรุณาเปิดใช้งานและตั้งค่ากลุ่มของกิจกรรมนี้ก่อน', 'error');
+      return showGlobalToast('กรุณาเปิดใช้งานและตั้งค่ากลุ่มของกิจกรรมนี้ในแท็บจัดการกิจกรรมแล้วกดบันทึกก่อน', 'error');
     }
     try {
       const snap = await DE06.allDocuments(db.collection('dynamic_submissions').where('activityId', '==', actId));
       const groupCounts = {};
       groups.forEach((_, idx) => { groupCounts[String(idx)] = 0; });
-      const unassigned = [];
+      const targets = [];
 
       snap.forEach(doc => {
         const d = doc.data() || {};
         if (d.formType !== 'registration') return;
         const g = d.regGroup;
-        if (!g || (!g.name && !g.shape)) {
-          unassigned.push({ docId: doc.id, studentId: String(d.studentId || ''), regNumber: d.regNumber });
+        if (reshuffleAll || !g || (!g.name && !g.shape)) {
+          targets.push({ docId: doc.id, studentId: String(d.studentId || ''), regNumber: d.regNumber });
           return;
         }
         let matchIdx = groups.findIndex(cfg =>
@@ -2895,16 +2898,28 @@
         if (matchIdx >= 0) groupCounts[String(matchIdx)] = (groupCounts[String(matchIdx)] || 0) + 1;
       });
 
-      if (!unassigned.length) {
-        showGlobalToast('ผู้ลงทะเบียนทุกคนมีกลุ่มครบแล้ว', 'success');
+      if (!targets.length) {
+        showGlobalToast(reshuffleAll ? 'ยังไม่มีผู้ลงทะเบียนในกิจกรรมนี้' : 'ผู้ลงทะเบียนทุกคนมีกลุ่มครบแล้ว', 'success');
         await displaySelectedActivityResponses();
         return;
       }
-      if (!confirm('ยืนยันสุ่มกลุ่มให้ผู้ลงทะเบียนที่ยังไม่มีกลุ่ม ' + unassigned.length + ' คน ใช่หรือไม่?')) return;
+      const confirmMsg = reshuffleAll
+        ? 'ยืนยันสุ่มกลุ่มใหม่ให้ผู้ลงทะเบียนทั้งหมด ' + targets.length + ' คน ใช่หรือไม่ กลุ่มเดิมจะถูกแทนที่ยกเว้นรหัสที่ล็อกไว้'
+        : 'ยืนยันสุ่มกลุ่มให้ผู้ลงทะเบียนที่ยังไม่มีกลุ่ม ' + targets.length + ' คน ใช่หรือไม่?';
+      if (!confirm(confirmMsg)) return;
+
+      // Shuffle order (Fisher-Yates) and process locked IDs first so balanced random stays fair
+      for (let i = targets.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = targets[i]; targets[i] = targets[j]; targets[j] = tmp;
+      }
+      const lockedSet = new Set();
+      groups.forEach(g => DE06.registration.parseLockedIds(g.lockedIds).forEach(id => lockedSet.add(id)));
+      targets.sort((a, b) => (lockedSet.has(b.studentId) ? 1 : 0) - (lockedSet.has(a.studentId) ? 1 : 0));
 
       const randomAct = { ...activity, regGroupMode: 'random' };
       const updates = [];
-      unassigned.forEach(rec => {
+      targets.forEach(rec => {
         const res = DE06.registration.assignGroup(randomAct, rec.regNumber, rec.studentId, groupCounts);
         if (!res || !res.group) return;
         groupCounts[String(res.index)] = (groupCounts[String(res.index)] || 0) + 1;
@@ -2921,8 +2936,8 @@
       }
       await db.collection('dynamic_submissions').doc('reg_counter_' + actId).set({ groupCounts }, { merge: true });
       await recordAuditLog(
-        'สุ่มกลุ่มลงทะเบียนย้อนหลัง',
-        'สุ่มกลุ่มให้ผู้ลงทะเบียนที่ยังไม่มีกลุ่ม ' + updates.length + ' คน กิจกรรม ' + (activity.title || actId)
+        reshuffleAll ? 'สุ่มกลุ่มลงทะเบียนใหม่ทั้งหมด' : 'สุ่มกลุ่มลงทะเบียนย้อนหลัง',
+        (reshuffleAll ? 'สุ่มกลุ่มใหม่ทั้งหมด ' : 'สุ่มกลุ่มให้ผู้ที่ยังไม่มีกลุ่ม ') + updates.length + ' คน กิจกรรม ' + (activity.title || actId)
       );
       showGlobalToast('สุ่มกลุ่มให้ผู้ลงทะเบียน ' + updates.length + ' คนเรียบร้อย', 'success');
       DE06.invalidate('admin:responses:');
