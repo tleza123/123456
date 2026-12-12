@@ -389,10 +389,38 @@
       }
     }
   };
+  const registration = {
+    formatCode(act, num) {
+      if (num === null || num === undefined || num === '' || !Number.isFinite(Number(num))) return '';
+      const prefix = String((act && act.regPrefix) || '');
+      const rawPad = Number(act && act.regPadDigits);
+      const pad = Number.isInteger(rawPad) && rawPad >= 0 && rawPad <= 6 ? rawPad : 0;
+      const nStr = String(Math.trunc(Number(num)));
+      return prefix + (pad > 0 ? nStr.padStart(pad, '0') : nStr);
+    },
+    regWindow(act, nowMs = time.now()) {
+      if (!act || act.active === false) return 'closed';
+      const startMs = geo.parseTime(act.regStart);
+      if (startMs !== null && nowMs < startMs) return 'before';
+      const endMs = geo.parseTime(act.regEnd || act.endDate);
+      if (endMs !== null && nowMs >= endMs) return 'closed';
+      return 'open';
+    },
+    checkinWindow(act, nowMs = time.now()) {
+      if (!act || !act.regCheckinEnabled) return 'disabled';
+      if (act.active === false) return 'closed';
+      const startMs = geo.parseTime(act.regCheckinStart);
+      if (startMs !== null && nowMs < startMs) return 'before';
+      const endMs = geo.parseTime(act.regCheckinEnd);
+      if (endMs !== null && nowMs >= endMs) return 'closed';
+      return 'open';
+    }
+  };
   runtime.time = time;
   runtime.geo = geo;
   runtime.form = form;
   runtime.sheets = sheets;
+  runtime.registration = registration;
   global.DE06 = runtime;
   if (typeof globalThis !== 'undefined' && !globalThis.DE06) globalThis.DE06 = runtime;
   if (typeof global.addEventListener === 'function') global.addEventListener('scroll', () => { runtime.scrollTop = global.scrollY; }, { passive: true });

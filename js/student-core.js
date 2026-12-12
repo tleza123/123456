@@ -20,6 +20,7 @@ var Icons = {
   globe: '<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#133e87" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>',
   shirtLarge: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#526173" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>',
   mapPin: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>',
+  ticket: '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V9z"></path><line x1="9" y1="7" x2="9" y2="17"></line></svg>',
   x: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>'
 };
 
@@ -46,6 +47,7 @@ function getTaskIcon(taskType) {
     case 'shop': return Icons.shirt;
     case 'link': return Icons.link;
     case 'checkin': return Icons.mapPin;
+    case 'registration': return Icons.ticket;
     default: return Icons.tag;
   }
 }
@@ -100,6 +102,21 @@ function parseSafeDate(dateStr) {
 
 function activityIsOpen(task) {
   if (!task || task.active === false) return false;
+  if (task.type === 'registration') {
+    var endCandidates = [task.endDate, task.regEnd, task.regCheckinEnabled ? task.regCheckinEnd : '']
+      .map(function(s) { return String(s || '').trim(); })
+      .filter(Boolean);
+    if (!endCandidates.length) return true;
+    if (!DE06.time.isSynced()) return false;
+    var now = DE06.time.now();
+    if (task.endDate) {
+      var topEnd = DE06.geo.parseTime(task.endDate);
+      if (topEnd !== null && topEnd <= now) return false;
+    }
+    var regEndMs = DE06.geo.parseTime(task.regEnd);
+    var ciEndMs = task.regCheckinEnabled ? DE06.geo.parseTime(task.regCheckinEnd) : null;
+    return (regEndMs === null || regEndMs > now) || (!!task.regCheckinEnabled && (ciEndMs === null || ciEndMs > now));
+  }
   if (!task.endDate) return true;
   if (!DE06.time.isSynced()) return false;
   var endMs = DE06.geo.parseTime(task.endDate);

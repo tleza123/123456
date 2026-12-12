@@ -443,12 +443,13 @@
         form: 'แบบสอบถาม',
         booking: 'ระบบจองเสื้อช็อป', product: 'การขายสินค้า',
         checkin: 'เช็คชื่อในพื้นที่',
+        registration: 'ลงทะเบียนและเช็คอิน',
         link: 'ลิงก์ภายนอก',
         html: 'โค้ด HTML กำหนดเอง'
       };
 
       const currentType = act.type || 'announcement';
-      const canShare = isSaved && ['form', 'checkin', 'poll', 'comment', 'product', 'announcement'].includes(currentType);
+      const canShare = isSaved && ['form', 'checkin', 'registration', 'poll', 'comment', 'product', 'announcement'].includes(currentType);
 
       card.innerHTML = `
         <div class="task-card-header">
@@ -534,6 +535,7 @@
           <option value="form" ${currentType === 'form' ? 'selected' : ''}>แบบสอบถาม</option>
           <option value="product" ${currentType === 'product' ? 'selected' : ''}>การขายสินค้า</option>
           <option value="checkin" ${currentType === 'checkin' ? 'selected' : ''}>เช็คชื่อในพื้นที่</option>
+          <option value="registration" ${currentType === 'registration' ? 'selected' : ''}>ลงทะเบียนและเช็คอิน</option>
           ${currentType === 'booking' ? '<option value="booking" selected>จองเสื้อช็อปเดิม</option>' : ''}
           <option value="link" ${currentType === 'link' ? 'selected' : ''}>ลิงก์ภายนอก</option>
           <option value="html" ${currentType === 'html' ? 'selected' : ''}>กำหนดเองด้วยโค้ด HTML</option>
@@ -563,48 +565,57 @@
     }
   }
 
+  function renderCheckinGeoControls(act, index, includeAccuracy) {
+    const coords = hasValidCheckinCoords(act.checkinLat, act.checkinLng);
+    const mapHref = coords ? ('https://www.google.com/maps?q=' + encodeURIComponent(coords.lat + ',' + coords.lng)) : '#';
+    const accuracyHtml = includeAccuracy
+      ? `<div>
+           <label for="checkin-accuracy-${index}">ความแม่นยำสูงสุด ม.</label>
+           <input type="number" min="10" max="500" step="1" id="checkin-accuracy-${index}" aria-label="ความแม่นยำสูงสุด ม." value="${escapeHtml(String(act.checkinMaxAccuracy ?? 100))}" oninput="appActivities[${index}].checkinMaxAccuracy=this.value">
+         </div>`
+      : '';
+    return `
+      <label for="checkin-parse-input-${index}" style="color: var(--main-blue); font-size:0.875rem;">วางลิงก์ Google Maps หรือพิกัด</label>
+      <div class="checkin-toolbar-row">
+        <input type="text" id="checkin-parse-input-${index}" aria-label="วางลิงก์ Google Maps หรือพิกัด" placeholder="เช่น 13.7563, 100.5018 หรือลิงก์ Google Maps แบบเต็ม" oninput="parseCheckinLocationInput(${index}, this.value, false)" onchange="parseCheckinLocationInput(${index}, this.value, true)">
+        <button type="button" class="btn-secondary btn-sm" onclick="parseCheckinLocationInput(${index}, document.getElementById('checkin-parse-input-${index}').value, true)">ดึงพิกัด</button>
+        <button type="button" class="btn-secondary btn-sm" onclick="useCurrentLocationForCheckin(${index})">ใช้ตำแหน่งปัจจุบัน</button>
+        <a id="checkin-map-link-${index}" class="btn-secondary btn-sm checkin-map-link" href="${escapeHtml(mapHref)}" target="_blank" rel="noopener noreferrer" style="${coords ? '' : 'display:none;'}">เปิดดูตำแหน่งบนแผนที่</a>
+      </div>
+      <p id="checkin-geo-msg-${index}" class="checkin-geo-status" aria-live="polite"></p>
+
+      <label for="checkin-place-${index}">ชื่อสถานที่</label>
+      <input type="text" id="checkin-place-${index}" aria-label="ชื่อสถานที่" value="${escapeHtml(act.checkinPlaceName || '')}" placeholder="เช่น อาคารเรียนรวม ห้อง 301" oninput="appActivities[${index}].checkinPlaceName=this.value">
+
+      <div class="field-row">
+        <div>
+          <label for="checkin-lat-${index}">ละติจูด</label>
+          <input type="number" step="any" id="checkin-lat-${index}" aria-label="ละติจูด" value="${escapeHtml(String(act.checkinLat ?? ''))}" placeholder="13.756300" oninput="updateCheckinCoord(${index}, 'checkinLat', this.value)">
+        </div>
+        <div>
+          <label for="checkin-lng-${index}">ลองจิจูด</label>
+          <input type="number" step="any" id="checkin-lng-${index}" aria-label="ลองจิจูด" value="${escapeHtml(String(act.checkinLng ?? ''))}" placeholder="100.501800" oninput="updateCheckinCoord(${index}, 'checkinLng', this.value)">
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <label for="checkin-radius-${index}">รัศมี ม.</label>
+          <input type="number" min="20" max="1000" step="1" id="checkin-radius-${index}" aria-label="รัศมี ม." value="${escapeHtml(String(act.checkinRadius ?? 100))}" oninput="appActivities[${index}].checkinRadius=this.value">
+        </div>
+        ${accuracyHtml}
+      </div>
+    `;
+  }
+
   // Type Specific Controls Renderer
   function renderTypeSpecificControls(act, index) {
     const type = act.type || 'announcement';
 
     if (type === 'checkin') {
-      const coords = hasValidCheckinCoords(act.checkinLat, act.checkinLng);
-      const mapHref = coords ? ('https://www.google.com/maps?q=' + encodeURIComponent(coords.lat + ',' + coords.lng)) : '#';
       return `
         <div class="type-options-box">
-          <label for="checkin-parse-input-${index}" style="color: var(--main-blue); font-size:0.875rem;">วางลิงก์ Google Maps หรือพิกัด</label>
-          <div class="checkin-toolbar-row">
-            <input type="text" id="checkin-parse-input-${index}" aria-label="วางลิงก์ Google Maps หรือพิกัด" placeholder="เช่น 13.7563, 100.5018 หรือลิงก์ Google Maps แบบเต็ม" oninput="parseCheckinLocationInput(${index}, this.value, false)" onchange="parseCheckinLocationInput(${index}, this.value, true)">
-            <button type="button" class="btn-secondary btn-sm" onclick="parseCheckinLocationInput(${index}, document.getElementById('checkin-parse-input-${index}').value, true)">ดึงพิกัด</button>
-            <button type="button" class="btn-secondary btn-sm" onclick="useCurrentLocationForCheckin(${index})">ใช้ตำแหน่งปัจจุบัน</button>
-            <a id="checkin-map-link-${index}" class="btn-secondary btn-sm checkin-map-link" href="${escapeHtml(mapHref)}" target="_blank" rel="noopener noreferrer" style="${coords ? '' : 'display:none;'}">เปิดดูตำแหน่งบนแผนที่</a>
-          </div>
-          <p id="checkin-geo-msg-${index}" class="checkin-geo-status" aria-live="polite"></p>
-
-          <label for="checkin-place-${index}">ชื่อสถานที่</label>
-          <input type="text" id="checkin-place-${index}" aria-label="ชื่อสถานที่" value="${escapeHtml(act.checkinPlaceName || '')}" placeholder="เช่น อาคารเรียนรวม ห้อง 301" oninput="appActivities[${index}].checkinPlaceName=this.value">
-
-          <div class="field-row">
-            <div>
-              <label for="checkin-lat-${index}">ละติจูด</label>
-              <input type="number" step="any" id="checkin-lat-${index}" aria-label="ละติจูด" value="${escapeHtml(String(act.checkinLat ?? ''))}" placeholder="13.756300" oninput="updateCheckinCoord(${index}, 'checkinLat', this.value)">
-            </div>
-            <div>
-              <label for="checkin-lng-${index}">ลองจิจูด</label>
-              <input type="number" step="any" id="checkin-lng-${index}" aria-label="ลองจิจูด" value="${escapeHtml(String(act.checkinLng ?? ''))}" placeholder="100.501800" oninput="updateCheckinCoord(${index}, 'checkinLng', this.value)">
-            </div>
-          </div>
-
-          <div class="field-row">
-            <div>
-              <label for="checkin-radius-${index}">รัศมี ม.</label>
-              <input type="number" min="20" max="1000" step="1" id="checkin-radius-${index}" aria-label="รัศมี ม." value="${escapeHtml(String(act.checkinRadius ?? 100))}" oninput="appActivities[${index}].checkinRadius=this.value">
-            </div>
-            <div>
-              <label for="checkin-accuracy-${index}">ความแม่นยำสูงสุด ม.</label>
-              <input type="number" min="10" max="500" step="1" id="checkin-accuracy-${index}" aria-label="ความแม่นยำสูงสุด ม." value="${escapeHtml(String(act.checkinMaxAccuracy ?? 100))}" oninput="appActivities[${index}].checkinMaxAccuracy=this.value">
-            </div>
-          </div>
+          ${renderCheckinGeoControls(act, index, true)}
 
           <div class="field-row">
             <div>
@@ -615,6 +626,87 @@
               <label for="checkin-late-${index}">เวลาเริ่มนับมาสาย</label>
               <input type="datetime-local" id="checkin-late-${index}" aria-label="เวลาเริ่มนับมาสาย" value="${escapeHtml(act.checkinLateAfter || '')}" oninput="appActivities[${index}].checkinLateAfter=this.value">
             </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (type === 'registration') {
+      const startNum = Number.isInteger(Number(act.regStartNum)) && Number(act.regStartNum) >= 0 ? Number(act.regStartNum) : 1;
+      const endNum = Number.isInteger(Number(act.regEndNum)) && Number(act.regEndNum) >= startNum ? Number(act.regEndNum) : 100;
+      const padDigits = Number.isInteger(Number(act.regPadDigits)) ? Number(act.regPadDigits) : 0;
+      const previewStart = DE06.registration.formatCode(act, startNum);
+      const previewEnd = DE06.registration.formatCode(act, endNum);
+      const seatTotal = endNum - startNum + 1;
+      const checkinFieldsHtml = act.regCheckinEnabled
+        ? `
+          <div class="field-row" style="margin-top:0.5rem;">
+            <div>
+              <label for="reg-checkin-start-${index}">เวลาเริ่มเปิดเช็คอิน</label>
+              <input type="datetime-local" id="reg-checkin-start-${index}" aria-label="เวลาเริ่มเปิดเช็คอิน" value="${escapeHtml(act.regCheckinStart || '')}" oninput="appActivities[${index}].regCheckinStart=this.value; markActivityChanges()">
+            </div>
+            <div>
+              <label for="reg-checkin-end-${index}">เวลาปิดรับเช็คอิน</label>
+              <input type="datetime-local" id="reg-checkin-end-${index}" aria-label="เวลาปิดรับเช็คอิน" value="${escapeHtml(act.regCheckinEnd || '')}" oninput="appActivities[${index}].regCheckinEnd=this.value; markActivityChanges()">
+            </div>
+          </div>
+          <label class="form-check-row" style="margin-top:0.625rem;">
+            <input type="checkbox" id="reg-checkin-geo-${index}" ${act.regCheckinRequireGeo ? 'checked' : ''} onchange="appActivities[${index}].regCheckinRequireGeo=this.checked; markActivityChanges(); document.getElementById('type-config-${index}').innerHTML=renderTypeSpecificControls(appActivities[${index}], ${index})">
+            <span>จำกัดพิกัดสถานที่เมื่อเช็คอิน</span>
+          </label>
+          ${act.regCheckinRequireGeo ? renderCheckinGeoControls(act, index, false) : ''}
+        `
+        : '';
+      return `
+        <div class="type-options-box">
+          <div class="field-row">
+            <div>
+              <label for="reg-prefix-${index}">คำนำหน้าเลขลงทะเบียน</label>
+              <input type="text" id="reg-prefix-${index}" aria-label="คำนำหน้าเลขลงทะเบียน" maxlength="16" value="${escapeHtml(act.regPrefix || '')}" placeholder="เช่น DE- หรือ A" oninput="updateRegField(${index}, 'regPrefix', this.value)">
+            </div>
+            <div>
+              <label for="reg-pad-${index}">รูปแบบเติมเลข 0 ข้างหน้า</label>
+              <select id="reg-pad-${index}" aria-label="รูปแบบเติมเลข 0 ข้างหน้า" onchange="updateRegField(${index}, 'regPadDigits', Number(this.value))">
+                <option value="0" ${padDigits === 0 ? 'selected' : ''}>ไม่เติมเลข 0</option>
+                <option value="2" ${padDigits === 2 ? 'selected' : ''}>2 หลัก</option>
+                <option value="3" ${padDigits === 3 ? 'selected' : ''}>3 หลัก</option>
+                <option value="4" ${padDigits === 4 ? 'selected' : ''}>4 หลัก</option>
+                <option value="5" ${padDigits === 5 ? 'selected' : ''}>5 หลัก</option>
+                <option value="6" ${padDigits === 6 ? 'selected' : ''}>6 หลัก</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div>
+              <label for="reg-start-num-${index}">เลขเริ่มต้น</label>
+              <input type="number" min="0" max="999999" step="1" id="reg-start-num-${index}" aria-label="เลขเริ่มต้น" value="${escapeHtml(String(act.regStartNum ?? 1))}" oninput="updateRegField(${index}, 'regStartNum', this.value)">
+            </div>
+            <div>
+              <label for="reg-end-num-${index}">เลขสิ้นสุด</label>
+              <input type="number" min="0" max="999999" step="1" id="reg-end-num-${index}" aria-label="เลขสิ้นสุด" value="${escapeHtml(String(act.regEndNum ?? 100))}" oninput="updateRegField(${index}, 'regEndNum', this.value)">
+            </div>
+          </div>
+
+          <p id="reg-preview-${index}" class="checkin-geo-status is-ok">ตัวอย่างหมายเลข: ${escapeHtml(previewStart)} - ${escapeHtml(previewEnd)} · รวม ${seatTotal} ที่นั่ง</p>
+
+          <div class="field-row">
+            <div>
+              <label for="reg-start-${index}">เวลาเริ่มเปิดลงทะเบียน</label>
+              <input type="datetime-local" id="reg-start-${index}" aria-label="เวลาเริ่มเปิดลงทะเบียน" value="${escapeHtml(act.regStart || '')}" oninput="appActivities[${index}].regStart=this.value; markActivityChanges()">
+            </div>
+            <div>
+              <label for="reg-end-${index}">เวลาปิดรับลงทะเบียน</label>
+              <input type="datetime-local" id="reg-end-${index}" aria-label="เวลาปิดรับลงทะเบียน" value="${escapeHtml(act.regEnd || '')}" oninput="appActivities[${index}].regEnd=this.value; markActivityChanges()">
+            </div>
+          </div>
+
+          <div style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid #dce2e8;">
+            <label class="form-check-row">
+              <input type="checkbox" id="reg-checkin-enabled-${index}" ${act.regCheckinEnabled ? 'checked' : ''} onchange="appActivities[${index}].regCheckinEnabled=this.checked; markActivityChanges(); document.getElementById('type-config-${index}').innerHTML=renderTypeSpecificControls(appActivities[${index}], ${index})">
+              <span>เปิดระบบเช็คอินสำหรับผู้ลงทะเบียนแล้ว</span>
+            </label>
+            ${checkinFieldsHtml}
           </div>
         </div>
       `;
@@ -970,6 +1062,26 @@
     updateCheckinMapLink(index);
   }
 
+  function updateRegField(index, field, value) {
+    const act = appActivities[index];
+    if (!act) return;
+    act[field] = value;
+    markActivityChanges();
+    const previewEl = document.getElementById('reg-preview-' + index);
+    if (!previewEl) return;
+    const startNum = Number(act.regStartNum);
+    const endNum = Number(act.regEndNum);
+    if (!Number.isInteger(startNum) || startNum < 0 || !Number.isInteger(endNum) || endNum < startNum) {
+      previewEl.className = 'checkin-geo-status is-error';
+      previewEl.textContent = 'เลขเริ่มต้นและเลขสิ้นสุดต้องเป็นจำนวนเต็มและเลขสิ้นสุดต้องไม่น้อยกว่าเลขเริ่มต้น';
+      return;
+    }
+    const startCode = DE06.registration.formatCode(act, startNum);
+    const endCode = DE06.registration.formatCode(act, endNum);
+    previewEl.className = 'checkin-geo-status is-ok';
+    previewEl.textContent = 'ตัวอย่างหมายเลข: ' + startCode + ' - ' + endCode + ' · รวม ' + (endNum - startNum + 1) + ' ที่นั่ง';
+  }
+
   function parseCheckinLocationInput(index, rawValue, showUnparseableError) {
     const act = appActivities[index];
     if (!act) return;
@@ -1152,6 +1264,23 @@
       if (appActivities[index].checkinLateAfter === undefined) appActivities[index].checkinLateAfter = '';
       if (appActivities[index].checkinPlaceName === undefined) appActivities[index].checkinPlaceName = '';
     }
+    if (newType === 'registration') {
+      const a = appActivities[index];
+      if (a.regPrefix === undefined) a.regPrefix = '';
+      if (a.regStartNum === undefined || a.regStartNum === '') a.regStartNum = 1;
+      if (a.regEndNum === undefined || a.regEndNum === '') a.regEndNum = 100;
+      if (a.regPadDigits === undefined || a.regPadDigits === '') a.regPadDigits = 3;
+      if (a.regStart === undefined) a.regStart = '';
+      if (a.regEnd === undefined) a.regEnd = '';
+      if (a.regCheckinEnabled === undefined) a.regCheckinEnabled = false;
+      if (a.regCheckinStart === undefined) a.regCheckinStart = '';
+      if (a.regCheckinEnd === undefined) a.regCheckinEnd = '';
+      if (a.regCheckinRequireGeo === undefined) a.regCheckinRequireGeo = false;
+      if (a.checkinLat === undefined) a.checkinLat = '';
+      if (a.checkinLng === undefined) a.checkinLng = '';
+      if (a.checkinRadius === undefined || a.checkinRadius === '') a.checkinRadius = 100;
+      if (a.checkinPlaceName === undefined) a.checkinPlaceName = '';
+    }
     if (newType === 'booking') {
       appActivities[index].action = "goToSection('booking-section')";
     } else {
@@ -1208,6 +1337,25 @@
         checkinMaxAccuracy: 100,
         checkinStart: '',
         checkinLateAfter: '',
+        checkinPlaceName: ''
+      });
+    } else if (actType === 'registration') {
+      Object.assign(newAct, {
+        title: 'ลงทะเบียนกิจกรรม',
+        desc: 'ลงทะเบียนล่วงหน้าเพื่อรับหมายเลขและเช็คอินวันงาน',
+        regPrefix: '',
+        regStartNum: 1,
+        regEndNum: 100,
+        regPadDigits: 3,
+        regStart: '',
+        regEnd: '',
+        regCheckinEnabled: false,
+        regCheckinStart: '',
+        regCheckinEnd: '',
+        regCheckinRequireGeo: false,
+        checkinLat: '',
+        checkinLng: '',
+        checkinRadius: 100,
         checkinPlaceName: ''
       });
     } else if (actType === 'booking') {
@@ -1480,7 +1628,7 @@
     const resSelect = document.getElementById('responseActivitySelect');
     const curResVal = resSelect.value;
     const savedResponseActivities = appActivities.filter(act =>
-      ['poll', 'comment', 'form', 'product', 'checkin'].includes(act.type) && loadedActivityDocuments.has(act.id)
+      ['poll', 'comment', 'form', 'product', 'checkin', 'registration'].includes(act.type) && loadedActivityDocuments.has(act.id)
     );
     let selectHtml = '<option value="">-- กรุณาเลือกข้อมูลหรือกิจกรรม --</option>';
     selectHtml += `<optgroup label="ระบบหลัก">
@@ -1877,7 +2025,7 @@
         const subs = [];
         subSnap.forEach(doc => {
           const data = doc.data() || {};
-          if (data.formType === 'push_subscription') return;
+          if (data.formType === 'push_subscription' || data.formType === 'reg_counter') return;
           subs.push({ docId: doc.id, ...data });
         });
 
@@ -2166,6 +2314,121 @@
         `;
         DE06.paginate(document.getElementById('checkinCheckedContainer'));
         renderCheckinAbsentTable();
+      }
+      // 5. REGISTRATION RESPONSES
+      else if (activity.type === 'registration') {
+        const [subRes, studentsRes] = await Promise.allSettled([
+          DE06.allDocuments(db.collection('dynamic_submissions').where('activityId', '==', actId)),
+          DE06.allDocuments(db.collection('students'))
+        ]);
+        if (generation !== responsesGeneration || !isAdminAuthenticated || adminId !== currentAdminId || document.getElementById('responseActivitySelect').value !== actId) return;
+        if (subRes.status === 'rejected') throw subRes.reason;
+
+        const studentNameMap = {};
+        if (studentsRes.status === 'fulfilled' && studentsRes.value) {
+          studentsRes.value.forEach(doc => {
+            const d = doc.data() || {};
+            const sid = String(d.studentId || doc.id);
+            studentNameMap[sid] = String(d.name || d.studentName || '');
+            allStudentsMap[sid] = studentNameMap[sid];
+          });
+        }
+
+        const regList = [];
+        const seenStudents = new Set();
+        let counterNextNumber = null;
+        if (subRes.value) {
+          subRes.value.forEach(doc => {
+            const d = doc.data() || {};
+            if (d.formType === 'reg_counter') {
+              const n = Number(d.nextNumber);
+              if (Number.isFinite(n)) counterNextNumber = n;
+              return;
+            }
+            if (d.formType !== 'registration') return;
+            const sid = String(d.studentId || '');
+            if (!sid || seenStudents.has(sid)) return;
+            seenStudents.add(sid);
+            regList.push({
+              docId: doc.id,
+              ...d,
+              studentId: sid,
+              studentName: String(d.studentName || studentNameMap[sid] || ''),
+              regCode: String(d.regCode || DE06.registration.formatCode(activity, d.regNumber) || '')
+            });
+          });
+        }
+
+        regList.sort((a, b) => {
+          const numA = Number(a.regNumber);
+          const numB = Number(b.regNumber);
+          if (Number.isFinite(numA) && Number.isFinite(numB) && numA !== numB) return numA - numB;
+          return a.studentId.localeCompare(b.studentId);
+        });
+
+        const startNum = Number.isInteger(Number(activity.regStartNum)) && Number(activity.regStartNum) >= 0 ? Number(activity.regStartNum) : 1;
+        const endNum = Number.isInteger(Number(activity.regEndNum)) && Number(activity.regEndNum) >= startNum ? Number(activity.regEndNum) : (startNum + 99);
+        const totalSeats = endNum - startNum + 1;
+        const regCount = regList.length;
+        const checkedInCount = regList.filter(r => r.checkedIn).length;
+        const notCheckedInCount = regCount - checkedInCount;
+        const nextNum = Number.isFinite(counterNextNumber) ? Math.max(startNum, counterNextNumber) : (startNum + regCount);
+        const remainingSeats = Math.max(0, Math.min(totalSeats, endNum - nextNum + 1));
+
+        currentLoadedResponses = {
+          type: 'registration',
+          activityTitle: activity.title,
+          headers: ['เลขลงทะเบียน', 'รหัสนักศึกษา', 'ชื่อ', 'เวลาลงทะเบียน', 'สถานะเช็คอิน', 'เวลาเช็คอิน', 'วิธีเช็คอิน'],
+          data: regList.map(rec => [
+            rec.regCode,
+            rec.studentId,
+            rec.studentName || '',
+            rec.registeredAt || '',
+            rec.checkedIn ? 'เช็คอินแล้ว' : 'ยังไม่เช็คอิน',
+            rec.checkedIn ? (rec.checkedInAt || '') : '',
+            rec.checkedIn ? (rec.checkedInBy === 'admin' ? 'แอดมินเช็คอิน' : 'ตนเอง') : ''
+          ])
+        };
+
+        currentRegView = {
+          actId,
+          activityTitle: activity.title || 'ลงทะเบียน',
+          list: regList,
+          search: ''
+        };
+
+        content.innerHTML = `
+          <div class="export-actions-bar">
+            <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออกรายชื่อลงทะเบียนเป็น CSV</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="copyCurrentResponsesToClipboard()">คัดลอกไป Google Sheets</button>
+          </div>
+
+          <div class="checkin-summary-grid">
+            <div class="checkin-summary-card is-total">
+              <div class="checkin-summary-label">ลงทะเบียนแล้ว</div>
+              <div class="checkin-summary-value">${regCount} <span class="checkin-summary-unit">คน</span></div>
+            </div>
+            <div class="checkin-summary-card is-ontime">
+              <div class="checkin-summary-label">เช็คอินแล้ว</div>
+              <div class="checkin-summary-value">${checkedInCount} <span class="checkin-summary-unit">คน</span></div>
+            </div>
+            <div class="checkin-summary-card is-late">
+              <div class="checkin-summary-label">ยังไม่เช็คอิน</div>
+              <div class="checkin-summary-value">${notCheckedInCount} <span class="checkin-summary-unit">คน</span></div>
+            </div>
+            <div class="checkin-summary-card ${remainingSeats === 0 ? 'is-absent' : 'is-total'}">
+              <div class="checkin-summary-label">ที่นั่งคงเหลือ</div>
+              <div class="checkin-summary-value">${remainingSeats} <span class="checkin-summary-unit">/ ${totalSeats}</span></div>
+            </div>
+          </div>
+
+          <h4 class="checkin-section-heading">รายชื่อผู้ลงทะเบียน ${regCount} คน</h4>
+          <div class="checkin-search-row">
+            <input type="text" id="regSearchInput" aria-label="ค้นหาผู้ลงทะเบียนด้วยเลข รหัสนักศึกษา หรือชื่อ" placeholder="ค้นหาเลขลงทะเบียน รหัสนักศึกษา หรือชื่อ..." oninput="filterRegistrationList(this.value)">
+          </div>
+          <div id="regListContainer"></div>
+        `;
+        renderRegistrationTable();
       } else {
         content.innerHTML = `
           <div style="background:#f8fafc; padding:1.25rem; border-radius:0.75rem; text-align:center; color:var(--text-muted);">
@@ -2178,6 +2441,143 @@
       console.error(err);
       if (generation !== responsesGeneration || !isAdminAuthenticated) return;
       content.innerHTML = '<div class="msg-box msg-error">เกิดข้อผิดพลาดในการโหลดผล: ' + escapeHtml(err.message) + '</div>';
+    }
+  }
+
+  let currentRegView = { actId: '', activityTitle: '', list: [], search: '' };
+
+  function renderRegistrationTable() {
+    const container = document.getElementById('regListContainer');
+    if (!container) return;
+    const query = String(currentRegView.search || '').trim().toLowerCase();
+    const filtered = (currentRegView.list || []).filter(rec => {
+      if (!query) return true;
+      return String(rec.regCode || '').toLowerCase().includes(query)
+        || String(rec.studentId || '').toLowerCase().includes(query)
+        || String(rec.studentName || '').toLowerCase().includes(query);
+    });
+    const actId = currentRegView.actId;
+    const rowsHtml = filtered.length === 0
+      ? '<tr><td colspan="7" style="text-align:center; color:#64748b; padding:1.5rem;">' + (query ? 'ไม่พบข้อมูลที่ตรงกับคำค้นหา' : 'ยังไม่มีผู้ลงทะเบียน') + '</td></tr>'
+      : filtered.map(rec => {
+          const statusHtml = rec.checkedIn
+            ? '<span class="checkin-badge checkin-badge-ontime">เช็คอินแล้ว</span>'
+            : '<span class="checkin-badge checkin-badge-late">ยังไม่เช็คอิน</span>';
+          const methodHtml = !rec.checkedIn
+            ? '-'
+            : (rec.checkedInBy === 'admin'
+                ? '<span class="checkin-badge checkin-badge-manual">แอดมินเช็คอิน</span>'
+                : '<span class="checkin-badge checkin-badge-geo">ตนเอง' + (rec.checkinDistance != null ? ' · ' + escapeHtml(String(rec.checkinDistance)) + ' ม.' : '') + '</span>');
+          const ciTimeHtml = rec.checkedIn
+            ? `<div style="color:#64748b; white-space:nowrap;">${escapeHtml(rec.checkedInAt || '-')}</div><div style="margin-top:0.25rem;">${methodHtml}</div>`
+            : '-';
+          const toggleBtn = rec.checkedIn
+            ? `<button type="button" class="btn-warning btn-sm" onclick="adminRegCheckinToggle(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, false, ${DE06.arg(rec.studentName)})">ยกเลิกเช็คอิน</button>`
+            : `<button type="button" class="btn-success btn-sm" onclick="adminRegCheckinToggle(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, true, ${DE06.arg(rec.studentName)})">เช็คอิน</button>`;
+          const delBtn = `<button type="button" class="btn-danger btn-sm" onclick="adminRegDelete(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, ${DE06.arg(rec.studentName)})">ลบ</button>`;
+          return `
+            <tr>
+              <td><span class="checkin-badge checkin-badge-geo">${escapeHtml(rec.regCode || '-')}</span></td>
+              <td><b>${escapeHtml(rec.studentId)}</b></td>
+              <td>${escapeHtml(rec.studentName || '-')}</td>
+              <td style="color:#64748b; white-space:nowrap;">${escapeHtml(rec.registeredAt || '-')}</td>
+              <td>${statusHtml}</td>
+              <td>${ciTimeHtml}</td>
+              <td><div class="checkin-action-group">${toggleBtn}${delBtn}</div></td>
+            </tr>
+          `;
+        }).join('');
+
+    container.innerHTML = `
+      <div class="data-table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>เลขลงทะเบียน</th>
+              <th>รหัสนักศึกษา</th>
+              <th>ชื่อ</th>
+              <th>เวลาลงทะเบียน</th>
+              <th>สถานะเช็คอิน</th>
+              <th>เวลาเช็คอิน</th>
+              <th>จัดการ</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+    DE06.paginate(container);
+  }
+
+  function filterRegistrationList(val) {
+    currentRegView.search = val || '';
+    renderRegistrationTable();
+  }
+
+  async function adminRegCheckinToggle(...args) {
+    return runAdminWrite('adminRegCheckinToggle', perform_adminRegCheckinToggle, args, {
+      key: p => String(p[0] || '') + ':' + String(p[1] || ''),
+      invalidate: 'admin:responses:'
+    });
+  }
+  async function perform_adminRegCheckinToggle(actId, studentId, docId, checkIn, studentName) {
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    const targetDocId = docId || ('reg_' + actId + '_' + studentId);
+    if (!checkIn && !confirm('ยืนยันยกเลิกการเช็คอินของ ' + (studentName || studentId) + ' ใช่หรือไม่?')) return;
+    try {
+      const patch = checkIn
+        ? {
+            checkedIn: true,
+            checkedInAt: new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }),
+            checkedInBy: 'admin',
+            checkinLat: null,
+            checkinLng: null,
+            checkinDistance: null
+          }
+        : {
+            checkedIn: false,
+            checkedInAt: '',
+            checkedInBy: '',
+            checkinLat: null,
+            checkinLng: null,
+            checkinDistance: null
+          };
+      await db.collection('dynamic_submissions').doc(targetDocId).set(patch, { merge: true });
+      await recordAuditLog(
+        checkIn ? 'เช็คอินลงทะเบียนด้วยแอดมิน' : 'ยกเลิกเช็คอินลงทะเบียน',
+        (checkIn ? 'เช็คอิน ' : 'ยกเลิกเช็คอิน ') + studentId + (studentName ? ' ' + studentName : '') + ' กิจกรรม ' + (currentRegView.activityTitle || actId)
+      );
+      showGlobalToast(checkIn ? 'บันทึกการเช็คอินเรียบร้อย' : 'ยกเลิกการเช็คอินแล้ว', 'success');
+      DE06.invalidate('admin:responses:');
+      await displaySelectedActivityResponses();
+    } catch (err) {
+      console.error(err);
+      showGlobalToast('ไม่สามารถอัปเดตสถานะเช็คอินได้: ' + err.message, 'error');
+    }
+  }
+
+  async function adminRegDelete(...args) {
+    return runAdminWrite('adminRegDelete', perform_adminRegDelete, args, {
+      key: p => String(p[0] || '') + ':' + String(p[1] || ''),
+      invalidate: 'admin:responses:'
+    });
+  }
+  async function perform_adminRegDelete(actId, studentId, docId, studentName) {
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    if (!confirm('ยืนยันลบข้อมูลลงทะเบียนของ ' + (studentName || studentId) + ' ใช่หรือไม่?')) return;
+    try {
+      const targetDocId = docId || ('reg_' + actId + '_' + studentId);
+      await db.collection('dynamic_submissions').doc(targetDocId).delete();
+      await recordAuditLog(
+        'ลบข้อมูลลงทะเบียน',
+        'ลบการลงทะเบียนของ ' + studentId + (studentName ? ' ' + studentName : '') + ' กิจกรรม ' + (currentRegView.activityTitle || actId)
+      );
+      showGlobalToast('ลบข้อมูลลงทะเบียนเรียบร้อย', 'success');
+      DE06.invalidate('admin:responses:');
+      await displaySelectedActivityResponses();
+    } catch (err) {
+      console.error(err);
+      showGlobalToast('ไม่สามารถลบข้อมูลลงทะเบียนได้: ' + err.message, 'error');
     }
   }
 
@@ -3209,6 +3609,61 @@
           act.checkinMaxAccuracy = Math.round(maxAccuracy);
           act.checkinStart = startStr;
           act.checkinLateAfter = lateStr;
+          act.checkinPlaceName = String(act.checkinPlaceName || '').trim();
+        }
+        if (act.type === 'registration') {
+          const prefix = String(act.regPrefix || '').trim();
+          if (prefix.length > 16) throw new Error('คำนำหน้าเลขลงทะเบียนต้องไม่เกิน 16 ตัวอักษร สำหรับ ' + act.title);
+          const startNum = Number(act.regStartNum === '' || act.regStartNum == null ? 1 : act.regStartNum);
+          const endNum = Number(act.regEndNum === '' || act.regEndNum == null ? 100 : act.regEndNum);
+          if (!Number.isInteger(startNum) || startNum < 0 || startNum > 999999) throw new Error('เลขเริ่มต้นต้องเป็นจำนวนเต็ม 0-999999 สำหรับ ' + act.title);
+          if (!Number.isInteger(endNum) || endNum < startNum || endNum > 999999) throw new Error('เลขสิ้นสุดต้องไม่น้อยกว่าเลขเริ่มต้นและไม่เกิน 999999 สำหรับ ' + act.title);
+          if (endNum - startNum >= 100000) throw new Error('ช่วงเลขลงทะเบียนต้องไม่เกิน 100,000 ที่นั่ง สำหรับ ' + act.title);
+          const padDigits = act.regPadDigits === '' || act.regPadDigits == null ? 0 : Number(act.regPadDigits);
+          if (!Number.isInteger(padDigits) || padDigits < 0 || padDigits > 6) throw new Error('จำนวนหลักเลข 0 ต้องอยู่ระหว่าง 0-6 สำหรับ ' + act.title);
+
+          const regStartStr = String(act.regStart || '').trim();
+          const regEndStr = String(act.regEnd || '').trim();
+          const regStartMs = regStartStr ? DE06.geo.parseTime(regStartStr) : null;
+          const regEndMs = regEndStr ? DE06.geo.parseTime(regEndStr) : null;
+          if (regStartStr && regStartMs === null) throw new Error('เวลาเริ่มเปิดลงทะเบียนไม่ถูกต้องสำหรับ ' + act.title);
+          if (regEndStr && regEndMs === null) throw new Error('เวลาปิดรับลงทะเบียนไม่ถูกต้องสำหรับ ' + act.title);
+          if (regStartMs !== null && regEndMs !== null && regStartMs >= regEndMs) throw new Error('เวลาเริ่มเปิดลงทะเบียนต้องน้อยกว่าเวลาปิดรับลงทะเบียนสำหรับ ' + act.title);
+
+          const ciEnabled = !!act.regCheckinEnabled;
+          const ciStartStr = String(act.regCheckinStart || '').trim();
+          const ciEndStr = String(act.regCheckinEnd || '').trim();
+          const ciStartMs = ciStartStr ? DE06.geo.parseTime(ciStartStr) : null;
+          const ciEndMs = ciEndStr ? DE06.geo.parseTime(ciEndStr) : null;
+          if (ciEnabled) {
+            if (ciStartStr && ciStartMs === null) throw new Error('เวลาเริ่มเปิดเช็คอินไม่ถูกต้องสำหรับ ' + act.title);
+            if (ciEndStr && ciEndMs === null) throw new Error('เวลาปิดรับเช็คอินไม่ถูกต้องสำหรับ ' + act.title);
+            if (ciStartMs !== null && ciEndMs !== null && ciStartMs >= ciEndMs) throw new Error('เวลาเริ่มเปิดเช็คอินต้องน้อยกว่าเวลาปิดรับเช็คอินสำหรับ ' + act.title);
+          }
+
+          const ciGeo = !!act.regCheckinRequireGeo;
+          if (ciEnabled && ciGeo) {
+            const latStr = String(act.checkinLat ?? '').trim();
+            const lngStr = String(act.checkinLng ?? '').trim();
+            const lat = latStr === '' ? NaN : Number(latStr);
+            const lng = lngStr === '' ? NaN : Number(lngStr);
+            if (!DE06.geo || !DE06.geo.valid(lat, lng)) throw new Error('กรุณาระบุพิกัดสถานที่เช็คอินที่ถูกต้องสำหรับ ' + act.title);
+            const radius = Number(act.checkinRadius);
+            if (!Number.isFinite(radius) || radius < 20 || radius > 1000) throw new Error('รัศมีเช็คอินต้องอยู่ระหว่าง 20 ถึง 1000 เมตร สำหรับ ' + act.title);
+            act.checkinLat = Math.round(lat * 1e6) / 1e6;
+            act.checkinLng = Math.round(lng * 1e6) / 1e6;
+            act.checkinRadius = Math.round(radius);
+          }
+          act.regPrefix = prefix;
+          act.regStartNum = startNum;
+          act.regEndNum = endNum;
+          act.regPadDigits = padDigits;
+          act.regStart = regStartStr;
+          act.regEnd = regEndStr;
+          act.regCheckinEnabled = ciEnabled;
+          act.regCheckinStart = ciStartStr;
+          act.regCheckinEnd = ciEndStr;
+          act.regCheckinRequireGeo = ciGeo;
           act.checkinPlaceName = String(act.checkinPlaceName || '').trim();
         }
         const id = String(act.id || 'act-' + (index + 1));

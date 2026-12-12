@@ -123,7 +123,7 @@ module.exports = async function auditAdminFrontend(browser, base, init, original
     assert.equal(await admin.evaluate(() => {
       const opts = Array.from(document.getElementById('responseActivitySelect').options).filter(o => o.value);
       const hasBuiltins = opts.some(o => o.value === '__bookings__') && opts.some(o => o.value === '__inquiries__');
-      const allValid = opts.every(o => o.value === '__bookings__' || o.value === '__inquiries__' || ['poll', 'comment', 'form', 'product', 'checkin'].includes(appActivities.find(a => a.id === o.value).type));
+      const allValid = opts.every(o => o.value === '__bookings__' || o.value === '__inquiries__' || ['poll', 'comment', 'form', 'product', 'checkin', 'registration'].includes(appActivities.find(a => a.id === o.value).type));
       return hasBuiltins && allValid;
     }), true);
     // Phase 1: Verify 6 consolidated nav tabs (no standalone tab-bookings or tab-inquiries buttons)

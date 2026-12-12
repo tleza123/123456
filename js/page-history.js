@@ -73,11 +73,14 @@ function historySubmission(data, source) {
     body = '<p class="history-answer">' + historyText(data.message) + '</p>';
     var image = historyUrl(data.imageUrl);
     if (image) body += '<details><summary>รูปภาพที่แนบ</summary><img loading="lazy" decoding="async" src="' + escapeHtml(image) + '" alt="รูปภาพประกอบความคิดเห็น"></details>';
+  } else if (type === 'registration') {
+    body = '<p>หมายเลขลงทะเบียน: <b>' + historyText(data.regCode || String(data.regNumber || '-')) + '</b></p>' +
+      '<p>สถานะเช็คอิน: ' + (data.checkedIn ? 'เช็คอินแล้ว' + (data.checkedInAt ? ' · ' + historyText(data.checkedInAt) : '') : 'ยังไม่เช็คอิน') + '</p>';
   } else {
     var answers = data.formData && typeof data.formData === 'object' ? data.formData : {};
     body = Object.keys(answers).map(function(q) { return '<div class="history-answer"><p>' + historyText(q) + '</p><p>คำตอบ: ' + historyText(Array.isArray(answers[q]) ? answers[q].join(', ') : answers[q]) + '</p></div>'; }).join('') || '<p>ไม่มีรายละเอียดคำตอบที่บันทึกไว้</p>';
   }
-  return { type: type, title: ({ vote: 'โหวต', comment: 'แสดงความคิดเห็น', inquiry: 'ส่งคำสอบถาม', form: 'ตอบแบบสอบถาม', product_order: 'สั่งซื้อสินค้า' }[type] || 'ส่งข้อมูล') + ' · ' + title, time: historyDate(data.timestamp || data.createdAt || data.votedAt || data.submittedAt || data.formattedTime || data.createdAtStr), timeLabel: 'บันทึกเมื่อ', body: body };
+  return { type: type, title: ({ vote: 'โหวต', comment: 'แสดงความคิดเห็น', inquiry: 'ส่งคำสอบถาม', form: 'ตอบแบบสอบถาม', product_order: 'สั่งซื้อสินค้า', registration: 'ลงทะเบียน' }[type] || 'ส่งข้อมูล') + ' · ' + title, time: historyDate(data.timestamp || data.createdAt || data.votedAt || data.submittedAt || data.registeredAt || data.formattedTime || data.createdAtStr), timeLabel: 'บันทึกเมื่อ', body: body };
 }
 
 function renderUsageHistory() {
@@ -150,7 +153,7 @@ async function readUsageHistory() {
     function collect(doc) {
       var data = doc.data();
       if (data.studentId && data.studentId !== studentId) return;
-      if (data.formType === 'checkin' || data.formType === 'checkin_photo' || data.formType === 'checkin_device' || data.formType === 'push_subscription') return;
+      if (data.formType === 'checkin' || data.formType === 'checkin_photo' || data.formType === 'checkin_device' || data.formType === 'push_subscription' || data.formType === 'reg_counter') return;
       var row = source === 'bookings' || source === 'orders_shirts' ? historyBooking(data, source) : historySubmission(data, source);
       if (row.type === 'vote') {
         var key = data.activityId || doc.id;

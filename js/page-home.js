@@ -225,6 +225,7 @@ function renderHomeTasks() {
     product: 'สินค้า',
     link: 'ลิงก์',
     checkin: 'เช็คชื่อ',
+    registration: 'ลงทะเบียน',
     html: 'พิเศษ'
   };
 
@@ -240,6 +241,7 @@ function renderHomeTasks() {
                   task.type === 'form' ? 'เปิดแบบฟอร์ม →' :
                   task.type === 'inquiry' ? 'ส่งข้อความสอบถาม →' :
                   task.type === 'checkin' ? 'เช็คชื่อ →' :
+                  task.type === 'registration' ? 'ลงทะเบียน / เช็คอิน →' :
                   'เข้าสู่กิจกรรม →';
 
     var tag = typeTagNames[task.type] || 'กิจกรรม';

@@ -22,6 +22,9 @@ var checkinState = {};
 var checkinRequestGen = 0;
 var CHECKIN_LOCATION_TTL_MS = 120000;
 
+var regState = {};
+var regRequestGen = 0;
+
 // =============================================
 //  Global Server Time & Fail-Closed Helpers
 // =============================================
@@ -37,25 +40,21 @@ function isServerTimeSynced() {
 
 function isTimeGatedActivity(task) {
   if (!task) return false;
-  return task.type === 'checkin' || !!(
+  return task.type === 'checkin' || task.type === 'registration' || !!(
     String(task.checkinStart || '').trim() ||
     String(task.checkinLateAfter || '').trim() ||
-    String(task.endDate || '').trim()
+    String(task.endDate || '').trim() ||
+    String(task.regStart || '').trim() ||
+    String(task.regEnd || '').trim() ||
+    String(task.regCheckinStart || '').trim() ||
+    String(task.regCheckinEnd || '').trim()
   );
 }
 
 function isActivityOpenNow(task) {
   if (!task || task.active === false) return false;
   if (isTimeGatedActivity(task) && !isServerTimeSynced()) return false;
-  var nowMs = serverNowMs();
-  if (task.checkinStart) {
-    var startMs = DE06.geo.parseTime(task.checkinStart);
-    if (startMs !== null && nowMs < startMs) return false;
-  }
-  if (task.endDate) {
-    var endMs = DE06.geo.parseTime(task.endDate);
-    if (endMs !== null && nowMs >= endMs) return false;
-  }
+  if (typeof activityIsOpen === 'function') return activityIsOpen(task);
   return true;
 }
 
@@ -154,6 +153,8 @@ window.onDE06Logout = function() {
   commentImageBlobMap = {};
   checkinState = {};
   checkinRequestGen++;
+  regState = {};
+  regRequestGen++;
   formEngineState = {};
   formInitGen++;
 };
@@ -270,8 +271,8 @@ function renderActivityPage(task) {
     ? '<img src="' + DE06.image(task.imageUrl) + '"' + DE06.dimensions(task.imageWidth, task.imageHeight) + ' class="activity-cover-img" loading="lazy" decoding="async" onclick="openLightbox(' + DE06.arg(task.imageUrl) + ')" alt="ภาพกิจกรรม" role="button" tabindex="0">'
     : '';
 
-  // Fail-closed for non-checkin time-gated activities when server time is unavailable
-  if (task.type !== 'checkin' && isTimeGatedActivity(task) && !isServerTimeSynced()) {
+  // Fail-closed for non-checkin/non-registration time-gated activities when server time is unavailable
+  if (task.type !== 'checkin' && task.type !== 'registration' && isTimeGatedActivity(task) && !isServerTimeSynced()) {
     section.innerHTML = '<div style="max-width:34rem; margin:0 auto;">' +
       coverImgHtml +
       '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
@@ -282,8 +283,8 @@ function renderActivityPage(task) {
     return;
   }
 
-  // Closed check for non-checkin activities (check-in handles its own window + existing receipt display)
-  if (task.type !== 'checkin' && !isActivityOpenNow(task)) {
+  // Closed check for non-checkin/non-registration activities
+  if (task.type !== 'checkin' && task.type !== 'registration' && !isActivityOpenNow(task)) {
     section.innerHTML = '<div style="max-width:34rem; margin:0 auto;">' +
       coverImgHtml +
       '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
@@ -303,6 +304,8 @@ function renderActivityPage(task) {
     bodyHtml = renderProductOrder(task, coverImgHtml);
   } else if (task.type === 'checkin') {
     bodyHtml = renderCheckinSectionBody(task, coverImgHtml);
+  } else if (task.type === 'registration') {
+    bodyHtml = renderRegistrationSectionBody(task, coverImgHtml);
   } else if (task.type === 'poll') {
     bodyHtml = renderPollSectionBody(task, coverImgHtml);
   } else if (task.type === 'comment') {
@@ -343,6 +346,8 @@ function renderActivityPage(task) {
     initCommentSection(task, false);
   } else if (task.type === 'checkin') {
     initCheckinSection(task);
+  } else if (task.type === 'registration') {
+    initRegistrationSection(task);
   } else if (task.type === 'form') {
     initFormSection(task);
   } else if (task.type === 'product') {
@@ -2151,6 +2156,107 @@ function updateCheckinSubmitState(actId) {
   if (btn) btn.disabled = !(locValid && photoValid && !st.locating && !st.submitting);
 }
 
+function probeCurrentPosition(actId, task, st, opts) {
+  var identity = currentStudentId;
+  var statusEl = document.getElementById(opts.statusId);
+  var btn = document.getElementById(opts.btnId);
+  var submitMsg = document.getElementById(opts.msgId);
+  if (submitMsg) submitMsg.innerHTML = '';
+
+  if (!hasValidCheckinCoords(task)) {
+    st.location = null;
+    if (statusEl) statusEl.innerHTML = '<div class="checkin-status error">ยังไม่ได้ตั้งค่าพิกัดจุดเช็คชื่อ กรุณาติดต่อผู้ดูแลระบบ</div>';
+    if (opts.onUpdate) opts.onUpdate();
+    return;
+  }
+
+  if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
+    st.location = null;
+    if (statusEl) statusEl.innerHTML = '<div class="checkin-status error">เบราว์เซอร์นี้ไม่รองรับการระบุตำแหน่ง</div>';
+    if (opts.onUpdate) opts.onUpdate();
+    return;
+  }
+
+  st.locating = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = Icons.refresh + ' <span>กำลังตรวจสอบตำแหน่ง...</span>';
+  }
+  if (statusEl) statusEl.innerHTML = '<div class="checkin-status warn">กำลังค้นหาพิกัด GPS กรุณารอสักครู่</div>';
+  if (opts.onUpdate) opts.onUpdate();
+
+  var radius = Number(task.checkinRadius) || 100;
+  var targetLat = Number(String(task.checkinLat).trim());
+  var targetLng = Number(String(task.checkinLng).trim());
+
+  function finishBtn() {
+    st.locating = false;
+    var b = document.getElementById(opts.btnId);
+    if (b) {
+      b.disabled = false;
+      b.innerHTML = Icons.mapPin + ' <span>ตรวจสอบตำแหน่งอีกครั้ง</span>';
+    }
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    function(pos) {
+      if (identity !== currentStudentId) return;
+      finishBtn();
+      var el = document.getElementById(opts.statusId);
+      var coords = pos && pos.coords ? pos.coords : {};
+      var lat = Number(coords.latitude);
+      var lng = Number(coords.longitude);
+      var rawAcc = Number(coords.accuracy);
+
+      if (!DE06.geo.valid(lat, lng)) {
+        st.location = null;
+        if (el) el.innerHTML = '<div class="checkin-status error">พิกัดที่ได้รับไม่ถูกต้อง กรุณาลองตรวจสอบตำแหน่งอีกครั้ง</div>';
+        if (opts.onUpdate) opts.onUpdate();
+        return;
+      }
+
+      var rawDist = DE06.geo.distance(lat, lng, targetLat, targetLng);
+      if (!Number.isFinite(rawDist)) {
+        st.location = null;
+        if (el) el.innerHTML = '<div class="checkin-status error">ไม่สามารถคำนวณระยะห่างได้ กรุณาติดต่อผู้ดูแลระบบ</div>';
+        if (opts.onUpdate) opts.onUpdate();
+        return;
+      }
+
+      var distance = Math.round(rawDist * 10) / 10;
+      var accuracy = Number.isFinite(rawAcc) ? Math.round(rawAcc * 10) / 10 : null;
+      var meterHtml = renderCheckinMeterHtml(distance, radius);
+
+      if (rawDist > radius) {
+        st.location = null;
+        var outsideBy = Math.max(0.1, Math.round((rawDist - radius) * 10) / 10);
+        if (el) {
+          el.innerHTML = meterHtml + '<div class="checkin-status error">อยู่นอกพื้นที่เช็คชื่อ ห่างจากขอบเขต ' + escapeHtml(String(outsideBy)) + ' เมตร กรุณาเข้าใกล้จุดเช็คชื่อแล้วลองใหม่</div>';
+        }
+      } else {
+        st.location = { lat: lat, lng: lng, accuracy: accuracy, distance: distance, fetchedAt: serverNowMs() };
+        if (el) {
+          el.innerHTML = meterHtml + '<div class="checkin-status ok">' + Icons.check + ' อยู่ในพื้นที่เช็คชื่อแล้ว</div>';
+        }
+      }
+      if (opts.onUpdate) opts.onUpdate();
+    },
+    function(err) {
+      if (identity !== currentStudentId) return;
+      finishBtn();
+      st.location = null;
+      var el = document.getElementById(opts.statusId);
+      var msg = 'ตรวจสอบตำแหน่งไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+      if (err && err.code === 1) msg = 'ไม่ได้รับอนุญาตเข้าถึงตำแหน่ง กรุณาเปิดสิทธิ์ตำแหน่งในเบราว์เซอร์แล้วลองใหม่';
+      else if (err && err.code === 2) msg = 'ไม่สามารถหาตำแหน่งได้ในขณะนี้ กรุณาเปิดบริการตำแหน่งแล้วลองใหม่';
+      else if (err && err.code === 3) msg = 'หมดเวลาการค้นหาตำแหน่ง กรุณาลองตรวจสอบตำแหน่งอีกครั้ง';
+      if (el) el.innerHTML = '<div class="checkin-status error">' + escapeHtml(msg) + '</div>';
+      if (opts.onUpdate) opts.onUpdate();
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+  );
+}
+
 function locateForCheckin(actId) {
   var identity = currentStudentId;
   var task = (allTasks || []).find(function(t) { return t.id === actId; });
@@ -2170,114 +2276,12 @@ function locateForCheckin(actId) {
 
   var st = getOrCreateCheckinState(actId, identity);
   if (st.locating || st.submitting) return;
-
-  var statusEl = document.getElementById('checkin-loc-status-' + actId);
-  var btn = document.getElementById('checkin-loc-btn-' + actId);
-  var submitMsg = document.getElementById('checkin-submit-msg-' + actId);
-  if (submitMsg) submitMsg.innerHTML = '';
-
-  if (!hasValidCheckinCoords(task)) {
-    st.location = null;
-    if (statusEl) statusEl.innerHTML = '<div class="checkin-status error">ยังไม่ได้ตั้งค่าพิกัดจุดเช็คชื่อ กรุณาติดต่อผู้ดูแลระบบ</div>';
-    updateCheckinSubmitState(actId);
-    return;
-  }
-
-  if (!navigator.geolocation || typeof navigator.geolocation.getCurrentPosition !== 'function') {
-    st.location = null;
-    if (statusEl) statusEl.innerHTML = '<div class="checkin-status error">เบราว์เซอร์นี้ไม่รองรับการระบุตำแหน่ง</div>';
-    updateCheckinSubmitState(actId);
-    return;
-  }
-
-  st.locating = true;
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = Icons.refresh + ' <span>กำลังตรวจสอบตำแหน่ง...</span>';
-  }
-  if (statusEl) statusEl.innerHTML = '<div class="checkin-status warn">กำลังค้นหาพิกัด GPS กรุณารอสักครู่</div>';
-  updateCheckinSubmitState(actId);
-
-  var radius = Number(task.checkinRadius) || 100;
-  var targetLat = Number(String(task.checkinLat).trim());
-  var targetLng = Number(String(task.checkinLng).trim());
-
-  function finishBtn() {
-    st.locating = false;
-    var b = document.getElementById('checkin-loc-btn-' + actId);
-    if (b) {
-      b.disabled = false;
-      b.innerHTML = Icons.mapPin + ' <span>ตรวจสอบตำแหน่งอีกครั้ง</span>';
-    }
-  }
-
-  navigator.geolocation.getCurrentPosition(
-    function(pos) {
-      if (identity !== currentStudentId) return;
-      finishBtn();
-      var el = document.getElementById('checkin-loc-status-' + actId);
-      var coords = pos && pos.coords ? pos.coords : {};
-      var lat = Number(coords.latitude);
-      var lng = Number(coords.longitude);
-      var rawAcc = Number(coords.accuracy);
-
-      if (!DE06.geo.valid(lat, lng)) {
-        st.location = null;
-        if (el) el.innerHTML = '<div class="checkin-status error">พิกัดที่ได้รับไม่ถูกต้อง กรุณาลองตรวจสอบตำแหน่งอีกครั้ง</div>';
-        updateCheckinSubmitState(actId);
-        return;
-      }
-
-      var rawDist = DE06.geo.distance(lat, lng, targetLat, targetLng);
-      if (!Number.isFinite(rawDist)) {
-        st.location = null;
-        if (el) el.innerHTML = '<div class="checkin-status error">ไม่สามารถคำนวณระยะห่างได้ กรุณาติดต่อผู้ดูแลระบบ</div>';
-        updateCheckinSubmitState(actId);
-        return;
-      }
-
-      var distance = Math.round(rawDist * 10) / 10;
-      var accuracy = Number.isFinite(rawAcc) ? Math.round(rawAcc * 10) / 10 : null;
-      var meterHtml = renderCheckinMeterHtml(distance, radius);
-
-      if (rawDist > radius) {
-        st.location = null;
-        var outsideBy = Math.max(0.1, Math.round((rawDist - radius) * 10) / 10);
-        if (el) {
-          el.innerHTML = meterHtml + '<div class="checkin-status error">อยู่นอกพื้นที่เช็คชื่อ ห่างจากขอบเขต ' + escapeHtml(String(outsideBy)) + ' เมตร กรุณาเข้าใกล้จุดเช็คชื่อแล้วลองใหม่</div>';
-        }
-      } else {
-        st.location = {
-          lat: lat,
-          lng: lng,
-          accuracy: accuracy,
-          distance: distance,
-          fetchedAt: serverNowMs()
-        };
-        if (el) {
-          el.innerHTML = meterHtml + '<div class="checkin-status ok">' + Icons.check + ' อยู่ในพื้นที่เช็คชื่อแล้ว</div>';
-        }
-      }
-      updateCheckinSubmitState(actId);
-    },
-    function(err) {
-      if (identity !== currentStudentId) return;
-      finishBtn();
-      st.location = null;
-      var el = document.getElementById('checkin-loc-status-' + actId);
-      var msg = 'ตรวจสอบตำแหน่งไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
-      if (err && err.code === 1) {
-        msg = 'ไม่ได้รับอนุญาตเข้าถึงตำแหน่ง กรุณาเปิดสิทธิ์ตำแหน่งในเบราว์เซอร์แล้วลองใหม่';
-      } else if (err && err.code === 2) {
-        msg = 'ไม่สามารถหาตำแหน่งได้ในขณะนี้ กรุณาเปิดบริการตำแหน่งแล้วลองใหม่';
-      } else if (err && err.code === 3) {
-        msg = 'หมดเวลาการค้นหาตำแหน่ง กรุณาลองตรวจสอบตำแหน่งอีกครั้ง';
-      }
-      if (el) el.innerHTML = '<div class="checkin-status error">' + escapeHtml(msg) + '</div>';
-      updateCheckinSubmitState(actId);
-    },
-    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-  );
+  probeCurrentPosition(actId, task, st, {
+    statusId: 'checkin-loc-status-' + actId,
+    btnId: 'checkin-loc-btn-' + actId,
+    msgId: 'checkin-submit-msg-' + actId,
+    onUpdate: function() { updateCheckinSubmitState(actId); }
+  });
 }
 
 async function handleCheckinPhotoSelect(actId, input) {
@@ -2573,3 +2577,468 @@ document.addEventListener('keydown', function(event) {
     event.target.click();
   }
 });
+
+// =============================================
+//  Registration + Check-in Section
+// =============================================
+function getRegBounds(task) {
+  var startNum = Number(task && task.regStartNum);
+  var endNum = Number(task && task.regEndNum);
+  if (!Number.isInteger(startNum) || startNum < 0) startNum = 1;
+  if (!Number.isInteger(endNum) || endNum < startNum) endNum = startNum + 99;
+  return { startNum: startNum, endNum: endNum, total: endNum - startNum + 1 };
+}
+
+function getOrCreateRegState(actId, identity) {
+  var st = regState[actId];
+  if (!st || st.studentId !== identity) {
+    st = { studentId: identity, location: null, locating: false, submitting: false };
+    regState[actId] = st;
+  }
+  return st;
+}
+
+function renderRegistrationSectionBody(task, coverImgHtml) {
+  var bounds = getRegBounds(task);
+  var startCode = DE06.registration.formatCode(task, bounds.startNum);
+  var endCode = DE06.registration.formatCode(task, bounds.endNum);
+  var regOpenText = formatCheckinScheduleTime(task.regStart);
+  var regCloseText = formatCheckinScheduleTime(task.regEnd || task.endDate);
+  var ciOpenText = formatCheckinScheduleTime(task.regCheckinStart);
+  var ciCloseText = formatCheckinScheduleTime(task.regCheckinEnd);
+
+  var metaRows = [
+    '<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.ticket + ' ช่วงเลขลงทะเบียน</span><span class="checkin-meta-value">' + escapeHtml(startCode + ' - ' + endCode) + '</span></div>'
+  ];
+  if (regOpenText) metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.clock + ' เปิดลงทะเบียน</span><span class="checkin-meta-value">' + escapeHtml(regOpenText) + '</span></div>');
+  if (regCloseText) metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.calendar + ' ปิดลงทะเบียน</span><span class="checkin-meta-value">' + escapeHtml(regCloseText) + '</span></div>');
+  if (task.regCheckinEnabled) {
+    if (ciOpenText) metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.clock + ' เริ่มเช็คอิน</span><span class="checkin-meta-value">' + escapeHtml(ciOpenText) + '</span></div>');
+    if (ciCloseText) metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.calendar + ' ปิดเช็คอิน</span><span class="checkin-meta-value">' + escapeHtml(ciCloseText) + '</span></div>');
+    if (task.regCheckinRequireGeo && task.checkinPlaceName) {
+      metaRows.push('<div class="checkin-meta-row"><span class="checkin-meta-label">' + Icons.mapPin + ' สถานที่เช็คอิน</span><span class="checkin-meta-value">' + escapeHtml(stripEmojis(task.checkinPlaceName)) + '</span></div>');
+    }
+  }
+
+  return '<div class="responsive-two-col">' +
+    '<div>' +
+      coverImgHtml +
+      '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+      (task.desc ? '<p class="checkin-desc">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
+      '<div class="checkin-meta-card">' + metaRows.join('') + '</div>' +
+    '</div>' +
+    '<div>' +
+      '<div id="reg-box-' + escapeHtml(task.id) + '" class="checkin-box" aria-live="polite" aria-busy="true">' +
+        checkinSkeletonHtml() +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function retryInitRegistration(actId) {
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  if (task) initRegistrationSection(task);
+}
+
+async function initRegistrationSection(task) {
+  if (!task || !currentStudentId) return;
+  var identity = currentStudentId;
+  var gen = ++regRequestGen;
+  var box = document.getElementById('reg-box-' + task.id);
+  if (!box) return;
+
+  box.setAttribute('aria-busy', 'true');
+  box.innerHTML = checkinSkeletonHtml();
+
+  return DE06.request('student:reg:' + identity + ':' + task.id, async function() {
+    try {
+      if (typeof DE06 !== 'undefined' && DE06.time && typeof DE06.time.ready === 'function') {
+        await DE06.time.ready();
+      }
+      if (identity !== currentStudentId || gen !== regRequestGen) return;
+
+      box = document.getElementById('reg-box-' + task.id);
+      if (!box) return;
+
+      if (!isServerTimeSynced()) {
+        box.setAttribute('aria-busy', 'false');
+        box.innerHTML = serverTimeErrorHtml('retryInitRegistration(' + DE06.arg(task.id) + ')');
+        return;
+      }
+
+      var regId = 'reg_' + task.id + '_' + identity;
+      var cntId = 'reg_counter_' + task.id;
+      var snaps = await Promise.all([
+        db.collection('dynamic_submissions').doc(regId).get(),
+        db.collection('dynamic_submissions').doc(cntId).get()
+      ]);
+      if (identity !== currentStudentId || gen !== regRequestGen) return;
+
+      box = document.getElementById('reg-box-' + task.id);
+      if (!box) return;
+      box.setAttribute('aria-busy', 'false');
+
+      if (snaps[0] && snaps[0].exists) {
+        renderRegistrationPass(box, task, snaps[0].data() || {});
+        return;
+      }
+
+      var bounds = getRegBounds(task);
+      var cntData = snaps[1] && snaps[1].exists ? (snaps[1].data() || {}) : {};
+      var nextNum = Number.isFinite(Number(cntData.nextNumber)) ? Math.max(bounds.startNum, Number(cntData.nextNumber)) : bounds.startNum;
+      var remaining = Math.max(0, bounds.endNum - nextNum + 1);
+      var win = DE06.registration.regWindow(task, serverNowMs());
+
+      var seatRow = '<div class="reg-seat-row"><span>สิทธิ์คงเหลือ</span><span class="reg-seat-val">' +
+        (remaining > 0 ? ('เหลือ ' + remaining.toLocaleString('th-TH') + ' จาก ' + bounds.total.toLocaleString('th-TH') + ' ที่นั่ง') : 'ที่นั่งเต็มแล้ว') +
+      '</span></div>';
+
+      if (win === 'before') {
+        var openStr = formatCheckinScheduleTime(task.regStart);
+        box.innerHTML = seatRow + '<div class="checkin-status warn">' +
+          '<strong>ยังไม่ถึงเวลาเปิดรับลงทะเบียน</strong>' +
+          '<p>' + (openStr ? 'เปิดลงทะเบียนเวลา ' + escapeHtml(openStr) : 'กรุณารอจนถึงเวลาเปิดลงทะเบียน') + '</p>' +
+          '<button type="button" class="btn-secondary checkin-retry-btn" onclick="retryInitRegistration(' + DE06.arg(task.id) + ')">ตรวจสอบเวลาอีกครั้ง</button>' +
+        '</div>';
+        return;
+      }
+
+      if (win === 'closed') {
+        box.innerHTML = seatRow + '<div class="checkin-status error"><strong>ปิดรับลงทะเบียนแล้ว</strong><p>กิจกรรมนี้สิ้นสุดเวลาลงทะเบียนแล้ว</p></div>';
+        return;
+      }
+
+      if (remaining <= 0) {
+        box.innerHTML = seatRow + '<div class="checkin-status error"><strong>ที่นั่งเต็มแล้ว</strong><p>หมายเลขลงทะเบียนครบตามจำนวนที่กำหนดแล้ว</p></div>';
+        return;
+      }
+
+      var id = escapeHtml(task.id);
+      box.innerHTML = seatRow +
+        '<button type="button" id="btn-reg-submit-' + id + '" class="btn-success" style="margin-top:0;" onclick="submitRegistration(' + DE06.arg(task.id) + ')">' +
+          Icons.ticket + ' <span>ลงทะเบียนรับหมายเลข</span>' +
+        '</button>' +
+        '<div id="reg-msg-' + id + '" class="checkin-feedback" aria-live="polite"></div>';
+    } catch (err) {
+      if (identity !== currentStudentId || gen !== regRequestGen) return;
+      box = document.getElementById('reg-box-' + task.id);
+      if (!box) return;
+      box.setAttribute('aria-busy', 'false');
+      box.innerHTML = '<div class="checkin-status error">' +
+        '<strong>โหลดข้อมูลลงทะเบียนไม่สำเร็จ</strong>' +
+        '<p>กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง</p>' +
+        '<button type="button" class="btn-secondary checkin-retry-btn" onclick="retryInitRegistration(' + DE06.arg(task.id) + ')">ลองใหม่</button>' +
+      '</div>';
+    }
+  });
+}
+
+function renderRegistrationPass(box, task, rec) {
+  var id = escapeHtml(task.id);
+  var codeText = rec.regCode || DE06.registration.formatCode(task, rec.regNumber) || String(rec.regNumber || '-');
+  var passHtml =
+    '<div class="reg-pass-card">' +
+      '<div class="reg-pass-label">หมายเลขลงทะเบียนของคุณ</div>' +
+      '<div class="reg-code-display">' + escapeHtml(codeText) + '</div>' +
+      '<div class="checkin-confirmed-grid">' +
+        '<div class="checkin-confirmed-item"><span class="checkin-meta-label">ผู้ลงทะเบียน</span><span class="checkin-meta-value">' + escapeHtml(stripEmojis(rec.studentName || currentStudentName || '-')) + '</span></div>' +
+        '<div class="checkin-confirmed-item"><span class="checkin-meta-label">รหัสนักศึกษา</span><span class="checkin-meta-value">' + escapeHtml(rec.studentId || currentStudentId || '-') + '</span></div>' +
+        '<div class="checkin-confirmed-item"><span class="checkin-meta-label">เวลาลงทะเบียน</span><span class="checkin-meta-value">' + escapeHtml(rec.registeredAt || '-') + '</span></div>' +
+      '</div>' +
+    '</div>';
+
+  var checkinHtml = '';
+  if (task.regCheckinEnabled) {
+    if (rec.checkedIn) {
+      checkinHtml = '<div class="reg-checkin-box">' +
+        '<div class="checkin-status ok">' +
+          '<div class="checkin-confirmed-head">' +
+            '<span class="checkin-confirmed-title">' + Icons.check + ' เช็คอินเข้าร่วมงานแล้ว</span>' +
+            '<span class="checkin-badge-ontime">' + (rec.checkedInBy && rec.checkedInBy !== 'self' ? 'แอดมินเช็คอินให้' : 'เช็คอินแล้ว') + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="checkin-confirmed-grid" style="margin-top:0.5rem;">' +
+          '<div class="checkin-confirmed-item"><span class="checkin-meta-label">เวลาเช็คอิน</span><span class="checkin-meta-value">' + escapeHtml(rec.checkedInAt || '-') + '</span></div>' +
+        '</div>' +
+      '</div>';
+    } else {
+      var ciWin = DE06.registration.checkinWindow(task, serverNowMs());
+      if (ciWin === 'before') {
+        var ciOpenStr = formatCheckinScheduleTime(task.regCheckinStart);
+        checkinHtml = '<div class="reg-checkin-box"><div class="checkin-status warn">' +
+          '<strong>ยังไม่ถึงเวลาเปิดเช็คอิน</strong>' +
+          '<p>' + (ciOpenStr ? 'เปิดเช็คอินเวลา ' + escapeHtml(ciOpenStr) : 'กรุณารอจนถึงเวลาเปิดเช็คอิน') + '</p>' +
+          '<button type="button" class="btn-secondary checkin-retry-btn" onclick="retryInitRegistration(' + DE06.arg(task.id) + ')">ตรวจสอบเวลาอีกครั้ง</button>' +
+        '</div></div>';
+      } else if (ciWin === 'closed') {
+        checkinHtml = '<div class="reg-checkin-box"><div class="checkin-status error">' +
+          '<strong>หมดเวลาเช็คอินแล้ว</strong>' +
+          '<p>กิจกรรมนี้สิ้นสุดเวลาเปิดเช็คอินแล้ว</p>' +
+        '</div></div>';
+      } else if (ciWin === 'open') {
+        var st = getOrCreateRegState(task.id, currentStudentId);
+        var hasFreshLoc = !!(st.location && (serverNowMs() - st.location.fetchedAt <= CHECKIN_LOCATION_TTL_MS));
+        if (!hasFreshLoc) st.location = null;
+        var radius = Number(task.checkinRadius) || 100;
+        var geoPart = '';
+        if (task.regCheckinRequireGeo) {
+          var locHtml = hasFreshLoc
+            ? renderCheckinMeterHtml(st.location.distance, radius) + '<div class="checkin-status ok">' + Icons.check + ' อยู่ในพื้นที่เช็คชื่อแล้ว</div>'
+            : '';
+          geoPart =
+            '<button type="button" id="reg-loc-btn-' + id + '" class="checkin-action-btn" style="margin-bottom:0.5rem;" onclick="locateForRegistrationCheckin(' + DE06.arg(task.id) + ')">' +
+              Icons.mapPin + ' <span>' + (hasFreshLoc ? 'ตรวจสอบตำแหน่งอีกครั้ง' : 'ตรวจสอบตำแหน่ง') + '</span>' +
+            '</button>' +
+            '<div id="reg-loc-status-' + id + '" class="checkin-feedback" aria-live="polite">' + locHtml + '</div>';
+        }
+        var disableSubmit = task.regCheckinRequireGeo && !hasFreshLoc;
+        checkinHtml = '<div class="reg-checkin-box">' +
+          geoPart +
+          '<button type="button" id="btn-reg-checkin-' + id + '" class="btn-success" style="margin-top:0.25rem;" onclick="submitRegistrationCheckin(' + DE06.arg(task.id) + ')"' + (disableSubmit ? ' disabled' : '') + '>' +
+            Icons.check + ' <span>เช็คอินเข้าร่วมงาน</span>' +
+          '</button>' +
+          '<div id="reg-checkin-msg-' + id + '" class="checkin-feedback" aria-live="polite"></div>' +
+        '</div>';
+      }
+    }
+  }
+
+  box.innerHTML = passHtml + checkinHtml;
+}
+
+function updateRegCheckinSubmitState(actId) {
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  var btn = document.getElementById('btn-reg-checkin-' + actId);
+  var st = regState[actId];
+  if (!btn || !task) return;
+  var locValid = !task.regCheckinRequireGeo || !!(st && st.studentId === currentStudentId && st.location && (serverNowMs() - st.location.fetchedAt <= CHECKIN_LOCATION_TTL_MS));
+  btn.disabled = !(locValid && (!st || (!st.locating && !st.submitting)));
+}
+
+function locateForRegistrationCheckin(actId) {
+  var identity = currentStudentId;
+  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  if (!identity || !task) return;
+  if (!isServerTimeSynced()) {
+    var box = document.getElementById('reg-box-' + actId);
+    if (box) box.innerHTML = serverTimeErrorHtml('retryInitRegistration(' + DE06.arg(task.id) + ')');
+    return;
+  }
+  var st = getOrCreateRegState(actId, identity);
+  if (st.locating || st.submitting) return;
+  probeCurrentPosition(actId, task, st, {
+    statusId: 'reg-loc-status-' + actId,
+    btnId: 'reg-loc-btn-' + actId,
+    msgId: 'reg-checkin-msg-' + actId,
+    onUpdate: function() { updateRegCheckinSubmitState(actId); }
+  });
+}
+
+async function submitRegistration(actId) {
+  var identity = currentStudentId;
+  var studentName = currentStudentName;
+  if (!identity) return;
+
+  var msgEl = document.getElementById('reg-msg-' + actId);
+  if (!navigator.onLine) {
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์</div>';
+    return;
+  }
+
+  var lockKey = 'student:write:reg:' + identity + ':' + actId;
+  if (!DE06.lock(lockKey)) return;
+  var btn = document.getElementById('btn-reg-submit-' + actId);
+
+  try {
+    var task = (allTasks || []).find(function(t) { return t.id === actId; });
+    if (!task) return;
+    if (btn) { btn.disabled = true; btn.innerHTML = Icons.refresh + ' <span>กำลังลงทะเบียน...</span>'; }
+    if (msgEl) msgEl.innerHTML = '';
+
+    var timeOk = await ensureServerTimeForTask(task);
+    if (identity !== currentStudentId) return;
+    var box = document.getElementById('reg-box-' + actId);
+    if (!timeOk) {
+      if (box) box.innerHTML = serverTimeErrorHtml('retryInitRegistration(' + DE06.arg(task.id) + ')');
+      return;
+    }
+    if (DE06.registration.regWindow(task, serverNowMs()) !== 'open') {
+      initRegistrationSection(task);
+      return;
+    }
+
+    var bounds = getRegBounds(task);
+    var nowMs = serverNowMs();
+    var registeredAt = formatBangkokNow(nowMs);
+    var serverTs = firebase.firestore.FieldValue.serverTimestamp();
+    var regDocId = 'reg_' + actId + '_' + identity;
+    var cntDocId = 'reg_counter_' + actId;
+    var createdRecord = null;
+
+    await db.runTransaction(async function(tx) {
+      var regRef = db.collection('dynamic_submissions').doc(regDocId);
+      var cntRef = db.collection('dynamic_submissions').doc(cntDocId);
+      var snaps = await Promise.all([tx.get(regRef), tx.get(cntRef)]);
+      if (identity !== currentStudentId) throw new Error('identity');
+      if (snaps[0].exists) throw new Error('already_registered');
+      var cntData = snaps[1].exists ? (snaps[1].data() || {}) : {};
+      var assignedNum = Math.max(bounds.startNum, Number.isFinite(Number(cntData.nextNumber)) ? Number(cntData.nextNumber) : bounds.startNum);
+      if (assignedNum > bounds.endNum) throw new Error('full');
+      var regCode = DE06.registration.formatCode(task, assignedNum);
+      var nextCount = (Number.isFinite(Number(cntData.count)) ? Number(cntData.count) : 0) + 1;
+
+      createdRecord = {
+        activityId: actId,
+        activityTitle: task.title || '',
+        studentId: identity,
+        studentName: studentName || '',
+        formType: 'registration',
+        regNumber: assignedNum,
+        regCode: regCode,
+        registeredAt: registeredAt,
+        timestamp: serverTs,
+        checkedIn: false,
+        checkedInAt: '',
+        checkedInBy: '',
+        checkinLat: null,
+        checkinLng: null,
+        checkinDistance: null
+      };
+
+      tx.set(regRef, createdRecord);
+      tx.set(cntRef, {
+        activityId: actId,
+        formType: 'reg_counter',
+        nextNumber: assignedNum + 1,
+        count: nextCount,
+        updatedAt: serverTs
+      }, { merge: true });
+    });
+
+    if (identity !== currentStudentId || !createdRecord) return;
+    DE06.invalidate('student:reg:' + identity + ':' + actId);
+    syncRowToMasterSheet(
+      task,
+      createdRecord.regCode,
+      ['เลขลงทะเบียน', 'รหัสนักศึกษา', 'ชื่อ', 'เวลาลงทะเบียน', 'สถานะเช็คอิน', 'เวลาเช็คอิน', 'วิธีเช็คอิน'],
+      [createdRecord.regCode, identity, studentName || '', registeredAt, 'ยังไม่เช็คอิน', '', '']
+    );
+    box = document.getElementById('reg-box-' + actId);
+    if (box) renderRegistrationPass(box, task, createdRecord);
+  } catch (err) {
+    if (identity !== currentStudentId) return;
+    if (err && (err.message === 'already_registered' || err.message === 'full')) {
+      DE06.invalidate('student:reg:' + identity + ':' + actId);
+      var retryTask = (allTasks || []).find(function(t) { return t.id === actId; });
+      if (retryTask) initRegistrationSection(retryTask);
+      return;
+    }
+    if (err && err.message === 'identity') return;
+    var errEl = document.getElementById('reg-msg-' + actId);
+    if (errEl) errEl.innerHTML = '<div class="checkin-status error">ลงทะเบียนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง</div>';
+    btn = document.getElementById('btn-reg-submit-' + actId);
+    if (btn) { btn.disabled = false; btn.innerHTML = Icons.ticket + ' <span>ลงทะเบียนรับหมายเลข</span>'; }
+  } finally {
+    DE06.unlock(lockKey);
+  }
+}
+
+async function submitRegistrationCheckin(actId) {
+  var identity = currentStudentId;
+  if (!identity) return;
+
+  var msgEl = document.getElementById('reg-checkin-msg-' + actId);
+  if (!navigator.onLine) {
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์</div>';
+    return;
+  }
+
+  var lockKey = 'student:write:regcheckin:' + identity + ':' + actId;
+  if (!DE06.lock(lockKey)) return;
+  var st = getOrCreateRegState(actId, identity);
+  var btn = document.getElementById('btn-reg-checkin-' + actId);
+
+  try {
+    var task = (allTasks || []).find(function(t) { return t.id === actId; });
+    if (!task) return;
+    st.submitting = true;
+    if (btn) { btn.disabled = true; btn.innerHTML = Icons.refresh + ' <span>กำลังเช็คอิน...</span>'; }
+    if (msgEl) msgEl.innerHTML = '';
+
+    var timeOk = await ensureServerTimeForTask(task);
+    if (identity !== currentStudentId) return;
+    var box = document.getElementById('reg-box-' + actId);
+    if (!timeOk) {
+      if (box) box.innerHTML = serverTimeErrorHtml('retryInitRegistration(' + DE06.arg(task.id) + ')');
+      return;
+    }
+    if (DE06.registration.checkinWindow(task, serverNowMs()) !== 'open') {
+      initRegistrationSection(task);
+      return;
+    }
+
+    if (task.regCheckinRequireGeo && (!st.location || (serverNowMs() - st.location.fetchedAt > CHECKIN_LOCATION_TTL_MS))) {
+      st.location = null;
+      var locEl = document.getElementById('reg-loc-status-' + actId);
+      var expiredHtml = '<div class="checkin-status warn">ข้อมูลตำแหน่งหมดอายุเกิน 2 นาที กรุณากดตรวจสอบตำแหน่งใหม่</div>';
+      if (locEl) locEl.innerHTML = expiredHtml;
+      if (msgEl) msgEl.innerHTML = expiredHtml;
+      updateRegCheckinSubmitState(actId);
+      return;
+    }
+
+    var nowMs = serverNowMs();
+    var checkedInAt = formatBangkokNow(nowMs);
+    var regDocId = 'reg_' + actId + '_' + identity;
+    var updatedRecord = null;
+
+    await db.runTransaction(async function(tx) {
+      var regRef = db.collection('dynamic_submissions').doc(regDocId);
+      var snap = await tx.get(regRef);
+      if (identity !== currentStudentId) throw new Error('identity');
+      if (!snap.exists) throw new Error('not_registered');
+      var prev = snap.data() || {};
+      if (prev.checkedIn) throw new Error('already_checked_in');
+      var patch = {
+        checkedIn: true,
+        checkedInAt: checkedInAt,
+        checkedInBy: 'self',
+        checkinLat: task.regCheckinRequireGeo && st.location ? st.location.lat : null,
+        checkinLng: task.regCheckinRequireGeo && st.location ? st.location.lng : null,
+        checkinDistance: task.regCheckinRequireGeo && st.location ? st.location.distance : null
+      };
+      tx.set(regRef, patch, { merge: true });
+      updatedRecord = Object.assign({}, prev, patch);
+    });
+
+    if (identity !== currentStudentId || !updatedRecord) return;
+    delete regState[actId];
+    DE06.invalidate('student:reg:' + identity + ':' + actId);
+    syncRowToMasterSheet(
+      task,
+      updatedRecord.regCode || String(updatedRecord.regNumber || identity),
+      ['เลขลงทะเบียน', 'รหัสนักศึกษา', 'ชื่อ', 'เวลาลงทะเบียน', 'สถานะเช็คอิน', 'เวลาเช็คอิน', 'วิธีเช็คอิน'],
+      [updatedRecord.regCode || '', identity, updatedRecord.studentName || currentStudentName || '', updatedRecord.registeredAt || '', 'เช็คอินแล้ว', checkedInAt, 'ตนเอง']
+    );
+    box = document.getElementById('reg-box-' + actId);
+    if (box) renderRegistrationPass(box, task, updatedRecord);
+  } catch (err) {
+    if (identity !== currentStudentId) return;
+    st.submitting = false;
+    if (err && (err.message === 'already_checked_in' || err.message === 'not_registered')) {
+      DE06.invalidate('student:reg:' + identity + ':' + actId);
+      var retryTask = (allTasks || []).find(function(t) { return t.id === actId; });
+      if (retryTask) initRegistrationSection(retryTask);
+      return;
+    }
+    if (err && err.message === 'identity') return;
+    var errEl = document.getElementById('reg-checkin-msg-' + actId);
+    if (errEl) errEl.innerHTML = '<div class="checkin-status error">เช็คอินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง</div>';
+    btn = document.getElementById('btn-reg-checkin-' + actId);
+    if (btn) btn.innerHTML = Icons.check + ' <span>เช็คอินเข้าร่วมงาน</span>';
+    updateRegCheckinSubmitState(actId);
+  } finally {
+    st.submitting = false;
+    DE06.unlock(lockKey);
+  }
+}
