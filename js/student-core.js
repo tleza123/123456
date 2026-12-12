@@ -125,7 +125,14 @@ function activityIsOpen(task) {
 
 function openExternal(value, newTab) {
   var url = DE06.safeUrl(value);
-  if (url) window.open(url, newTab === false ? '_self' : '_blank', 'noopener');
+  if (!url) return;
+  try {
+    if (typeof location !== 'undefined' && new URL(url, location.href).origin === location.origin) {
+      location.assign(url);
+      return;
+    }
+  } catch (e) {}
+  window.open(url, newTab === false ? '_self' : '_blank', 'noopener');
 }
 
 function openLightbox(src) {
