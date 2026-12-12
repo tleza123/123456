@@ -8,7 +8,7 @@
   "measurements": [
     {
       "file": "index.html",
-      "coldLoadMs": 408,
+      "coldLoadMs": 413,
       "cls": 0,
       "lcp": 236,
       "longTasks": []
@@ -16,37 +16,37 @@
     {
       "file": "index.html",
       "navigationPairMaxMs": 0.19999998807907104,
-      "navigationPairMeanMs": 0.05
+      "navigationPairMeanMs": 0.06499999761581421
     },
     {
       "file": "index.html",
-      "slowNetworkLoadMs": 2161,
+      "slowNetworkLoadMs": 1532,
       "slowNetworkMetrics": {
-        "cls": 0.00013929117071805356,
-        "lcp": 1040,
+        "cls": 0.00687182194055355,
+        "lcp": 1220,
         "longTasks": []
       }
     },
     {
       "file": "index.html",
       "scrollFrameP95Ms": 7,
-      "scrollFrameMaxMs": 14.300000000000182,
-      "traceTaskMaxMs": 8.094,
-      "traceFunctionMaxMs": 0.665
+      "scrollFrameMaxMs": 7.100000000000136,
+      "traceTaskMaxMs": 7.017,
+      "traceFunctionMaxMs": 0.194
     },
     {
       "file": "index.html",
       "warm": {
-        "cls": 0,
-        "lcp": 80,
+        "cls": 0.00687182194055355,
+        "lcp": 52,
         "longTasks": []
       }
     },
     {
       "file": "admin.html",
-      "coldLoadMs": 405,
+      "coldLoadMs": 415,
       "cls": 0,
-      "lcp": 60,
+      "lcp": 72,
       "longTasks": []
     },
     {
@@ -55,29 +55,29 @@
     },
     {
       "file": "admin.html",
-      "navigationPairMaxMs": 0.29999998211860657,
-      "navigationPairMeanMs": 0.05000000149011612
+      "navigationPairMaxMs": 0.10000002384185791,
+      "navigationPairMeanMs": 0.025
     },
     {
       "file": "admin.html",
-      "slowNetworkLoadMs": 2837,
+      "slowNetworkLoadMs": 3394,
       "slowNetworkMetrics": {
-        "cls": 0.0009726539305277429,
-        "lcp": 904,
+        "cls": 0,
+        "lcp": 1116,
         "longTasks": []
       }
     },
     {
       "file": "admin.html",
-      "scrollFrameP95Ms": 7,
-      "scrollFrameMaxMs": 7.099999999999909,
-      "traceTaskMaxMs": 7.051,
-      "traceFunctionMaxMs": 0.938
+      "scrollFrameP95Ms": 7.099999999999909,
+      "scrollFrameMaxMs": 7.100000000000364,
+      "traceTaskMaxMs": 7.089,
+      "traceFunctionMaxMs": 0.599
     },
     {
       "file": "admin.html",
       "warm": {
-        "cls": 0.13931826467371491,
+        "cls": 0.08592781625956983,
         "lcp": 48,
         "longTasks": []
       }
@@ -88,11 +88,11 @@
       "adminFrontendAudit": "Seven activity types created in admin, saved, used in storefront; role handoff, revocation, student-only login and expanded responsive editors passed"
     },
     {
-      "rapidInteractionAudit": "300 storefront transitions and 90 admin transitions under pending reads; 30 repeated logins/submissions/response switches; logout race, completed-form retry and modal clicks passed"
+      "rapidInteractionAudit": "Multi-page storefront transitions, 90 admin transitions, 30 repeated logins/submissions/response switches, logout race, completed-form retry and modal clicks passed"
     },
     {
       "file": "index.html",
-      "dataIntegrity": "prices, duplicate submits, slip merge, account race, cache recovery, API acknowledgment passed"
+      "dataIntegrity": "multi-page prices, duplicate submits, slip merge, account race, cache recovery, poll/form, API acknowledgment passed"
     },
     {
       "file": "index.html",
