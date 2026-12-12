@@ -576,18 +576,23 @@
         <label style="color: var(--main-blue); margin-top: 0.375rem; font-weight: 600;">
           รูปแบบกิจกรรม
         </label>
-        <select onchange="changeActivityType(${index}, this.value)">
-          <option value="poll" ${currentType === 'poll' ? 'selected' : ''}>ระบบโหวต</option>
-          <option value="comment" ${currentType === 'comment' ? 'selected' : ''}>กระดานความคิดเห็น</option>
-          <option value="announcement" ${currentType === 'announcement' ? 'selected' : ''}>ประกาศและแจ้งเตือนงาน</option>
-          <option value="form" ${currentType === 'form' ? 'selected' : ''}>แบบสอบถาม</option>
-          <option value="product" ${currentType === 'product' ? 'selected' : ''}>การขายสินค้า</option>
-          <option value="checkin" ${currentType === 'checkin' ? 'selected' : ''}>เช็คชื่อในพื้นที่</option>
-          <option value="registration" ${currentType === 'registration' ? 'selected' : ''}>ลงทะเบียนและเช็คอิน</option>
-          ${currentType === 'booking' ? '<option value="booking" selected>จองเสื้อช็อปเดิม</option>' : ''}
-          <option value="link" ${currentType === 'link' ? 'selected' : ''}>ลิงก์ภายนอก</option>
-          <option value="html" ${currentType === 'html' ? 'selected' : ''}>กำหนดเองด้วยโค้ด HTML</option>
-        </select>
+        ${renderVisualSelect({
+          ariaLabel: 'รูปแบบกิจกรรม',
+          value: currentType,
+          onChangeAttr: `changeActivityType(${index}, this.value)`,
+          options: [
+            { value: 'poll', label: 'ระบบโหวต', preview: vpIcon('poll') },
+            { value: 'comment', label: 'กระดานความคิดเห็น', preview: vpIcon('comment') },
+            { value: 'announcement', label: 'ประกาศและแจ้งเตือนงาน', preview: vpIcon('announcement') },
+            { value: 'form', label: 'แบบสอบถาม', preview: vpIcon('form') },
+            { value: 'product', label: 'การขายสินค้า', preview: vpIcon('product') },
+            { value: 'checkin', label: 'เช็คชื่อในพื้นที่', preview: vpIcon('checkin') },
+            { value: 'registration', label: 'ลงทะเบียนและเช็คอิน', preview: vpIcon('registration') },
+            ...(currentType === 'booking' ? [{ value: 'booking', label: 'จองเสื้อช็อปเดิม', preview: vpIcon('product') }] : []),
+            { value: 'link', label: 'ลิงก์ภายนอก', preview: vpIcon('link') },
+            { value: 'html', label: 'กำหนดเองด้วยโค้ด HTML', preview: vpIcon('html') }
+          ]
+        })}
 
         <div id="type-config-${index}">
           ${renderTypeSpecificControls(act, index)}
@@ -714,14 +719,20 @@
             </div>
             <div>
               <label for="reg-pad-${index}">รูปแบบเติมเลข 0 ข้างหน้า</label>
-              <select id="reg-pad-${index}" aria-label="รูปแบบเติมเลข 0 ข้างหน้า" onchange="updateRegField(${index}, 'regPadDigits', Number(this.value))">
-                <option value="0" ${padDigits === 0 ? 'selected' : ''}>ไม่เติมเลข 0</option>
-                <option value="2" ${padDigits === 2 ? 'selected' : ''}>2 หลัก</option>
-                <option value="3" ${padDigits === 3 ? 'selected' : ''}>3 หลัก</option>
-                <option value="4" ${padDigits === 4 ? 'selected' : ''}>4 หลัก</option>
-                <option value="5" ${padDigits === 5 ? 'selected' : ''}>5 หลัก</option>
-                <option value="6" ${padDigits === 6 ? 'selected' : ''}>6 หลัก</option>
-              </select>
+              ${renderVisualSelect({
+                id: 'reg-pad-' + index,
+                ariaLabel: 'รูปแบบเติมเลข 0 ข้างหน้า',
+                value: String(padDigits),
+                onChangeAttr: `updateRegField(${index}, 'regPadDigits', Number(this.value))`,
+                options: [
+                  { value: '0', label: 'ไม่เติมเลข 0', preview: '1' },
+                  { value: '2', label: '2 หลัก', preview: '01' },
+                  { value: '3', label: '3 หลัก', preview: '001' },
+                  { value: '4', label: '4 หลัก', preview: '0001' },
+                  { value: '5', label: '5 หลัก', preview: '00001' },
+                  { value: '6', label: '6 หลัก', preview: '000001' }
+                ]
+              })}
             </div>
           </div>
 
@@ -941,19 +952,25 @@
                     </div>
                     <div style="flex:1;">
                       <label>ประเภทคำตอบ</label>
-                      <select onchange="appActivities[${index}].formQuestions[${qIdx}].type=this.value; onFormQuestionTypeChanged(${index}, ${qIdx})" style="margin-bottom:0.375rem;">
-                        <option value="text" ${qType === 'text' ? 'selected' : ''}>ข้อความสั้น</option>
-                        <option value="textarea" ${qType === 'textarea' ? 'selected' : ''}>ข้อความยาว</option>
-                        <option value="number" ${qType === 'number' ? 'selected' : ''}>ตัวเลข</option>
-                        <option value="radio" ${qType === 'radio' ? 'selected' : ''}>ตัวเลือกเดียว</option>
-                        <option value="checkbox" ${qType === 'checkbox' ? 'selected' : ''}>หลายตัวเลือก</option>
-                        <option value="select" ${qType === 'select' ? 'selected' : ''}>รายการเลือก</option>
-                        <option value="date" ${qType === 'date' ? 'selected' : ''}>วันที่</option>
-                        <option value="time" ${qType === 'time' ? 'selected' : ''}>เวลา</option>
-                        <option value="scale" ${qType === 'scale' ? 'selected' : ''}>สเกลคะแนน</option>
-                        <option value="image_upload" ${qType === 'image_upload' ? 'selected' : ''}>อัปโหลดรูปภาพ</option>
-                        <option value="section" ${qType === 'section' ? 'selected' : ''}>แบ่งส่วนหน้าใหม่</option>
-                      </select>
+                      ${renderVisualSelect({
+                        ariaLabel: 'ประเภทคำตอบ',
+                        wrapClass: 'vp-compact',
+                        value: qType,
+                        onChangeAttr: `appActivities[${index}].formQuestions[${qIdx}].type=this.value; onFormQuestionTypeChanged(${index}, ${qIdx})`,
+                        options: [
+                          { value: 'text', label: 'ข้อความสั้น', preview: vpIcon('q_text') },
+                          { value: 'textarea', label: 'ข้อความยาว', preview: vpIcon('q_textarea') },
+                          { value: 'number', label: 'ตัวเลข', preview: '123' },
+                          { value: 'radio', label: 'ตัวเลือกเดียว', preview: vpIcon('q_radio') },
+                          { value: 'checkbox', label: 'หลายตัวเลือก', preview: vpIcon('q_checkbox') },
+                          { value: 'select', label: 'รายการเลือก', preview: vpIcon('q_select') },
+                          { value: 'date', label: 'วันที่', preview: vpIcon('q_date') },
+                          { value: 'time', label: 'เวลา', preview: vpIcon('q_time') },
+                          { value: 'scale', label: 'สเกลคะแนน', preview: vpIcon('q_scale') },
+                          { value: 'image_upload', label: 'อัปโหลดรูปภาพ', preview: vpIcon('q_image') },
+                          { value: 'section', label: 'แบ่งส่วนหน้าใหม่', preview: vpIcon('q_section') }
+                        ]
+                      })}
                     </div>
                   </div>
 
@@ -1118,6 +1135,109 @@
     updateCheckinMapLink(index);
   }
 
+  function vpIcon(key) {
+    const icons = {
+      poll: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>',
+      comment: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+      announcement: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+      form: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+      product: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg>',
+      checkin: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+      registration: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v14"/></svg>',
+      link: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+      html: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+      q_text: '<svg viewBox="0 0 36 16" width="32" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="1" y="2" width="34" height="12" rx="3"/><path d="M5 10h14"/></svg>',
+      q_textarea: '<svg viewBox="0 0 36 18" width="32" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1" y="1" width="34" height="16" rx="3"/><path d="M5 6h22M5 10h26M5 14h16"/></svg>',
+      q_radio: '<svg viewBox="0 0 36 16" width="32" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="7" cy="8" r="5"/><circle cx="7" cy="8" r="2.2" fill="currentColor"/><circle cx="24" cy="8" r="5"/></svg>',
+      q_checkbox: '<svg viewBox="0 0 36 16" width="32" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="2" y="3" width="10" height="10" rx="2"/><path d="M4.5 8l2 2 3.5-4"/><rect x="19" y="3" width="10" height="10" rx="2"/></svg>',
+      q_select: '<svg viewBox="0 0 36 16" width="32" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="1" y="2" width="34" height="12" rx="3"/><path d="M6 8h14"/><path d="M26 6.5l3 3 3-3"/></svg>',
+      q_date: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+      q_time: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+      q_scale: '<svg viewBox="0 0 42 16" width="38" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 8h34"/><circle cx="6" cy="8" r="2.2" fill="currentColor"/><circle cx="16" cy="8" r="2.2" fill="#ffffff"/><circle cx="26" cy="8" r="2.2" fill="#ffffff"/><circle cx="36" cy="8" r="2.2" fill="#ffffff"/></svg>',
+      q_image: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',
+      q_section: '<svg viewBox="0 0 36 16" width="32" height="14" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M2 8h32" stroke-dasharray="4 3"/><path d="M8 3h20M8 13h14"/></svg>',
+      grp_random: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>',
+      grp_seq: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>',
+      grp_locked: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+      disp_both: DE06.registration.groupIcon({ shape: 'heart', color: '#dc2626' }, 14) + '<span>Ab</span>',
+      disp_icon: DE06.registration.groupIcon({ shape: 'heart', color: '#dc2626' }, 15),
+      disp_text: '<span>Ab</span>'
+    };
+    return icons[key] || '';
+  }
+
+  function renderVisualSelect({ id, ariaLabel, wrapClass, value, onChangeAttr, options }) {
+    const selected = options.find(o => String(o.value) === String(value)) || options[0] || { value: '', label: '', preview: '' };
+    const nativeOpts = options.map(o =>
+      `<option value="${escapeHtml(String(o.value))}" ${String(o.value) === String(selected.value) ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
+    ).join('');
+    const visualOpts = options.map(o => {
+      const isSel = String(o.value) === String(selected.value);
+      return `<button type="button" class="vp-opt${isSel ? ' is-selected' : ''}" role="option" aria-selected="${isSel ? 'true' : 'false'}" data-vp-val="${escapeHtml(String(o.value))}" onclick="pickVisualOption(this, ${DE06.arg(String(o.value))})"><span class="vp-label">${escapeHtml(o.label)}</span><span class="vp-preview">${o.preview}</span></button>`;
+    }).join('');
+    const caret = '<svg class="vp-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+    return `
+      <div class="vp-wrap${wrapClass ? ' ' + wrapClass : ''}">
+        <select class="vp-native" tabindex="-1" aria-hidden="true"${id ? ' id="' + escapeHtml(id) + '"' : ''}${ariaLabel ? ' aria-label="' + escapeHtml(ariaLabel) + '"' : ''} onchange="${onChangeAttr}">${nativeOpts}</select>
+        <button type="button" class="vp-trigger" aria-haspopup="listbox" aria-expanded="false"${ariaLabel ? ' aria-label="' + escapeHtml(ariaLabel) + '"' : ''} onclick="toggleVisualPicker(this)">
+          <span class="vp-label">${escapeHtml(selected.label)}</span>
+          <span class="vp-right"><span class="vp-preview">${selected.preview}</span>${caret}</span>
+        </button>
+        <div class="vp-menu" role="listbox">${visualOpts}</div>
+      </div>
+    `;
+  }
+
+  function closeAllVisualPickers(exceptWrap) {
+    document.querySelectorAll('.vp-wrap.is-open').forEach(wrap => {
+      if (wrap === exceptWrap) return;
+      wrap.classList.remove('is-open');
+      const trig = wrap.querySelector('.vp-trigger');
+      if (trig) trig.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function toggleVisualPicker(triggerBtn) {
+    const wrap = triggerBtn && triggerBtn.closest('.vp-wrap');
+    if (!wrap) return;
+    const willOpen = !wrap.classList.contains('is-open');
+    closeAllVisualPickers(wrap);
+    wrap.classList.toggle('is-open', willOpen);
+    triggerBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  }
+
+  function pickVisualOption(optBtn, val) {
+    const wrap = optBtn && optBtn.closest('.vp-wrap');
+    if (!wrap) return;
+    const select = wrap.querySelector('select.vp-native');
+    const trig = wrap.querySelector('.vp-trigger');
+    const optLabel = optBtn.querySelector('.vp-label');
+    const optPreview = optBtn.querySelector('.vp-preview');
+    if (trig && optLabel && optPreview) {
+      const tLabel = trig.querySelector('.vp-label');
+      const tPreview = trig.querySelector('.vp-preview');
+      if (tLabel) tLabel.textContent = optLabel.textContent;
+      if (tPreview) tPreview.innerHTML = optPreview.innerHTML;
+    }
+    wrap.querySelectorAll('.vp-opt').forEach(btn => {
+      const sel = btn === optBtn;
+      btn.classList.toggle('is-selected', sel);
+      btn.setAttribute('aria-selected', sel ? 'true' : 'false');
+    });
+    closeAllVisualPickers();
+    if (select) {
+      select.value = val;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.vp-wrap')) closeAllVisualPickers();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeAllVisualPickers();
+  });
+
   function renderRegGroupsEditor(act, index) {
     const groups = Array.isArray(act.regGroups) ? act.regGroups : [];
     const mode = ['random', 'sequential', 'locked'].includes(act.regGroupMode) ? act.regGroupMode : 'random';
@@ -1135,15 +1255,23 @@
       const safeColor = (g && /^#[0-9a-f]{6}$/i.test(g.color)) ? g.color : '#dc2626';
       const safeName = (g && g.name) || '';
       const lockedText = DE06.registration.parseLockedIds(g && g.lockedIds).join(', ');
-      const optsHtml = shapeOptions.map(([val, lbl]) =>
-        `<option value="${val}" ${safeShape === val ? 'selected' : ''}>${lbl}</option>`
-      ).join('');
+      const shapePicker = renderVisualSelect({
+        ariaLabel: 'สัญลักษณ์กลุ่มที่ ' + (gIdx + 1),
+        wrapClass: 'reg-group-shape',
+        value: safeShape,
+        onChangeAttr: `updateRegGroupField(${index}, ${gIdx}, 'shape', this.value)`,
+        options: shapeOptions.map(([val, lbl]) => ({
+          value: val,
+          label: lbl,
+          preview: DE06.registration.groupIcon({ shape: val, color: safeColor }, 16)
+        }))
+      });
       return `
         <div class="reg-group-card">
           <div class="reg-group-main">
             <span id="reg-group-icon-${index}-${gIdx}" class="reg-group-icon-preview">${DE06.registration.groupIcon({ shape: safeShape, color: safeColor }, 24)}</span>
             <input type="text" class="reg-group-name" aria-label="ชื่อกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeName)}" placeholder="${display === 'icon' ? 'ชื่ออ้างอิงหลังบ้าน ไม่แสดงให้นักศึกษา' : 'พิมพ์ข้อความหรือเลขกลุ่มที่จะแสดง'}" oninput="updateRegGroupField(${index}, ${gIdx}, 'name', this.value)">
-            <select class="reg-group-shape" aria-label="สัญลักษณ์กลุ่มที่ ${gIdx + 1}" onchange="updateRegGroupField(${index}, ${gIdx}, 'shape', this.value)">${optsHtml}</select>
+            ${shapePicker}
             <input type="color" class="reg-group-color" aria-label="สีกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeColor)}" oninput="updateRegGroupField(${index}, ${gIdx}, 'color', this.value)">
             <button type="button" class="btn-danger btn-sm" onclick="removeRegGroup(${index}, ${gIdx})" ${groups.length <= 1 ? 'disabled' : ''}>ลบ</button>
           </div>
@@ -1156,19 +1284,31 @@
         <div class="field-row">
           <div>
             <label for="reg-group-mode-${index}">รูปแบบการจับกลุ่ม</label>
-            <select id="reg-group-mode-${index}" aria-label="รูปแบบการจับกลุ่ม" onchange="appActivities[${index}].regGroupMode=this.value; markActivityChanges()">
-              <option value="random" ${mode === 'random' ? 'selected' : ''}>สุ่มกลุ่มแบบสมดุล</option>
-              <option value="sequential" ${mode === 'sequential' ? 'selected' : ''}>เรียงสลับกลุ่มตามลำดับ</option>
-              <option value="locked" ${mode === 'locked' ? 'selected' : ''}>ล็อกตามรหัสนักศึกษาเท่านั้น</option>
-            </select>
+            ${renderVisualSelect({
+              id: 'reg-group-mode-' + index,
+              ariaLabel: 'รูปแบบการจับกลุ่ม',
+              value: mode,
+              onChangeAttr: `appActivities[${index}].regGroupMode=this.value; markActivityChanges()`,
+              options: [
+                { value: 'random', label: 'สุ่มกลุ่มแบบสมดุล', preview: vpIcon('grp_random') },
+                { value: 'sequential', label: 'เรียงสลับกลุ่มตามลำดับ', preview: vpIcon('grp_seq') },
+                { value: 'locked', label: 'ล็อกตามรหัสนักศึกษาเท่านั้น', preview: vpIcon('grp_locked') }
+              ]
+            })}
           </div>
           <div>
             <label for="reg-group-display-${index}">การแสดงผลกลุ่มให้นักศึกษา</label>
-            <select id="reg-group-display-${index}" aria-label="การแสดงผลกลุ่มให้นักศึกษา" onchange="appActivities[${index}].regGroupDisplay=this.value; markActivityChanges(); document.getElementById('type-config-${index}').innerHTML=renderTypeSpecificControls(appActivities[${index}], ${index})">
-              <option value="both" ${display === 'both' ? 'selected' : ''}>แสดงสัญลักษณ์และข้อความ</option>
-              <option value="icon" ${display === 'icon' ? 'selected' : ''}>แสดงเฉพาะสัญลักษณ์</option>
-              <option value="text" ${display === 'text' ? 'selected' : ''}>แสดงเฉพาะข้อความ</option>
-            </select>
+            ${renderVisualSelect({
+              id: 'reg-group-display-' + index,
+              ariaLabel: 'การแสดงผลกลุ่มให้นักศึกษา',
+              value: display,
+              onChangeAttr: `appActivities[${index}].regGroupDisplay=this.value; markActivityChanges(); document.getElementById('type-config-${index}').innerHTML=renderTypeSpecificControls(appActivities[${index}], ${index})`,
+              options: [
+                { value: 'both', label: 'แสดงสัญลักษณ์และข้อความ', preview: vpIcon('disp_both') },
+                { value: 'icon', label: 'แสดงเฉพาะสัญลักษณ์', preview: vpIcon('disp_icon') },
+                { value: 'text', label: 'แสดงเฉพาะข้อความ', preview: vpIcon('disp_text') }
+              ]
+            })}
           </div>
         </div>
         ${rows}
@@ -1225,6 +1365,11 @@
     if (field === 'shape' || field === 'color') {
       const iconEl = document.getElementById('reg-group-icon-' + index + '-' + gIdx);
       if (iconEl) iconEl.innerHTML = DE06.registration.groupIcon(act.regGroups[gIdx], 24);
+      if (field === 'color' && iconEl) {
+        const card = iconEl.closest('.reg-group-card');
+        const safeColor = /^#[0-9a-f]{6}$/i.test(value) ? value : '#133e87';
+        if (card) card.querySelectorAll('.reg-group-shape svg').forEach(svg => svg.setAttribute('fill', safeColor));
+      }
     }
   }
 
