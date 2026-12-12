@@ -2944,6 +2944,13 @@ async function submitRegistration(actId) {
       if (assignedNum > bounds.endNum) throw new Error('full');
       var regCode = DE06.registration.formatCode(task, assignedNum);
       var nextCount = (Number.isFinite(Number(cntData.count)) ? Number(cntData.count) : 0) + 1;
+      var assignedGroupRes = DE06.registration.assignGroup(task, assignedNum, identity, cntData.groupCounts);
+      var assignedGroup = assignedGroupRes ? assignedGroupRes.group : null;
+      var nextGroupCounts = Object.assign({}, cntData.groupCounts || {});
+      if (assignedGroupRes) {
+        var gk = String(assignedGroupRes.index);
+        nextGroupCounts[gk] = (Number.isFinite(Number(nextGroupCounts[gk])) ? Number(nextGroupCounts[gk]) : 0) + 1;
+      }
 
       createdRecord = {
         activityId: actId,
@@ -2953,7 +2960,7 @@ async function submitRegistration(actId) {
         formType: 'registration',
         regNumber: assignedNum,
         regCode: regCode,
-        regGroup: DE06.registration.groupFor(task, assignedNum),
+        regGroup: assignedGroup,
         registeredAt: registeredAt,
         timestamp: serverTs,
         checkedIn: false,
@@ -2970,6 +2977,7 @@ async function submitRegistration(actId) {
         formType: 'reg_counter',
         nextNumber: assignedNum + 1,
         count: nextCount,
+        groupCounts: nextGroupCounts,
         updatedAt: serverTs
       }, { merge: true });
     });

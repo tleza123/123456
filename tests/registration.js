@@ -119,4 +119,40 @@ assert.strictEqual(registration.groupFor({ regGroupEnabled: false }, 10), null);
 const svgHtml = registration.groupIcon({ shape: 'heart', color: '#dc2626' }, 24);
 assert(svgHtml.includes('<svg') && svgHtml.includes('fill="#dc2626"') && svgHtml.includes('width="24"'));
 
+// 5. parseLockedIds() & assignGroup() (random balanced, sequential, locked override, locked-only)
+assert.deepEqual(registration.parseLockedIds(' 66000001, 66000002\n66000001 ; 66000003 '), ['66000001', '66000002', '66000003']);
+assert.deepEqual(registration.parseLockedIds(['66000001', ' 66000001 ', '']), ['66000001']);
+
+const randAct = {
+  regStartNum: 1,
+  regGroupEnabled: true,
+  regGroupMode: 'random',
+  regGroups: [
+    { name: 'หัวใจแดง', shape: 'heart', color: '#dc2626', lockedIds: ['66000099'] },
+    { name: 'หัวใจน้ำเงิน', shape: 'heart', color: '#2563eb', lockedIds: ['66000088'] }
+  ]
+};
+// Locked student overrides random mode
+const lockedPick = registration.assignGroup(randAct, 1, '66000088', { '0': 0, '1': 5 }, () => 0);
+assert.strictEqual(lockedPick.locked, true);
+assert.strictEqual(lockedPick.index, 1);
+assert.strictEqual(lockedPick.group.name, 'หัวใจน้ำเงิน');
+
+// Random mode balances toward least-filled group
+const balPick = registration.assignGroup(randAct, 2, '66000001', { '0': 2, '1': 1 }, () => 0);
+assert.strictEqual(balPick.locked, false);
+assert.strictEqual(balPick.index, 1);
+assert.strictEqual(balPick.group.name, 'หัวใจน้ำเงิน');
+
+// Tied counts use rng
+const tiePick0 = registration.assignGroup(randAct, 3, '66000002', { '0': 1, '1': 1 }, () => 0.1);
+const tiePick1 = registration.assignGroup(randAct, 3, '66000002', { '0': 1, '1': 1 }, () => 0.9);
+assert.strictEqual(tiePick0.index, 0);
+assert.strictEqual(tiePick1.index, 1);
+
+// Locked-only mode assigns null to unlocked students and locked group to locked students
+const lockedOnlyAct = { ...randAct, regGroupMode: 'locked' };
+assert.strictEqual(registration.assignGroup(lockedOnlyAct, 1, '66000001', {}), null);
+assert.strictEqual(registration.assignGroup(lockedOnlyAct, 1, '66000099', {}).group.name, 'หัวใจแดง');
+
 console.log('ALL REGISTRATION UNIT TESTS PASSED!');

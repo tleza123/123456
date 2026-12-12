@@ -1119,6 +1119,7 @@
 
   function renderRegGroupsEditor(act, index) {
     const groups = Array.isArray(act.regGroups) ? act.regGroups : [];
+    const mode = ['random', 'sequential', 'locked'].includes(act.regGroupMode) ? act.regGroupMode : 'random';
     const shapeOptions = [
       ['heart', 'หัวใจ'],
       ['star', 'ดาว'],
@@ -1131,21 +1132,31 @@
       const safeShape = (g && g.shape) || 'heart';
       const safeColor = (g && /^#[0-9a-f]{6}$/i.test(g.color)) ? g.color : '#dc2626';
       const safeName = (g && g.name) || '';
+      const lockedText = DE06.registration.parseLockedIds(g && g.lockedIds).join(', ');
       const optsHtml = shapeOptions.map(([val, lbl]) =>
         `<option value="${val}" ${safeShape === val ? 'selected' : ''}>${lbl}</option>`
       ).join('');
       return `
-        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem; padding:0.5rem; margin-top:0.5rem; background:#ffffff; border:1px solid #dce2e8; border-radius:0.5rem;">
-          <span id="reg-group-icon-${index}-${gIdx}" style="display:inline-flex; align-items:center; justify-content:center; width:2rem; height:2rem;">${DE06.registration.groupIcon({ shape: safeShape, color: safeColor }, 24)}</span>
-          <input type="text" aria-label="ชื่อกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeName)}" placeholder="ชื่อกลุ่ม เช่น สีแดง" style="flex:1 1 8rem; min-width:7rem; margin:0;" oninput="updateRegGroupField(${index}, ${gIdx}, 'name', this.value)">
-          <select aria-label="สัญลักษณ์กลุ่มที่ ${gIdx + 1}" style="flex:0 1 7.5rem; margin:0;" onchange="updateRegGroupField(${index}, ${gIdx}, 'shape', this.value)">${optsHtml}</select>
-          <input type="color" aria-label="สีกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeColor)}" style="width:2.75rem; height:2.75rem; padding:0.125rem; margin:0; cursor:pointer;" oninput="updateRegGroupField(${index}, ${gIdx}, 'color', this.value)">
-          <button type="button" class="btn-danger btn-sm" onclick="removeRegGroup(${index}, ${gIdx})" ${groups.length <= 1 ? 'disabled' : ''}>ลบ</button>
+        <div style="display:flex; flex-direction:column; gap:0.5rem; padding:0.625rem; margin-top:0.5rem; background:#ffffff; border:1px solid #dce2e8; border-radius:0.5rem;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem;">
+            <span id="reg-group-icon-${index}-${gIdx}" style="display:inline-flex; align-items:center; justify-content:center; width:2rem; height:2rem;">${DE06.registration.groupIcon({ shape: safeShape, color: safeColor }, 24)}</span>
+            <input type="text" aria-label="ชื่อกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeName)}" placeholder="ชื่อกลุ่ม เช่น สีแดง" style="flex:1 1 8rem; min-width:7rem; margin:0;" oninput="updateRegGroupField(${index}, ${gIdx}, 'name', this.value)">
+            <select aria-label="สัญลักษณ์กลุ่มที่ ${gIdx + 1}" style="flex:0 1 7.5rem; margin:0;" onchange="updateRegGroupField(${index}, ${gIdx}, 'shape', this.value)">${optsHtml}</select>
+            <input type="color" aria-label="สีกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeColor)}" style="width:2.75rem; height:2.75rem; padding:0.125rem; margin:0; cursor:pointer;" oninput="updateRegGroupField(${index}, ${gIdx}, 'color', this.value)">
+            <button type="button" class="btn-danger btn-sm" onclick="removeRegGroup(${index}, ${gIdx})" ${groups.length <= 1 ? 'disabled' : ''}>ลบ</button>
+          </div>
+          <input type="text" aria-label="รหัสนักศึกษาที่ล็อกเข้ากลุ่มที่ ${gIdx + 1}" value="${escapeHtml(lockedText)}" placeholder="ล็อกรหัสนักศึกษาเข้ากลุ่มนี้ คั่นด้วยจุลภาค เช่น 66000001, 66000002" style="margin:0; font-size:0.875rem;" oninput="updateRegGroupField(${index}, ${gIdx}, 'lockedIds', this.value)">
         </div>
       `;
     }).join('');
     return `
       <div style="margin-top:0.5rem;">
+        <label for="reg-group-mode-${index}">รูปแบบการจับกลุ่ม</label>
+        <select id="reg-group-mode-${index}" aria-label="รูปแบบการจับกลุ่ม" onchange="appActivities[${index}].regGroupMode=this.value; markActivityChanges()">
+          <option value="random" ${mode === 'random' ? 'selected' : ''}>สุ่มกลุ่มแบบสมดุล</option>
+          <option value="sequential" ${mode === 'sequential' ? 'selected' : ''}>เรียงสลับกลุ่มตามลำดับ</option>
+          <option value="locked" ${mode === 'locked' ? 'selected' : ''}>ล็อกตามรหัสนักศึกษาเท่านั้น</option>
+        </select>
         ${rows}
         <button type="button" class="btn-secondary btn-sm" style="margin-top:0.5rem;" onclick="addRegGroup(${index})">+ เพิ่มกลุ่ม</button>
       </div>
@@ -1156,11 +1167,14 @@
     const act = appActivities[index];
     if (!act) return;
     act.regGroupEnabled = !!enabled;
-    if (act.regGroupEnabled && (!Array.isArray(act.regGroups) || act.regGroups.length === 0)) {
-      act.regGroups = [
-        { name: 'กลุ่ม 1', shape: 'heart', color: '#dc2626' },
-        { name: 'กลุ่ม 2', shape: 'heart', color: '#2563eb' }
-      ];
+    if (act.regGroupEnabled) {
+      if (!['random', 'sequential', 'locked'].includes(act.regGroupMode)) act.regGroupMode = 'random';
+      if (!Array.isArray(act.regGroups) || act.regGroups.length === 0) {
+        act.regGroups = [
+          { name: 'กลุ่ม 1', shape: 'heart', color: '#dc2626', lockedIds: [] },
+          { name: 'กลุ่ม 2', shape: 'heart', color: '#2563eb', lockedIds: [] }
+        ];
+      }
     }
     markActivityChanges();
     const el = document.getElementById('type-config-' + index);
@@ -1173,7 +1187,7 @@
     if (!Array.isArray(act.regGroups)) act.regGroups = [];
     const palette = ['#dc2626', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#db2777', '#0891b2', '#ea580c'];
     const n = act.regGroups.length;
-    act.regGroups.push({ name: 'กลุ่ม ' + (n + 1), shape: 'heart', color: palette[n % palette.length] });
+    act.regGroups.push({ name: 'กลุ่ม ' + (n + 1), shape: 'heart', color: palette[n % palette.length], lockedIds: [] });
     markActivityChanges();
     const el = document.getElementById('type-config-' + index);
     if (el) el.innerHTML = renderTypeSpecificControls(act, index);
@@ -1410,6 +1424,7 @@
       if (a.regStart === undefined) a.regStart = '';
       if (a.regEnd === undefined) a.regEnd = '';
       if (a.regGroupEnabled === undefined) a.regGroupEnabled = false;
+      if (!['random', 'sequential', 'locked'].includes(a.regGroupMode)) a.regGroupMode = 'random';
       if (!Array.isArray(a.regGroups)) a.regGroups = [];
       if (a.regCheckinEnabled === undefined) a.regCheckinEnabled = false;
       if (a.regCheckinStart === undefined) a.regCheckinStart = '';
@@ -1489,6 +1504,7 @@
         regStart: '',
         regEnd: '',
         regGroupEnabled: false,
+        regGroupMode: 'random',
         regGroups: [],
         regCheckinEnabled: false,
         regCheckinStart: '',
@@ -2535,6 +2551,7 @@
         currentRegView = {
           actId,
           activityTitle: activity.title || 'ลงทะเบียน',
+          groups: DE06.registration.groups(activity).map(g => DE06.registration.sanitizeGroup(g)),
           list: regList,
           search: ''
         };
@@ -2586,7 +2603,7 @@
     }
   }
 
-  let currentRegView = { actId: '', activityTitle: '', list: [], search: '' };
+  let currentRegView = { actId: '', activityTitle: '', groups: [], list: [], search: '' };
 
   function renderRegistrationTable() {
     const container = document.getElementById('regListContainer');
@@ -2600,12 +2617,20 @@
         || String((rec.regGroup && rec.regGroup.name) || '').toLowerCase().includes(query);
     });
     const actId = currentRegView.actId;
+    const availGroups = Array.isArray(currentRegView.groups) ? currentRegView.groups : [];
     const rowsHtml = filtered.length === 0
       ? '<tr><td colspan="8" style="text-align:center; color:#64748b; padding:1.5rem;">' + (query ? 'ไม่พบข้อมูลที่ตรงกับคำค้นหา' : 'ยังไม่มีผู้ลงทะเบียน') + '</td></tr>'
       : filtered.map(rec => {
-          const groupCell = rec.regGroup && rec.regGroup.name
+          let groupCell = rec.regGroup && rec.regGroup.name
             ? `<span style="display:inline-flex; align-items:center; gap:0.375rem;">${DE06.registration.groupIcon(rec.regGroup, 18)}<span>${escapeHtml(rec.regGroup.name)}</span></span>`
             : '-';
+          if (availGroups.length > 0) {
+            const curName = rec.regGroup && rec.regGroup.name ? rec.regGroup.name : '';
+            const curIcon = rec.regGroup && rec.regGroup.name ? DE06.registration.groupIcon(rec.regGroup, 18) : '';
+            const opts = `<option value="" ${!curName ? 'selected' : ''}>ยังไม่ระบุกลุ่ม</option>` +
+              availGroups.map((g, gi) => `<option value="${gi}" ${curName === g.name ? 'selected' : ''}>${escapeHtml(g.name)}</option>`).join('');
+            groupCell = `<div style="display:inline-flex; align-items:center; gap:0.375rem;">${curIcon}<select aria-label="เปลี่ยนกลุ่มของ ${escapeHtml(rec.studentId)}" style="width:auto; min-width:6.5rem; margin:0; padding:0.25rem 0.5rem; min-height:2.75rem; font-size:0.875rem;" onchange="adminRegSetGroup(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, this.value, ${DE06.arg(rec.studentName)})">${opts}</select></div>`;
+          }
           const statusHtml = rec.checkedIn
             ? '<span class="checkin-badge checkin-badge-ontime">เช็คอินแล้ว</span>'
             : '<span class="checkin-badge checkin-badge-late">ยังไม่เช็คอิน</span>';
@@ -2660,6 +2685,33 @@
   function filterRegistrationList(val) {
     currentRegView.search = val || '';
     renderRegistrationTable();
+  }
+
+  async function adminRegSetGroup(...args) {
+    return runAdminWrite('adminRegSetGroup', perform_adminRegSetGroup, args, {
+      key: p => String(p[0] || '') + ':' + String(p[1] || ''),
+      invalidate: 'admin:responses:'
+    });
+  }
+  async function perform_adminRegSetGroup(actId, studentId, docId, groupIdxStr, studentName) {
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    const targetDocId = docId || ('reg_' + actId + '_' + studentId);
+    const groups = Array.isArray(currentRegView.groups) ? currentRegView.groups : [];
+    const idx = groupIdxStr === '' ? -1 : Number(groupIdxStr);
+    const nextGroup = idx >= 0 && groups[idx] ? DE06.registration.sanitizeGroup(groups[idx]) : null;
+    try {
+      await db.collection('dynamic_submissions').doc(targetDocId).set({ regGroup: nextGroup }, { merge: true });
+      await recordAuditLog(
+        'เปลี่ยนกลุ่มลงทะเบียน',
+        'กำหนดกลุ่ม ' + (nextGroup ? nextGroup.name : 'ไม่ระบุ') + ' ให้ ' + studentId + (studentName ? ' ' + studentName : '') + ' กิจกรรม ' + (currentRegView.activityTitle || actId)
+      );
+      showGlobalToast('อัปเดตกลุ่มเรียบร้อย', 'success');
+      DE06.invalidate('admin:responses:');
+      await displaySelectedActivityResponses();
+    } catch (err) {
+      console.error(err);
+      showGlobalToast('ไม่สามารถเปลี่ยนกลุ่มได้: ' + err.message, 'error');
+    }
   }
 
   async function adminRegCheckinToggle(...args) {
@@ -3803,16 +3855,27 @@
             act.checkinRadius = Math.round(radius);
           }
           const regGroupEnabled = !!act.regGroupEnabled;
+          const regGroupMode = ['random', 'sequential', 'locked'].includes(act.regGroupMode) ? act.regGroupMode : 'random';
           const cleanGroups = (Array.isArray(act.regGroups) ? act.regGroups : [])
             .map(g => ({
               name: String((g && g.name) || '').trim(),
               shape: (g && DE06.registration.shapes[g.shape]) ? g.shape : 'heart',
-              color: (g && /^#[0-9a-f]{6}$/i.test(g.color)) ? g.color : '#133e87'
+              color: (g && /^#[0-9a-f]{6}$/i.test(g.color)) ? g.color : '#133e87',
+              lockedIds: DE06.registration.parseLockedIds(g && g.lockedIds)
             }))
             .filter(g => g.name);
           if (regGroupEnabled && cleanGroups.length === 0) {
             throw new Error('กรุณากำหนดชื่อกลุ่มอย่างน้อย 1 กลุ่ม สำหรับ ' + act.title);
           }
+          const seenLockedIds = new Set();
+          cleanGroups.forEach(g => {
+            g.lockedIds.forEach(sid => {
+              if (seenLockedIds.has(sid)) {
+                throw new Error('รหัสนักศึกษา ' + sid + ' ถูกล็อกซ้ำมากกว่า 1 กลุ่ม สำหรับ ' + act.title);
+              }
+              seenLockedIds.add(sid);
+            });
+          });
 
           act.regPrefix = prefix;
           act.regStartNum = startNum;
@@ -3821,6 +3884,7 @@
           act.regStart = regStartStr;
           act.regEnd = regEndStr;
           act.regGroupEnabled = regGroupEnabled;
+          act.regGroupMode = regGroupMode;
           act.regGroups = cleanGroups;
           act.regCheckinEnabled = ciEnabled;
           act.regCheckinStart = ciStartStr;

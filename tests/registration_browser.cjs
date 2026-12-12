@@ -37,9 +37,10 @@ function createBaseFixture() {
         regStart: '2020-01-01T08:00',
         regEnd: '2099-12-31T23:59',
         regGroupEnabled: true,
+        regGroupMode: 'random',
         regGroups: [
-          { name: 'หัวใจแดง', shape: 'heart', color: '#dc2626' },
-          { name: 'หัวใจน้ำเงิน', shape: 'heart', color: '#2563eb' }
+          { name: 'หัวใจแดง', shape: 'heart', color: '#dc2626', lockedIds: ['66000001'] },
+          { name: 'หัวใจน้ำเงิน', shape: 'heart', color: '#2563eb', lockedIds: [] }
         ],
         regCheckinEnabled: true,
         regCheckinStart: '2020-01-01T08:00',
@@ -93,9 +94,10 @@ function createBaseFixture() {
         regStart: '2020-01-01T08:00',
         regEnd: '2099-12-31T23:59',
         regGroupEnabled: true,
+        regGroupMode: 'random',
         regGroups: [
-          { name: 'หัวใจแดง', shape: 'heart', color: '#dc2626' },
-          { name: 'หัวใจน้ำเงิน', shape: 'heart', color: '#2563eb' }
+          { name: 'หัวใจแดง', shape: 'heart', color: '#dc2626', lockedIds: ['66000001'] },
+          { name: 'หัวใจน้ำเงิน', shape: 'heart', color: '#2563eb', lockedIds: [] }
         ],
         regCheckinEnabled: true,
         regCheckinStart: '2020-01-01T08:00',
@@ -119,9 +121,10 @@ function createBaseFixture() {
         regStart: '2020-01-01T08:00',
         regEnd: '2099-12-31T23:59',
         regGroupEnabled: true,
+        regGroupMode: 'random',
         regGroups: [
-          { name: 'หัวใจแดง', shape: 'heart', color: '#dc2626' },
-          { name: 'หัวใจน้ำเงิน', shape: 'heart', color: '#2563eb' }
+          { name: 'หัวใจแดง', shape: 'heart', color: '#dc2626', lockedIds: ['66000001'] },
+          { name: 'หัวใจน้ำเงิน', shape: 'heart', color: '#2563eb', lockedIds: [] }
         ],
         regCheckinEnabled: true,
         regCheckinStart: '2099-01-01T08:00',
@@ -460,9 +463,22 @@ async function setupPage(browser, initPayload) {
     });
     assert(geoCheck.noWrites && geoCheck.msg.includes('พิกัด'), 'Expected geo error when regCheckinRequireGeo enabled without coords, got: ' + geoCheck.msg);
 
-    // Enter valid coords and verify live preview & save succeed
+    // Enter valid coords, enable groups, verify duplicate lock ID rejected, then save valid groups
     await regCard.locator('input[aria-label="ละติจูด"]').fill(String(TARGET_LAT));
     await regCard.locator('input[aria-label="ลองจิจูด"]').fill(String(TARGET_LNG));
+    await adminPage.locator('#reg-group-enabled-' + newIdx).check();
+    await regCard.locator('input[aria-label="รหัสนักศึกษาที่ล็อกเข้ากลุ่มที่ 1"]').fill('66000001');
+    await regCard.locator('input[aria-label="รหัสนักศึกษาที่ล็อกเข้ากลุ่มที่ 2"]').fill('66000001');
+    const dupLockCheck = await adminPage.evaluate(async () => {
+      const origErr = console.error;
+      console.error = () => {};
+      const writesBefore = mockWrites.length;
+      try { await saveAllChanges(); } finally { console.error = origErr; }
+      return { msg: document.getElementById('globalMsg').textContent || '', noWrites: mockWrites.length === writesBefore };
+    });
+    assert(dupLockCheck.noWrites && dupLockCheck.msg.includes('ล็อกซ้ำ'), 'Expected duplicate lock ID error, got: ' + dupLockCheck.msg);
+    await regCard.locator('input[aria-label="รหัสนักศึกษาที่ล็อกเข้ากลุ่มที่ 2"]').fill('66000002');
+    await adminPage.locator('#reg-group-mode-' + newIdx).selectOption('random');
     const previewText = await adminPage.locator('#reg-preview-' + newIdx).textContent();
     assert(previewText.includes('CAMP-050') && previewText.includes('CAMP-055') && previewText.includes('6 ที่นั่ง'), 'Unexpected preview: ' + previewText);
 
@@ -695,6 +711,14 @@ async function setupPage(browser, initPayload) {
     await adminRespPage.setViewportSize({ width: 390, height: 844 });
     assert.strictEqual(await adminRespPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Admin mobile overflow');
     await adminRespPage.setViewportSize({ width: 1280, height: 800 });
+
+    // Admin change group for Student 2 (DE-011) -> หัวใจแดง (index 0)
+    await adminRespPage.locator('#regListContainer tbody tr').nth(1).locator('select').selectOption('0');
+    await adminRespPage.waitForFunction(() =>
+      window.mockData.dynamic_submissions['reg_reg-main_66000002'] &&
+      window.mockData.dynamic_submissions['reg_reg-main_66000002'].regGroup &&
+      window.mockData.dynamic_submissions['reg_reg-main_66000002'].regGroup.name === 'หัวใจแดง'
+    );
 
     // Admin manual check-in for Student 2 (DE-011)
     await adminRespPage.locator('#regListContainer tbody tr').nth(1).locator('button:has-text("เช็คอิน")').click();

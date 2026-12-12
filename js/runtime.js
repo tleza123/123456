@@ -418,14 +418,53 @@
       if (!act || !act.regGroupEnabled || !Array.isArray(act.regGroups)) return [];
       return act.regGroups.filter(g => g && String(g.name || '').trim());
     },
+    parseLockedIds(val) {
+      const raw = Array.isArray(val) ? val : String(val || '').split(/[\s,;\n]+/);
+      return [...new Set(raw.map(x => String(x || '').trim()).filter(Boolean))];
+    },
+    sanitizeGroup(g) {
+      return {
+        name: String(g.name).trim(),
+        shape: registration.shapes[g.shape] ? g.shape : 'heart',
+        color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : '#133e87'
+      };
+    },
     groupFor(act, num) {
       const list = registration.groups(act);
       const start = Number(act && act.regStartNum);
       const n = Number(num);
       if (!list.length || !Number.isFinite(n)) return null;
       const idx = ((n - (Number.isInteger(start) ? start : 1)) % list.length + list.length) % list.length;
-      const g = list[idx];
-      return { name: String(g.name).trim(), shape: registration.shapes[g.shape] ? g.shape : 'heart', color: /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : '#133e87' };
+      return registration.sanitizeGroup(list[idx]);
+    },
+    assignGroup(act, num, studentId, groupCounts, rng) {
+      const list = registration.groups(act);
+      if (!list.length) return null;
+      const sid = String(studentId || '').trim();
+      if (sid) {
+        const lockedIdx = list.findIndex(g => registration.parseLockedIds(g.lockedIds).includes(sid));
+        if (lockedIdx >= 0) return { group: registration.sanitizeGroup(list[lockedIdx]), index: lockedIdx, locked: true };
+      }
+      const mode = act && act.regGroupMode ? String(act.regGroupMode) : 'sequential';
+      if (mode === 'locked') return null;
+      if (mode === 'random') {
+        const counts = list.map((_, i) => {
+          const c = groupCounts && groupCounts[String(i)];
+          return Number.isFinite(Number(c)) && Number(c) >= 0 ? Number(c) : 0;
+        });
+        const minCount = Math.min(...counts);
+        const candidates = [];
+        counts.forEach((c, i) => { if (c === minCount) candidates.push(i); });
+        const randVal = typeof rng === 'function' ? rng() : Math.random();
+        const safeRand = Number.isFinite(randVal) ? Math.max(0, Math.min(0.999999, randVal)) : 0;
+        const pick = candidates[Math.floor(safeRand * candidates.length)];
+        return { group: registration.sanitizeGroup(list[pick]), index: pick, locked: false };
+      }
+      const start = Number(act && act.regStartNum);
+      const n = Number(num);
+      if (!Number.isFinite(n)) return null;
+      const idx = ((n - (Number.isInteger(start) ? start : 1)) % list.length + list.length) % list.length;
+      return { group: registration.sanitizeGroup(list[idx]), index: idx, locked: false };
     },
     groupIcon(group, size = 20) {
       if (!group) return '';
