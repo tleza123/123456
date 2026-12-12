@@ -47,11 +47,15 @@
 
 <!-- Image Lightbox Modal -->
 <div id="lightboxOverlay" class="lightbox-overlay" onclick="closeLightbox()">
-  <img id="lightboxImage" class="lightbox-content" src="" alt="ภาพขยาย" loading="lazy" onclick="event.stopPropagation()">
+  <img id="lightboxImage" class="lightbox-content" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="ภาพขยาย" loading="lazy" onclick="event.stopPropagation()">
 </div>
 
 <div class="container" id="main-container">
   <div id="configuration-status" class="data-status" role="status" aria-live="polite"></div>
+
+  <div class="page-topbar">
+    <button type="button" class="btn-secondary page-back-btn" onclick="switchSection('home-section')">← กลับหน้าหลัก</button>
+  </div>
 
   <div id="activity-host" aria-live="polite" aria-busy="true">
     <div class="checkin-skeleton" aria-hidden="true">

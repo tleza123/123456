@@ -81,14 +81,13 @@ function historySubmission(data, source) {
       var gName = String(data.regGroup.name || '').trim();
       var gShowText = gDisp !== 'icon' && !!gName;
       if (gShowIcon || gShowText) {
-        groupLine = '<p>' +
+        groupLine = '<p class="history-group-row">' +
           (gShowIcon ? DE06.registration.groupIcon(data.regGroup, gShowText ? 16 : 22) : '') +
-          (gShowIcon && gShowText ? ' ' : '') +
-          (gShowText ? '<b>' + historyText(gName) + '</b>' : '') +
+          (gShowText ? '<span class="history-em">' + historyText(gName) + '</span>' : '') +
         '</p>';
       }
     }
-    body = '<p>หมายเลขลงทะเบียน: <b>' + historyText(data.regCode || String(data.regNumber || '-')) + '</b></p>' +
+    body = '<p>หมายเลขลงทะเบียน: <span class="history-em">' + historyText(data.regCode || String(data.regNumber || '-')) + '</span></p>' +
       groupLine +
       '<p>สถานะเช็คอิน: ' + (data.checkedIn ? 'เช็คอินแล้ว' + (data.checkedInAt ? ' · ' + historyText(data.checkedInAt) : '') : 'ยังไม่เช็คอิน') + '</p>';
   } else {

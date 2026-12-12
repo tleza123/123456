@@ -82,12 +82,6 @@ function invalidateUsageHistoryFlag() {
   if (typeof usageHistory !== 'undefined' && usageHistory) usageHistory.loadedAt = 0;
 }
 
-function bottomHomeNavHtml() {
-  return '<div class="nav-group" style="margin-top:1.75rem; max-width:25rem; margin-left:auto; margin-right:auto;">' +
-    '<button type="button" class="btn-secondary" onclick="switchSection(\'home-section\')" style="width:100%;">← กลับหน้าหลัก</button>' +
-  '</div>';
-}
-
 // =============================================
 //  Live Listener Lifecycle (Poll & Comment)
 // =============================================
@@ -209,7 +203,6 @@ function handleActivityConfigReady() {
         '<strong>ไม่พบกิจกรรมที่ต้องการ</strong>' +
         '<p>กิจกรรมนี้อาจถูกลบหรือยังไม่ได้เปิดใช้งาน</p>' +
       '</div>' +
-      bottomHomeNavHtml() +
     '</div>';
     return;
   }
@@ -277,7 +270,6 @@ function renderActivityPage(task) {
       coverImgHtml +
       '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
       serverTimeErrorHtml('retryServerTimeSync()') +
-      bottomHomeNavHtml() +
     '</div>';
     host.replaceChildren(section);
     return;
@@ -292,7 +284,6 @@ function renderActivityPage(task) {
         '<strong>กิจกรรมนี้ปิดรับแล้ว</strong>' +
         '<p>กิจกรรมนี้ไม่ได้เปิดให้ดำเนินการในขณะนี้</p>' +
       '</div>' +
-      bottomHomeNavHtml() +
     '</div>';
     host.replaceChildren(section);
     return;
@@ -324,7 +315,7 @@ function renderActivityPage(task) {
     bodyHtml = renderAnnouncementSectionBody(task, coverImgHtml);
   }
 
-  section.innerHTML = bodyHtml + bottomHomeNavHtml();
+  section.innerHTML = bodyHtml;
   host.replaceChildren(section);
 
   if (task.type !== 'product' && task.type !== 'checkin' && task.type !== 'poll' && task.type !== 'comment' && task.type !== 'announcement' && task.type !== 'form' && task.type !== 'link' && task.htmlCode && task.htmlCode.trim() !== '') {
@@ -372,7 +363,7 @@ function renderPollSectionBody(task, coverImgHtml) {
           '<span style="font-size:0.9375rem; font-weight:600; color:var(--main-blue); display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.poll + ' ตัวเลือกโหวต</span>' +
           '<div style="display:flex; align-items:center; gap:0.5rem;">' +
             '<span id="poll-total-' + id + '" style="font-size:0.8125rem; color:var(--text-muted); font-weight:400;">กำลังโหลด...</span>' +
-            '<button type="button" class="btn-secondary" style="width:auto; padding:0.375rem 0.75rem; font-size:0.75rem; margin:0; display:inline-flex; align-items:center; gap:0.25rem;" onclick="refreshPoll(' + DE06.arg(task.id) + ')">' + Icons.refresh + ' อัปเดตผล</button>' +
+            '<button type="button" class="btn-secondary" style="width:auto; padding:0.5rem 0.875rem; font-size:0.8125rem; margin:0;" onclick="refreshPoll(' + DE06.arg(task.id) + ')">' + Icons.refresh + ' อัปเดตผล</button>' +
           '</div>' +
         '</div>' +
         '<div id="poll-options-container-' + id + '"></div>' +
@@ -412,7 +403,7 @@ function renderCommentSectionBody(task, coverImgHtml) {
           '<span id="comment-img-label-' + id + '" style="font-size:0.75rem; color:var(--text-muted);"></span>' +
         '</div>' +
         '<div id="comment-img-preview-box-' + id + '" class="img-attach-preview-box">' +
-          '<img id="comment-img-preview-' + id + '" class="img-attach-preview-thumb" src="" alt="ตัวอย่างรูปแนบ">' +
+          '<img id="comment-img-preview-' + id + '" class="img-attach-preview-thumb" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="ตัวอย่างรูปแนบ">' +
           '<span style="font-size:0.8125rem; color:#334155; flex:1;">แนบรูปภาพพร้อมส่ง</span>' +
           '<button type="button" class="comment-del-btn" onclick="clearCommentImage(' + DE06.arg(task.id) + ')"><span style="display:inline-flex; align-items:center; gap:0.125rem;">' + Icons.x + ' ยกเลิกรูป</span></button>' +
         '</div>' +
@@ -427,7 +418,7 @@ function renderCommentSectionBody(task, coverImgHtml) {
         '<h3 style="margin:0; font-size:1rem; font-weight:600; color:var(--main-blue);">ข้อความทั้งหมด</h3>' +
         '<div style="display:flex; align-items:center; gap:0.5rem;">' +
           '<span id="comment-count-' + id + '" style="font-size:0.8125rem; color:var(--text-muted);">0 ความคิดเห็น</span>' +
-          '<button type="button" class="btn-secondary" style="width:auto; padding:0.375rem 0.75rem; font-size:0.75rem; margin:0; display:inline-flex; align-items:center; gap:0.25rem;" onclick="refreshComments(' + DE06.arg(task.id) + ')">' + Icons.refresh + ' รีเฟรช</button>' +
+          '<button type="button" class="btn-secondary" style="width:auto; padding:0.5rem 0.875rem; font-size:0.8125rem; margin:0;" onclick="refreshComments(' + DE06.arg(task.id) + ')">' + Icons.refresh + ' รีเฟรช</button>' +
         '</div>' +
       '</div>' +
       '<div id="comment-list-' + id + '" style="max-height:37.5rem; overflow-y:auto; padding-right:0.25rem;"></div>' +
@@ -1147,7 +1138,7 @@ function renderFormQuestionHtml(actId, q, displayNum, st) {
       '<input type="file" id="form-file-' + escapeHtml(actId) + '-' + qid + '" class="checkin-file-input" accept="image/*" onchange="handleFormImageSelect(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this)">' +
       '<div id="form-img-msg-' + escapeHtml(actId) + '-' + qid + '" class="checkin-feedback" aria-live="polite">' + (hasImg ? '<div class="checkin-status ok">' + Icons.check + ' แนบรูปภาพเรียบร้อยแล้ว</div>' : '') + '</div>' +
       '<div id="form-img-preview-box-' + escapeHtml(actId) + '-' + qid + '" class="checkin-photo-preview" style="display:' + (hasImg ? 'block' : 'none') + ';">' +
-        '<img id="form-img-preview-' + escapeHtml(actId) + '-' + qid + '" src="' + (hasImg ? DE06.image(val) : '') + '" alt="ตัวอย่างภาพที่แนบ" role="button" tabindex="0" onclick="openFormImageLightbox(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ')">' +
+        '<img id="form-img-preview-' + escapeHtml(actId) + '-' + qid + '" src="' + (hasImg ? DE06.image(val) : 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7') + '" alt="ตัวอย่างภาพที่แนบ" role="button" tabindex="0" onclick="openFormImageLightbox(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ')">' +
         '<button type="button" class="btn-secondary checkin-clear-photo-btn" onclick="clearFormImage(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ')">ลบรูปและเลือกใหม่</button>' +
       '</div>' +
     '</div>';
@@ -1700,7 +1691,7 @@ function renderProductOrder(task, cover) {
       '<p style="font-weight:600; color:var(--main-blue);">ราคา ' + escapeHtml(String(displayPrice)) + ' บาท</p>' +
       (task.productDetails ? '<p style="white-space:pre-wrap; line-height:1.65;">' + escapeHtml(stripEmojis(task.productDetails)) + '</p>' : '') +
     '</div>' +
-    '<form id="product-order-' + escapeHtml(task.id) + '" onsubmit="event.preventDefault(); submitProductOrder(' + DE06.arg(task.id) + ')" style="background:#ffffff; border:1px solid #dce2e8; border-radius:0.75rem; padding:1.25rem; text-align:left;">' +
+    '<form id="product-order-' + escapeHtml(task.id) + '" class="product-order-card" onsubmit="event.preventDefault(); submitProductOrder(' + DE06.arg(task.id) + ')">' +
       fields +
       '<label hidden>รายละเอียดไซส์พิเศษ<input name="customSize" maxlength="200"></label>' +
       '<label>จำนวน<input name="quantity" type="number" min="1" max="' + (Number(task.maxQuantity) || 99) + '" step="1" value="1" required oninput="updateProductTotal(' + DE06.arg(task.id) + ')"></label>' +

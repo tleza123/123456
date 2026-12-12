@@ -278,7 +278,7 @@ function renderHomeTasks() {
     return '<div class="task-card">' +
       '<div>' +
         '<div class="task-title">' +
-          '<span style="display:flex; align-items:center; gap:0.375rem;">' + getTaskIcon(task.type) + ' ' + escapeHtml(stripEmojis(task.title)) + '</span>' +
+          '<span class="task-card-title-group">' + getTaskIcon(task.type) + '<span>' + escapeHtml(stripEmojis(task.title)) + '</span></span>' +
           '<span class="task-type-tag">' + tag + '</span>' +
         '</div>' +
         '<div class="task-desc">' + escapeHtml(stripEmojis(task.desc || '')) + '</div>' +

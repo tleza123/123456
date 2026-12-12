@@ -45,7 +45,7 @@
   <div class="dashboard-header">
     <h1>DE 06 Admin Dashboard</h1>
     <p>ระบบจัดการหลังบ้านและกิจกรรมนักศึกษา สาขาวิชาผู้ประกอบการดิจิทัล รุ่น 06</p>
-    <div class="header-actions" style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+    <div class="header-actions">
       <span id="currentAdminBadge" style="display:none; padding:0.3125rem 0.75rem; border-radius:1.25rem; font-size:0.75rem; font-weight:600;"></span>
       <a href="index.html" target="_blank" rel="noopener noreferrer" class="btn-site-link">ไปที่หน้าเว็บนักศึกษา</a>
       <button id="headerLogoutBtn" onclick="logoutAdmin()" class="btn-site-link" style="display:none; cursor:pointer; background:rgba(239, 68, 68, 0.2); border-color:rgba(239, 68, 68, 0.4); color:#fca5a5;">ออกจากระบบ Admin</button>
@@ -107,7 +107,7 @@
           เมื่อเปิดใช้งาน แถบแจ้งเตือนนี้จะปรากฏเด่นชัดอยู่บนสุดของหน้า Home ในเว็บนักศึกษา
         </p>
 
-        <div style="display: flex; align-items: center; justify-content: space-between; background: #f8fafc; padding: 0.875rem 1.125rem; border-radius: 0.75rem; margin-bottom: 1rem; border: 1px solid #dce2e8;">
+        <div class="announcement-toggle-card">
           <div>
             <div style="font-weight: 600; color: var(--main-blue);">เปิดแสดงแถบแจ้งเตือนบนหน้าหลัก</div>
             <div style="font-size: 0.75rem; color: var(--text-muted);">เปิดเพื่อให้ทุกคนที่เข้ามาเห็นประกาศนี้ทันที</div>
@@ -213,7 +213,7 @@
         <div id="responsesBookingsPanel" hidden style="margin-top: 1.25rem;">
           <div class="box-title">
             <span>รายการจองเสื้อช็อปและสลิปชำระเงิน</span>
-            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <div class="responses-toolbar-actions">
               <button type="button" class="btn-secondary btn-sm" onclick="copySizeSummaryToClipboard()">คัดลอกสรุปไซส์</button>
               <button type="button" class="btn-sheets btn-sm" onclick="exportBookingsToCSV()">ส่งออก CSV</button>
               <button type="button" class="btn-secondary btn-sm" onclick="copyBookingsToClipboard()">คัดลอกไป Sheets</button>
@@ -229,28 +229,24 @@
           <div id="bookings-status" class="data-status" role="status"></div>
           <div class="stats-summary-grid">
             <div class="stat-card-premium">
-              <div class="stat-icon"></div>
               <div class="stat-title">ยอดเสื้อชำระแล้ว</div>
               <div class="stat-value"><span id="stat_paid_shirts_val" style="color:var(--main-blue);">0</span> <span style="font-size:1rem; font-weight: 400; color:#526173;">ตัว</span></div>
               <div class="stat-subtext" id="stat_shirts_subtext">จากยอดจองทั้งหมด <b id="stat_total_shirts">0</b> ตัว • รอชำระ <b id="stat_pending_shirts_val" style="color:#b45309;">0</b> ตัว</div>
             </div>
 
             <div class="stat-card-premium">
-              <div class="stat-icon"></div>
               <div class="stat-title">ผู้สั่งซื้อที่ชำระแล้ว</div>
               <div class="stat-value"><span id="stat_paid_orders_val" style="color:#15803d;">0</span> <span style="font-size:1rem; font-weight: 400; color:#526173;">คน</span></div>
               <div class="stat-subtext" id="stat_orders_subtext">จากทั้งหมด <b id="stat_total_orders">0</b> คน • รอชำระ <b id="stat_pending_count" style="color:#b45309;">0</b> คน</div>
             </div>
 
             <div class="stat-card-premium">
-              <div class="stat-icon"></div>
               <div class="stat-title">ยอดชำระที่บันทึก</div>
               <div class="stat-value" id="stat_total_income" style="color:#15803d;">0 ฿</div>
               <div class="stat-subtext" id="stat_income_subtext">จากยอดคำสั่งซื้อทั้งหมด 0 ฿</div>
             </div>
 
             <div class="stat-card-premium">
-              <div class="stat-icon"></div>
               <div class="stat-title">ความคืบหน้าการชำระเงิน</div>
               <div class="stat-value" id="stat_payment_percentage" style="color:var(--main-blue);">0%</div>
               <div class="size-progress-bar" style="margin-top:0.375rem; height:0.375rem;">
@@ -325,7 +321,7 @@
 
         <!-- Consolidated Inquiries Panel -->
         <div id="responsesInquiriesPanel" hidden style="margin-top: 1.25rem;">
-          <div class="box-title" style="display:flex; justify-content:space-between; align-items:center;">
+          <div class="box-title">
             <span>ข้อความสอบถามจากนักศึกษา</span>
             <button type="button" class="btn-secondary btn-sm" onclick="loadInquiriesData()">รีเฟรชข้อความ</button>
           </div>
@@ -396,17 +392,17 @@
 
         <!-- Form Add Student Admin -->
         <div style="background:#f8fafc; border:1px solid #dce2e8; border-radius:0.75rem; padding:1.125rem; margin-bottom:1.5rem;">
-          <h4 style="margin:0 0 0.75rem 0; color:var(--main-blue); font-size:0.9375rem; font-weight:600;">เพิ่มนักศึกษาเป็นผู้ดูแลระบบ</h4>
+          <h2 class="admin-subheading" style="margin-bottom:0.75rem;">เพิ่มนักศึกษาเป็นผู้ดูแลระบบ</h2>
           <div class="field-row">
             <div style="flex:1;">
-              <label>รหัสนักศึกษา</label>
-              <div style="display:flex; gap:0.5rem;">
-                <input type="text" id="newAdminStudentId" placeholder="เช่น 6506021610011" style="margin:0;" oninput="lookupStudentNameForAdmin(this.value)">
-                <button type="button" class="btn-secondary btn-sm" onclick="lookupStudentNameForAdmin(document.getElementById('newAdminStudentId').value)" style="white-space:nowrap; padding:0 0.75rem;">ค้นหาชื่อ</button>
+              <label for="newAdminStudentId">รหัสนักศึกษา</label>
+              <div class="admin-lookup-row">
+                <input type="text" id="newAdminStudentId" placeholder="เช่น 6506021610011" oninput="lookupStudentNameForAdmin(this.value)">
+                <button type="button" class="btn-secondary btn-sm" onclick="lookupStudentNameForAdmin(document.getElementById('newAdminStudentId').value)">ค้นหาชื่อ</button>
               </div>
             </div>
             <div style="flex:1;">
-              <label>ชื่อ-สกุล นักศึกษา</label>
+              <label for="newAdminStudentName">ชื่อ-สกุล นักศึกษา</label>
               <input type="text" id="newAdminStudentName" placeholder="ชื่อจะแสดงอัตโนมัติเมื่อพบในระบบ..." style="margin:0;">
             </div>
           </div>
@@ -417,8 +413,8 @@
         </div>
 
         <!-- Table of Active Student Admins -->
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
-          <h4 style="margin:0; color:var(--main-blue); font-size:0.9375rem; font-weight:600;">รายชื่อผู้ดูแลระบบที่เป็นนักศึกษา</h4>
+        <div class="section-header-row">
+          <h2 class="admin-subheading">รายชื่อผู้ดูแลระบบที่เป็นนักศึกษา</h2>
           <button type="button" class="btn-secondary btn-sm" onclick="renderStudentAdminsList()">รีเฟรชรายชื่อ</button>
         </div>
         <div id="studentAdminsTableContainer">
@@ -430,7 +426,7 @@
     <!-- TAB: ประวัติการทำงานและการแก้ไขระบบ -->
     <div id="tab-logs" class="tab-pane">
       <div class="box">
-        <div class="box-title" style="display:flex; justify-content:space-between; align-items:center;">
+        <div class="box-title">
           <span>ประวัติการแก้ไขและบันทึกการทำงาน</span>
           <button type="button" class="btn-secondary btn-sm" onclick="loadAdminAuditLogs()">รีเฟรชประวัติ</button>
         </div>
@@ -441,7 +437,7 @@
           <div style="text-align:center; padding:1.875rem; color:#526173;">กำลังโหลดข้อมูลประวัติการแก้ไข...</div>
         </div>
 
-        <div class="box-title" style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #dce2e8; padding-top:1.25rem; margin-top:1.25rem;">
+        <div class="box-title" style="border-top:1px solid #dce2e8; padding-top:1.25rem; margin-top:1.25rem;">
           <span>ประวัติการเข้าสู่ระบบ</span>
           <button type="button" class="btn-secondary btn-sm" onclick="loadAdminLogs()">รีเฟรชข้อมูล</button>
         </div>
@@ -469,8 +465,8 @@
 <!-- Modal for Viewing Image (Slip or Attached Image) -->
 <div id="imagePreviewModal" class="modal-overlay" onclick="closeImageModal(event)">
   <div class="modal-content" onclick="event.stopPropagation()">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9375rem;">
-      <h3 id="imageModalTitle" style="margin: 0; color: var(--main-blue);">ดูรูปภาพ</h3>
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.9375rem;">
+      <h2 id="imageModalTitle" class="modal-heading">ดูรูปภาพ</h2>
       <button class="btn-secondary btn-sm" onclick="closeImageModal()">ปิด</button>
     </div>
     <div id="imageModalBody" style="text-align: center;">

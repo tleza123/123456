@@ -498,17 +498,18 @@
       const currentType = act.type || 'announcement';
       const canShare = isSaved && ['form', 'checkin', 'registration', 'poll', 'comment', 'product', 'announcement'].includes(currentType);
 
+      const cleanIcon = DE06.stripEmojis(act.icon || '').trim();
       card.innerHTML = `
         <div class="task-card-header">
           <div class="task-card-title-group">
-            <span style="font-size: 1.25rem;">${escapeHtml(DE06.stripEmojis(act.icon || ''))}</span>
+            ${cleanIcon ? `<span style="font-size: 1.125rem;">${escapeHtml(cleanIcon)}</span>` : ''}
             <span>กิจกรรมที่ ${index + 1}: ${escapeHtml(act.title || 'ไม่มีชื่อ')}</span>
             <span class="task-type-badge">${typeLabels[currentType] || currentType}</span>
             <span class="task-type-badge" style="background:${!isHidden ? '#ecfdf5' : '#f1f5f9'}; color:${!isHidden ? '#065f46' : '#526173'}; border:1px solid ${!isHidden ? '#a7f3d0' : '#cbd5e1'};">
               ${!isHidden ? 'เปิดดำเนินการ' : 'ซ่อนอยู่'}
             </span>
           </div>
-          <div style="display:flex; gap:0.375rem; align-items:center;">
+          <div class="task-card-actions">
             ${canShare ? `<button type="button" class="btn-secondary btn-sm" onclick="copyActivityShareLink(${DE06.arg(act.id)})">คัดลอกลิงก์</button>` : ''}
             <button type="button" class="${isHidden ? 'btn-sm' : 'btn-secondary btn-sm'}" onclick="toggleHideActivity(${index})">${isHidden ? 'แสดง' : 'ซ่อน'}</button>
             <button type="button" class="btn-secondary btn-sm" onclick="duplicateActivity(${index})" title="คัดลอกกิจกรรมนี้">คัดลอก</button>
@@ -521,7 +522,7 @@
         <details class="activity-editor" ${existing?.querySelector('.activity-editor')?.open || editingActivityId === act.id ? 'open' : ''} ontoggle="if(this.open) editingActivityId=appActivities[${index}].id">
         <summary>แก้ไขรายละเอียด</summary>
         <div class="activity-editor-body">
-        <div style="display:flex; justify-content:space-between; align-items:center; background:${!isHidden ? '#ecfdf5' : '#f8fafc'}; padding:0.625rem 0.875rem; border-radius:0.625rem; margin-bottom:0.875rem; border:1px solid ${!isHidden ? '#a7f3d0' : '#dce2e8'};">
+        <div class="activity-status-banner${!isHidden ? ' is-active' : ''}">
           <div>
             <span style="font-weight:600; font-size:0.875rem; color:${!isHidden ? '#065f46' : '#526173'};">
               สถานะ: ${!isHidden ? 'เปิดดำเนินการ แสดงที่หน้าหลัก' : 'ซ่อนจากหน้าหลัก'}
@@ -530,9 +531,9 @@
               ${!isHidden ? 'กิจกรรมนี้กำลังแสดงที่หน้าแรก ให้นักศึกษาเข้าร่วมได้' : 'ซ่อนกิจกรรมนี้จากหน้าแรกชั่วคราว ข้อมูลและการตั้งค่าทั้งหมดยังคงอยู่'}
             </div>
           </div>
-          <label style="display:inline-flex; align-items:center; cursor:pointer; gap:0.5rem; margin:0; font-weight:600; font-size:0.8125rem; color:${!isHidden ? '#065f46' : '#526173'};">
-            <input type="checkbox" ${!isHidden ? 'checked' : ''} onchange="toggleActivityActive(${index}, this.checked)" style="width:1.125rem; height:1.125rem; cursor:pointer; accent-color:#059669;">
-            ${!isHidden ? 'เปิดให้เข้าร่วม' : 'ซ่อนอยู่'}
+          <label class="form-check-row" style="font-weight:600; font-size:0.8125rem; color:${!isHidden ? '#065f46' : '#526173'};">
+            <input type="checkbox" ${!isHidden ? 'checked' : ''} onchange="toggleActivityActive(${index}, this.checked)" style="accent-color:#047857;">
+            <span>${!isHidden ? 'เปิดให้เข้าร่วม' : 'ซ่อนอยู่'}</span>
           </label>
         </div>
 
@@ -748,7 +749,7 @@
             </div>
           </div>
 
-          <div style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid #dce2e8;">
+          <div class="reg-section-block">
             <label class="form-check-row">
               <input type="checkbox" id="reg-group-enabled-${index}" ${act.regGroupEnabled ? 'checked' : ''} onchange="toggleRegGroupEnabled(${index}, this.checked)">
               <span>เปิดระบบจับกลุ่มอัตโนมัติด้วยสัญลักษณ์</span>
@@ -756,7 +757,7 @@
             ${act.regGroupEnabled ? renderRegGroupsEditor(act, index) : ''}
           </div>
 
-          <div style="margin-top:0.75rem; padding-top:0.75rem; border-top:1px solid #dce2e8;">
+          <div class="reg-section-block">
             <label class="form-check-row">
               <input type="checkbox" id="reg-checkin-enabled-${index}" ${act.regCheckinEnabled ? 'checked' : ''} onchange="appActivities[${index}].regCheckinEnabled=this.checked; markActivityChanges(); document.getElementById('type-config-${index}').innerHTML=renderTypeSpecificControls(appActivities[${index}], ${index})">
               <span>เปิดระบบเช็คอินสำหรับผู้ลงทะเบียนแล้ว</span>
@@ -1060,8 +1061,8 @@
     if (type === 'booking') {
       return `
         <div class="type-options-box" style="background:#f0fdf4; border-color:#bbf7d0;">
-          <div style="color:#15803d; font-size:0.8125rem; font-weight: 400;">
-             ระบบจะนำนักศึกษาไปยังหน้าสั่งจองเสื้อช็อป DE 06 (ระบบคำนวณเงินและอัปโหลดสลิปอัตโนมัติ)
+          <div style="color:#065f46; font-size:0.875rem; font-weight: 400;">
+            ระบบจะนำนักศึกษาไปยังหน้าสั่งจองเสื้อช็อป DE 06 พร้อมคำนวณเงินและอัปโหลดสลิปอัตโนมัติ
           </div>
         </div>
       `;
@@ -1138,20 +1139,20 @@
         `<option value="${val}" ${safeShape === val ? 'selected' : ''}>${lbl}</option>`
       ).join('');
       return `
-        <div style="display:flex; flex-direction:column; gap:0.5rem; padding:0.625rem; margin-top:0.5rem; background:#ffffff; border:1px solid #dce2e8; border-radius:0.5rem;">
-          <div style="display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem;">
-            <span id="reg-group-icon-${index}-${gIdx}" style="display:inline-flex; align-items:center; justify-content:center; width:2rem; height:2rem;">${DE06.registration.groupIcon({ shape: safeShape, color: safeColor }, 24)}</span>
-            <input type="text" aria-label="ชื่อกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeName)}" placeholder="${display === 'icon' ? 'ชื่ออ้างอิงหลังบ้าน ไม่แสดงให้นักศึกษา' : 'พิมพ์ข้อความหรือเลขกลุ่มที่จะแสดง'}" style="flex:1 1 8rem; min-width:7rem; margin:0;" oninput="updateRegGroupField(${index}, ${gIdx}, 'name', this.value)">
-            <select aria-label="สัญลักษณ์กลุ่มที่ ${gIdx + 1}" style="flex:0 1 7.5rem; margin:0;" onchange="updateRegGroupField(${index}, ${gIdx}, 'shape', this.value)">${optsHtml}</select>
-            <input type="color" aria-label="สีกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeColor)}" style="width:2.75rem; height:2.75rem; padding:0.125rem; margin:0; cursor:pointer;" oninput="updateRegGroupField(${index}, ${gIdx}, 'color', this.value)">
+        <div class="reg-group-card">
+          <div class="reg-group-main">
+            <span id="reg-group-icon-${index}-${gIdx}" class="reg-group-icon-preview">${DE06.registration.groupIcon({ shape: safeShape, color: safeColor }, 24)}</span>
+            <input type="text" class="reg-group-name" aria-label="ชื่อกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeName)}" placeholder="${display === 'icon' ? 'ชื่ออ้างอิงหลังบ้าน ไม่แสดงให้นักศึกษา' : 'พิมพ์ข้อความหรือเลขกลุ่มที่จะแสดง'}" oninput="updateRegGroupField(${index}, ${gIdx}, 'name', this.value)">
+            <select class="reg-group-shape" aria-label="สัญลักษณ์กลุ่มที่ ${gIdx + 1}" onchange="updateRegGroupField(${index}, ${gIdx}, 'shape', this.value)">${optsHtml}</select>
+            <input type="color" class="reg-group-color" aria-label="สีกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeColor)}" oninput="updateRegGroupField(${index}, ${gIdx}, 'color', this.value)">
             <button type="button" class="btn-danger btn-sm" onclick="removeRegGroup(${index}, ${gIdx})" ${groups.length <= 1 ? 'disabled' : ''}>ลบ</button>
           </div>
-          <input type="text" aria-label="รหัสนักศึกษาที่ล็อกเข้ากลุ่มที่ ${gIdx + 1}" value="${escapeHtml(lockedText)}" placeholder="ล็อกรหัสนักศึกษาเข้ากลุ่มนี้ คั่นด้วยจุลภาค เช่น 66000001, 66000002" style="margin:0; font-size:0.875rem;" oninput="updateRegGroupField(${index}, ${gIdx}, 'lockedIds', this.value)">
+          <input type="text" class="reg-group-locked" aria-label="รหัสนักศึกษาที่ล็อกเข้ากลุ่มที่ ${gIdx + 1}" value="${escapeHtml(lockedText)}" placeholder="ล็อกรหัสนักศึกษาเข้ากลุ่มนี้ คั่นด้วยจุลภาค เช่น 66000001, 66000002" oninput="updateRegGroupField(${index}, ${gIdx}, 'lockedIds', this.value)">
         </div>
       `;
     }).join('');
     return `
-      <div style="margin-top:0.5rem;">
+      <div class="reg-group-editor">
         <div class="field-row">
           <div>
             <label for="reg-group-mode-${index}">รูปแบบการจับกลุ่ม</label>
@@ -2101,7 +2102,7 @@
             }).join('')}
           </div>
 
-          <h4 style="color:var(--main-blue); margin:0.9375rem 0 0.625rem;">รายชื่อนักศึกษาที่ร่วมโหวต (${votes.length} คน):</h4>
+          <h4 style="color:var(--main-blue); margin:0.9375rem 0 0.625rem;">รายชื่อนักศึกษาที่ร่วมโหวต ${votes.length} คน</h4>
           <div class="data-table-container">
             <table class="data-table" id="responseTable">
               <thead><tr><th>รหัสนักศึกษา</th><th>ชื่อ-สกุล</th><th>ตัวเลือกที่โหวต</th><th>เวลา</th></tr></thead>
@@ -2642,7 +2643,7 @@
       ? '<tr><td colspan="8" style="text-align:center; color:#64748b; padding:1.5rem;">' + (query ? 'ไม่พบข้อมูลที่ตรงกับคำค้นหา' : 'ยังไม่มีผู้ลงทะเบียน') + '</td></tr>'
       : filtered.map(rec => {
           let groupCell = rec.regGroup && (rec.regGroup.name || rec.regGroup.shape)
-            ? `<span style="display:inline-flex; align-items:center; gap:0.375rem;">${DE06.registration.groupIcon(rec.regGroup, 18)}<span>${escapeHtml(DE06.registration.groupLabel(rec.regGroup))}</span></span>`
+            ? `<span class="reg-group-cell">${DE06.registration.groupIcon(rec.regGroup, 18)}<span>${escapeHtml(DE06.registration.groupLabel(rec.regGroup))}</span></span>`
             : '-';
           if (availGroups.length > 0) {
             const curIcon = rec.regGroup && (rec.regGroup.name || rec.regGroup.shape) ? DE06.registration.groupIcon(rec.regGroup, 18) : '';
@@ -2651,7 +2652,7 @@
             ) : -1;
             const opts = `<option value="" ${curMatchIdx < 0 ? 'selected' : ''}>ยังไม่ระบุกลุ่ม</option>` +
               availGroups.map((g, gi) => `<option value="${gi}" ${curMatchIdx === gi ? 'selected' : ''}>${escapeHtml(DE06.registration.groupLabel(g, gi))}</option>`).join('');
-            groupCell = `<div style="display:inline-flex; align-items:center; gap:0.375rem;">${curIcon}<select aria-label="เปลี่ยนกลุ่มของ ${escapeHtml(rec.studentId)}" style="width:auto; min-width:6.5rem; margin:0; padding:0.25rem 0.5rem; min-height:2.75rem; font-size:0.875rem;" onchange="adminRegSetGroup(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, this.value, ${DE06.arg(rec.studentName)})">${opts}</select></div>`;
+            groupCell = `<div class="reg-group-cell">${curIcon}<select class="reg-group-select" aria-label="เปลี่ยนกลุ่มของ ${escapeHtml(rec.studentId)}" onchange="adminRegSetGroup(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, this.value, ${DE06.arg(rec.studentName)})">${opts}</select></div>`;
           }
           const statusHtml = rec.checkedIn
             ? '<span class="checkin-badge checkin-badge-ontime">เช็คอินแล้ว</span>'
@@ -3692,7 +3693,7 @@
       if (b.slipUrls && b.slipUrls.length === 1) {
         slipBtn = `<button class="btn-secondary btn-sm" onclick="openSlipModal(${DE06.arg(b.studentId)})">ดูสลิป</button>`;
       } else if (b.slipUrls && b.slipUrls.length > 1) {
-        slipBtn = `<button class="btn-secondary btn-sm" style="background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; font-weight: 400;" onclick="openSlipModal(${DE06.arg(b.studentId)})"> ดูสลิป (${b.slipUrls.length} ใบ)</button>`;
+        slipBtn = `<button class="btn-secondary btn-sm" style="background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; font-weight: 400;" onclick="openSlipModal(${DE06.arg(b.studentId)})">ดูสลิป ${b.slipUrls.length} ใบ</button>`;
       } else if (b.slipUrl) {
         slipBtn = `<button class="btn-secondary btn-sm" onclick="openImageModal(${DE06.arg(b.slipUrl)}, ${DE06.arg("สลิปของ: " + b.name)})"> ดูสลิป</button>`;
       }

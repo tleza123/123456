@@ -74,6 +74,7 @@ input, textarea, select { font-weight: 400; }
 p, label, li { line-height: 1.6; overflow-wrap: anywhere; }
 p { line-height: 1.65; text-wrap: pretty; }
 h1, h2, h3, h4 { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance; }
+b, strong { font-weight: 600; }
 :focus-visible { outline: 0.125rem solid var(--color-primary); outline-offset: 0.1875rem; }
 #loading-screen { display: none; }
 img { max-width: 100%; }

@@ -21,7 +21,7 @@ function renderFormsSection() {
     return '<div class="task-card">' +
       '<div>' +
         '<div class="task-title">' +
-          '<span class="task-card-title-group">' + Icons.file + ' ' + escapeHtml(stripEmojis(f.title)) + '</span>' +
+          '<span class="task-card-title-group">' + Icons.file + '<span>' + escapeHtml(stripEmojis(f.title)) + '</span></span>' +
           '<span class="task-type-tag">แบบสอบถาม</span>' +
         '</div>' +
         '<div class="task-desc">' + escapeHtml(stripEmojis(f.desc || '')) + '</div>' +
