@@ -54,11 +54,14 @@ button, input, select, textarea, .task-card, .poll-option-card {
 }
 
 .container {
-  width: 100%;
-  max-width: 32.5rem;
+  width: min(var(--frame-max, 76rem), 100%);
+  max-width: var(--frame-max, 76rem);
+  margin-inline: auto;
   background: var(--surface);
-  padding: 1.5rem 1.25rem;
-  border-radius: 0.75rem;
+  --surface-padding: var(--space-frame-desktop, 2rem);
+  padding-block: 2rem;
+  padding-inline: var(--space-frame-desktop, 2rem);
+  border-radius: var(--radius-md, 0.75rem);
   box-shadow: 0 0.0625rem 0.1875rem rgba(15, 23, 42, 0.05);
   border: 1px solid var(--border-subtle);
   margin-top: 0.5rem;
@@ -67,12 +70,40 @@ button, input, select, textarea, .task-card, .poll-option-card {
   position: relative;
 }
 
+.container.container-reading {
+  width: min(var(--frame-reading, 52.5rem), 100%);
+  max-width: var(--frame-reading, 52.5rem);
+}
+
+@media (max-width: 1023px) {
+  .container {
+    --surface-padding: var(--space-frame-tablet, 1.5rem);
+    padding-block: 1.5rem;
+    padding-inline: var(--space-frame-tablet, 1.5rem);
+  }
+}
+
+@media (max-width: 767px) {
+  .container {
+    --surface-padding: var(--space-frame-mobile, 1.1rem);
+    padding-block: 1.25rem;
+    padding-inline: var(--space-frame-mobile, 1.1rem);
+  }
+}
+
+@media (min-aspect-ratio: 21/9) {
+  .container {
+    width: min(var(--frame-ultrawide, 87.5rem), 100%);
+    max-width: var(--frame-ultrawide, 87.5rem);
+  }
+  .container.container-reading {
+    width: min(var(--frame-reading, 52.5rem), 100%);
+    max-width: var(--frame-reading, 52.5rem);
+  }
+}
+
 @media (min-width: 768px) {
   body { padding: 1.5rem 1.25rem 5rem; }
-  .container {
-    max-width: 52.5rem;
-    padding: 2rem;
-  }
   #active-tasks-container {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -88,7 +119,7 @@ button, input, select, textarea, .task-card, .poll-option-card {
   .shirt-preview { max-width: 13.75rem; }
   .responsive-two-col {
     display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
     gap: 1.5rem;
     align-items: start;
     text-align: left;
@@ -100,15 +131,38 @@ button, input, select, textarea, .task-card, .poll-option-card {
   }
 }
 
+@media (orientation: landscape) and (min-width: 36rem) {
+  .responsive-two-col,
+  .payment-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+    gap: 1.25rem;
+    align-items: start;
+    text-align: left;
+  }
+  #active-tasks-container,
+  .shop-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.875rem;
+  }
+  .task-card { margin-bottom: 0; }
+  .shirt-gallery {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+  }
+  .shirt-preview { max-width: 13.75rem; }
+  .size-grid-container {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem;
+  }
+}
+
 @media (min-width: 1024px) {
   body { padding: 2rem 1.5rem 5rem; }
-  .container {
-    max-width: 70rem;
-    padding: 2rem 2.5rem;
-  }
-  .container.container-reading {
-    max-width: 52.5rem;
-  }
   #active-tasks-container {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
@@ -117,7 +171,7 @@ button, input, select, textarea, .task-card, .poll-option-card {
   .shirt-preview { max-width: 15rem; }
   .responsive-two-col {
     display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
     gap: 2rem;
     align-items: start;
   }
@@ -347,6 +401,7 @@ p { color: var(--text-body); font-size: 0.9375rem; margin: 0 0 1rem 0; line-heig
   margin-bottom: 1.5rem;
 }
 @media (min-width: 640px) { .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (orientation: landscape) and (min-width: 36rem) { .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1024px) { .shop-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 .product-card {
@@ -690,6 +745,9 @@ p { color: var(--text-body); font-size: 0.9375rem; margin: 0 0 1rem 0; line-heig
 
 input, select, textarea {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 3rem;
   padding: 0.75rem 1rem;
   margin: 0.25rem 0 0.75rem 0;
   border: 1px solid var(--border-input);
@@ -708,7 +766,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 select {
-  min-height: 2.9375rem;
+  min-height: 3rem;
 }
 
 button {
@@ -770,14 +828,17 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
   margin-bottom: 0.5rem;
   background: var(--surface-muted);
   padding: 0.5rem 0.75rem;
   border-radius: 0.5rem;
   border: 1px solid var(--border-subtle);
+  min-width: 0;
 }
-.size-row label { font-weight: 500; width: 3.5rem; font-size: 0.9375rem; color: var(--text-main); }
-.size-row input { margin: 0; text-align: center; width: 5rem; }
+.size-grid-container .size-row { margin-bottom: 0; }
+.size-row label { font-weight: 500; min-width: 2.25rem; width: auto; font-size: 0.9375rem; color: var(--text-main); flex-shrink: 0; }
+.size-row input { margin: 0; text-align: center; width: 4.5rem; flex: 0 1 4.5rem; }
 .custom-size-box {
   margin-top: 0.75rem;
   text-align: left;
@@ -883,8 +944,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .slip-datetime-col { flex: 1 1 12rem; min-width: 0; }
 .slip-datetime-label { font-size: 0.8125rem; font-weight: 500; color: var(--text-main); display: flex; align-items: center; gap: 0.25rem; margin-bottom: 0.375rem; }
 .slip-datetime-inputs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.5rem; align-items: center; }
-.slip-datetime-inputs input { grid-column: 1 / -1; margin: 0; min-height: 2.9375rem; padding: 0.625rem 0.75rem; min-width: 0; }
-.slip-datetime-inputs select { margin: 0; min-height: 2.9375rem; padding: 0.5rem 0.375rem; text-align: center; min-width: 0; }
+.slip-datetime-inputs input { grid-column: 1 / -1; margin: 0; min-height: 3rem; padding: 0.625rem 0.75rem; min-width: 0; }
+.slip-datetime-inputs select { margin: 0; min-height: 3rem; padding: 0.5rem 0.375rem; text-align: center; min-width: 0; }
 .slip-time-sep { font-weight: 600; color: var(--text-main); text-align: center; }
 .booking-back-step-btn { margin-top: 0.75rem; }
 .booking-upload-msg { color: var(--main-blue); margin-top: 0.5rem; }
@@ -1147,8 +1208,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .checkin-file-input {
   position: absolute;
-  width: 1px;
-  height: 1px;
+  width: 0.0625rem;
+  height: 0.0625rem;
+  min-height: 0;
   padding: 0;
   margin: 0;
   overflow: hidden;
@@ -1436,8 +1498,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .gform-scale-opt input[type="radio"] {
   position: absolute;
   opacity: 0;
-  width: 1px;
-  height: 1px;
+  width: 0.0625rem;
+  height: 0.0625rem;
+  min-height: 0;
   margin: 0;
   padding: 0;
 }
@@ -1526,8 +1589,20 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 @media (min-width: 768px) {
   .payment-grid {
-    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
     gap: 1.5rem;
+  }
+}
+@media (orientation: landscape) and (min-width: 36rem) {
+  .payment-grid {
+    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+    gap: 1.25rem;
+  }
+}
+@media (min-width: 1024px) {
+  .payment-grid {
+    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+    gap: 2rem;
   }
 }
 .payment-qr-col,
@@ -1581,8 +1656,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   padding: 0.5rem 1rem;
   margin-bottom: 0.875rem;
   background: #ffffff;
-  border: 2px solid var(--main-blue);
-  border-radius: 999px;
+  border: 0.125rem solid var(--main-blue);
+  border-radius: var(--radius-pill, 999rem);
   font-size: 1rem;
   font-weight: 600;
   line-height: 1.35;
@@ -1614,8 +1689,163 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   text-align: left;
 }
 @media (max-width: 639px) {
-  .container { padding: 1.125rem 0.875rem; }
   .gform-card, .poll-box, .product-order-card, .checkin-box, .inquiry-box, .slip-upload-card, .payment-qr-card { padding: 1rem; }
   .reg-code-display { font-size: 1.75rem; }
+}
+
+@media (orientation: landscape) and (max-height: 35rem) {
+  body {
+    padding-top: 0.75rem;
+    padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0));
+  }
+  .container {
+    margin-top: 0;
+    margin-bottom: 1.5rem;
+    padding-block: 1rem;
+  }
+  .page-topbar {
+    margin-bottom: 0.625rem;
+  }
+  .page-header,
+  .home-header {
+    margin-bottom: 0.875rem;
+    padding-bottom: 0.625rem;
+  }
+  .home-banner,
+  .home-pwa-card {
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.875rem;
+  }
+  .gform-card,
+  .poll-box,
+  .product-order-card,
+  .checkin-box,
+  .inquiry-box,
+  .slip-upload-card,
+  .payment-qr-card,
+  .payment-box,
+  .contact-box,
+  .reg-pass-card,
+  .price-box {
+    padding: 0.875rem 1rem;
+  }
+  .checkin-step {
+    padding: 0.75rem 0;
+  }
+  .checkin-meta-card {
+    margin-bottom: 0.75rem;
+  }
+  .checkin-meta-row,
+  .checkin-confirmed-item,
+  .payment-meta-row {
+    padding: 0.4375rem 0;
+  }
+  .activity-cover-img,
+  .gform-q-image {
+    max-height: 14rem;
+  }
+  .shirt-preview {
+    max-width: 10.5rem;
+  }
+  .payment-amount,
+  .reg-code-display {
+    font-size: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  .done-icon-circle {
+    width: 3.5rem;
+    height: 3.5rem;
+    margin: 0.5rem auto;
+  }
+  .lightbox-overlay {
+    padding: 0.5rem;
+    overflow-y: auto;
+  }
+  .lightbox-content {
+    max-width: 94%;
+    max-height: calc(100dvh - 1.5rem);
+  }
+}
+
+@media (max-width: 360px) {
+  .container {
+    padding-block: 1rem;
+  }
+  h1 {
+    font-size: 1.5rem;
+    line-height: 1.2;
+  }
+  h2,
+  .home-header-title,
+  .checkin-title {
+    font-size: 1.1875rem;
+    line-height: 1.25;
+  }
+  h3,
+  .home-section-heading-row,
+  .gform-section-title {
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  .payment-amount,
+  .reg-code-display {
+    font-size: 1.5rem;
+  }
+  .price-box-total {
+    font-size: 1.1875rem;
+  }
+  .booking-price-num {
+    font-size: 1.125rem;
+  }
+  .reg-group-badge {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.875rem;
+  }
+  button,
+  .btn-secondary,
+  .btn-success,
+  .checkin-action-btn,
+  .checkin-submit-btn,
+  .checkin-clear-photo-btn,
+  .checkin-retry-btn,
+  .checkin-upload-label {
+    padding: 0.625rem 0.875rem;
+    min-height: var(--spacing-touch, max(2.75rem, 44px));
+    font-size: 0.875rem;
+  }
+  .page-back-btn,
+  .page-share-btn,
+  .home-header-btn,
+  .pwa-action-btn,
+  .history-refresh,
+  .banner-btn {
+    padding: 0.5rem 0.75rem;
+    min-height: var(--spacing-touch, max(2.75rem, 44px));
+    font-size: 0.8125rem;
+  }
+  .nav-group,
+  .gform-actions {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .nav-group button {
+    flex: 1 1 6.5rem;
+  }
+  .gform-prev-btn,
+  .gform-next-btn,
+  .gform-submit-btn {
+    flex: 1 1 100%;
+  }
+  .size-row {
+    padding: 0.5rem 0.625rem;
+    gap: 0.375rem;
+  }
+  .size-row label {
+    min-width: 2rem;
+  }
+  .size-row input {
+    width: 4.25rem;
+    flex: 0 1 4.25rem;
+  }
 }
 
