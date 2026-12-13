@@ -50,7 +50,7 @@
 }
 html { letter-spacing: normal; scrollbar-gutter: stable; }
 html, body { font-family: var(--font-sans); font-synthesis: none; font-variant-numeric: tabular-nums; text-rendering: optimizeLegibility; word-break: normal; overflow-wrap: break-word; line-break: strict; -webkit-line-break: strict; }
-body { min-height: 100dvh; caret-color: var(--color-primary); padding-left: max(var(--page-gutter), env(safe-area-inset-left, 0px)); padding-right: max(var(--page-gutter), env(safe-area-inset-right, 0px)); }
+body { min-height: 100vh; min-height: 100dvh; caret-color: var(--color-primary); padding-left: max(var(--page-gutter), env(safe-area-inset-left, 0px)); padding-right: max(var(--page-gutter), env(safe-area-inset-right, 0px)); }
 ::selection { background-color: rgba(19, 62, 135, 0.14); color: var(--color-foreground); }
 a { text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -59,7 +59,7 @@ a { text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--color-primary); }
 .container { padding-inline: var(--surface-padding); }
 .box { padding: var(--surface-padding); }
-.field-row > div, .responsive-two-col > div, .task-card-title-group { min-width: 0; }
+.field-row > div, .field-row > *, .responsive-two-col > *, .payment-grid > *, .responsive-two-col > div, .task-card-title-group { min-width: 0; }
 .size-grid-container { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
 .size-row { min-width: 0; }
 .size-row input { min-width: 0; }
@@ -69,7 +69,8 @@ button, a, [role="button"], summary { touch-action: manipulation; }
 button, [role="button"] { user-select: none; -webkit-tap-highlight-color: transparent; }
 button, .nav-tab, .btn-site-link, summary { min-height: 2.9375rem; }
 button { min-width: 2.9375rem; }
-button, input, textarea, select { max-width: 100%; }
+button, input, textarea, select { max-width: 100%; min-width: 0; box-sizing: border-box; }
+input[type="date"], input[type="time"], input[type="datetime-local"] { width: 100%; min-width: 0; max-width: 100%; display: block; -webkit-appearance: none; appearance: none; }
 input, textarea, select { font-weight: 400; }
 p, label, li { line-height: 1.6; overflow-wrap: anywhere; }
 p { line-height: 1.65; text-wrap: pretty; }

@@ -143,13 +143,25 @@
 
         <div class="field-row">
           <div>
-            <label>ระดับความสำคัญ</label>
-            <select id="ann_type">
-              <option value="urgent">งานด่วนมาก</option>
-              <option value="important">สำคัญ</option>
-              <option value="info" selected>ประกาศทั่วไป</option>
-              <option value="success">ข่าวดีหรือเสร็จสิ้น</option>
-            </select>
+            <label for="ann_type">ระดับความสำคัญ</label>
+            <div class="vp-wrap" id="ann_type_vp">
+              <select id="ann_type" class="vp-native" tabindex="-1" aria-hidden="true" aria-label="ระดับความสำคัญ">
+                <option value="urgent">งานด่วนมาก</option>
+                <option value="important">สำคัญ</option>
+                <option value="info" selected>ประกาศทั่วไป</option>
+                <option value="success">ข่าวดีหรือเสร็จสิ้น</option>
+              </select>
+              <button type="button" class="vp-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="ระดับความสำคัญ" onclick="toggleVisualPicker(this)">
+                <span class="vp-label">ประกาศทั่วไป</span>
+                <span class="vp-right"><span class="vp-preview"><span class="vp-dot" style="background:#133e87;"></span></span><svg class="vp-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></span>
+              </button>
+              <div class="vp-menu" role="listbox">
+                <button type="button" class="vp-opt" role="option" aria-selected="false" data-vp-val="urgent" onclick="pickVisualOption(this, 'urgent')"><span class="vp-label">งานด่วนมาก</span><span class="vp-preview"><span class="vp-dot" style="background:#dc2626;"></span></span></button>
+                <button type="button" class="vp-opt" role="option" aria-selected="false" data-vp-val="important" onclick="pickVisualOption(this, 'important')"><span class="vp-label">สำคัญ</span><span class="vp-preview"><span class="vp-dot" style="background:#d97706;"></span></span></button>
+                <button type="button" class="vp-opt is-selected" role="option" aria-selected="true" data-vp-val="info" onclick="pickVisualOption(this, 'info')"><span class="vp-label">ประกาศทั่วไป</span><span class="vp-preview"><span class="vp-dot" style="background:#133e87;"></span></span></button>
+                <button type="button" class="vp-opt" role="option" aria-selected="false" data-vp-val="success" onclick="pickVisualOption(this, 'success')"><span class="vp-label">ข่าวดีหรือเสร็จสิ้น</span><span class="vp-preview"><span class="vp-dot" style="background:#047857;"></span></span></button>
+              </div>
+            </div>
           </div>
           <div>
             <label>ปุ่มลิงก์ไปยัง</label>
@@ -519,15 +531,15 @@
   <div class="activity-type-panel">
     <div class="activity-dialog-header"><h2 id="activityTypeTitle">เพิ่มกิจกรรม</h2><button type="button" class="btn-secondary" onclick="closeActivityChooser()">ปิด</button></div>
     <div class="activity-type-grid">
-      <button onclick="chooseActivityType('announcement')"><strong>ประกาศ</strong><span>ข่าวสารและกำหนดการ</span></button>
-      <button onclick="chooseActivityType('poll')"><strong>โหวต</strong><span>ตัวเลือกและรูปประกอบ</span></button>
-      <button onclick="chooseActivityType('form')"><strong>แบบฟอร์ม</strong><span>คำถามและรับสมัคร</span></button>
-      <button onclick="chooseActivityType('comment')"><strong>พูดคุย</strong><span>ความคิดเห็นและรูปภาพ</span></button>
-      <button onclick="chooseActivityType('product')"><strong>เพิ่มการขายสินค้า</strong><span>ราคา แบบ สี และไซส์</span></button>
-      <button onclick="chooseActivityType('checkin')"><strong>เช็คชื่อ</strong><span>พิกัด รัศมี และเวลา</span></button>
-      <button onclick="chooseActivityType('registration')"><strong>ลงทะเบียน</strong><span>รันเลขที่นั่งและเช็คอิน</span></button>
-      <button onclick="chooseActivityType('link')"><strong>ลิงก์</strong><span>เว็บไซต์หรือแบบฟอร์มภายนอก</span></button>
-      <button onclick="chooseActivityType('html')"><strong>HTML</strong><span>เนื้อหากำหนดเอง</span></button>
+      <button type="button" onclick="chooseActivityType('announcement')"><span class="activity-type-text"><strong>ประกาศ</strong><span>ข่าวสารและกำหนดการ</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('poll')"><span class="activity-type-text"><strong>โหวต</strong><span>ตัวเลือกและรูปประกอบ</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('form')"><span class="activity-type-text"><strong>แบบฟอร์ม</strong><span>คำถามและรับสมัคร</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('comment')"><span class="activity-type-text"><strong>พูดคุย</strong><span>ความคิดเห็นและรูปภาพ</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('product')"><span class="activity-type-text"><strong>เพิ่มการขายสินค้า</strong><span>ราคา แบบ สี และไซส์</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('checkin')"><span class="activity-type-text"><strong>เช็คชื่อ</strong><span>พิกัด รัศมี และเวลา</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('registration')"><span class="activity-type-text"><strong>ลงทะเบียน</strong><span>รันเลขที่นั่งและเช็คอิน</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v14"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('link')"><span class="activity-type-text"><strong>ลิงก์</strong><span>เว็บไซต์หรือแบบฟอร์มภายนอก</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('html')"><span class="activity-type-text"><strong>HTML</strong><span>เนื้อหากำหนดเอง</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span></button>
     </div>
   </div>
 </div>

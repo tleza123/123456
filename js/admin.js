@@ -320,6 +320,7 @@
       document.getElementById('ann_title').value = ann.title || '';
       document.getElementById('ann_desc').value = ann.desc || '';
       document.getElementById('ann_type').value = ann.type || 'info';
+      syncVisualSelect(document.getElementById('ann_type'));
 
       const activitiesSnap = await db.collection('activities').orderBy('order').get();
       if (generation !== initialGeneration || adminId !== currentAdminId || !isAdminAuthenticated) return;
@@ -501,7 +502,7 @@
       };
 
       const currentType = act.type || 'announcement';
-      const canShare = isSaved && ['form', 'checkin', 'registration', 'poll', 'comment', 'product', 'announcement'].includes(currentType);
+      const canShare = isSaved && ['form', 'checkin', 'registration', 'poll', 'comment', 'product', 'announcement', 'link', 'html'].includes(currentType);
 
       const cleanIcon = DE06.stripEmojis(act.icon || '').trim();
       card.innerHTML = `
@@ -821,20 +822,20 @@
               const optImg = act.pollOptionImages[optIdx] || '';
               return `
                 <div class="poll-opt-row">
-                  <div style="display:flex; align-items:center; gap:0.5rem; width:100%;">
+                  <div class="poll-opt-main-row">
                     <span style="font-weight:600; color:#64748b; width:1.375rem;">${optIdx + 1}.</span>
-                    <input type="text" value="${escapeHtml(opt)}" oninput="appActivities[${index}].pollOptions[${optIdx}]=this.value" placeholder="ข้อความตัวเลือกที่ ${optIdx + 1}" style="flex:2;">
-                    <button class="btn-danger btn-sm" onclick="removePollOption(${index}, ${optIdx})" aria-label="ลบตัวเลือกที่ ${optIdx + 1}" style="padding:0.5rem 0.625rem;">ลบ</button>
+                    <input type="text" value="${escapeHtml(opt)}" oninput="appActivities[${index}].pollOptions[${optIdx}]=this.value" placeholder="ข้อความตัวเลือกที่ ${optIdx + 1}">
+                    <button type="button" class="btn-danger btn-sm" onclick="removePollOption(${index}, ${optIdx})" aria-label="ลบตัวเลือกที่ ${optIdx + 1}" style="padding:0.5rem 0.625rem;">ลบ</button>
                   </div>
-                  <div style="display:flex; align-items:center; gap:0.625rem; width:100%; margin-top:0.375rem; padding-left:1.875rem; flex-wrap:wrap;">
+                  <div class="poll-opt-upload-row">
                     <label class="upload-btn-label" style="font-size:0.6875rem; padding:0.3125rem 0.625rem;">
-                      <span> อัปโหลดรูปตัวเลือกนี้</span>
+                      <span>อัปโหลดรูปตัวเลือกนี้</span>
                       <input type="file" accept="image/*" style="display:none;" onchange="handlePollOptionImageUpload(${index}, ${optIdx}, this)">
                     </label>
                     ${optImg ? `
                       <div style="display:inline-flex; align-items:center; gap:0.375rem;">
                         <img src="${DE06.image(optImg)}" class="img-preview-thumb" loading="lazy" style="width:2.125rem; height:2.125rem;" onclick="openImageModal(${DE06.arg(optImg)}, 'รูปตัวเลือกที่ ${optIdx+1}')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
-                        <button type="button" class="btn-danger btn-sm" onclick="removePollOptionImage(${index}, ${optIdx})" style="padding:0.1875rem 0.375rem; font-size:0.625rem;"> ลบรูป</button>
+                        <button type="button" class="btn-danger btn-sm" onclick="removePollOptionImage(${index}, ${optIdx})" style="padding:0.1875rem 0.375rem; font-size:0.625rem;">ลบรูป</button>
                       </div>
                     ` : '<span style="font-size:0.6875rem; color:#94a3b8;">ยังไม่มีรูป</span>'}
                   </div>
@@ -842,7 +843,7 @@
               `;
             }).join('')}
           </div>
-          <button class="btn-secondary btn-sm" onclick="addPollOption(${index})" style="margin-top:0.375rem;">
+          <button type="button" class="btn-secondary btn-sm" onclick="addPollOption(${index})" style="margin-top:0.375rem;">
             + เพิ่มตัวเลือกโหวต
           </button>
 
@@ -890,11 +891,17 @@
           <div class="field-row" style="margin-top:0.625rem;">
             <div>
               <label>ป้ายระดับความสำคัญ</label>
-              <select onchange="appActivities[${index}].priority=this.value">
-                <option value="urgent" ${act.priority === 'urgent' ? 'selected' : ''}>งานด่วน</option>
-                <option value="important" ${act.priority === 'important' ? 'selected' : ''}>สำคัญ</option>
-                <option value="normal" ${act.priority === 'normal' || !act.priority ? 'selected' : ''}>ทั่วไป</option>
-              </select>
+              ${renderVisualSelect({
+                ariaLabel: 'ป้ายระดับความสำคัญ',
+                wrapClass: 'vp-compact',
+                value: ['urgent', 'important', 'normal'].includes(act.priority) ? act.priority : 'normal',
+                onChangeAttr: `appActivities[${index}].priority=this.value`,
+                options: [
+                  { value: 'urgent', label: 'งานด่วน', preview: vpIcon('pri_urgent') },
+                  { value: 'important', label: 'สำคัญ', preview: vpIcon('pri_important') },
+                  { value: 'normal', label: 'ทั่วไป', preview: vpIcon('pri_normal') }
+                ]
+              })}
             </div>
             <div>
               <label>ลิงก์เพิ่มเติม</label>
@@ -1177,7 +1184,10 @@
       disp_both: DE06.registration.groupIcon({ shape: 'heart', color: '#dc2626' }, 14) + '<span>Ab</span>',
       disp_icon: DE06.registration.groupIcon({ shape: 'heart', color: '#dc2626' }, 15),
       disp_text: '<span>Ab</span>',
-      disp_hidden: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+      disp_hidden: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
+      pri_urgent: '<span class="vp-dot" style="background:#dc2626;"></span>',
+      pri_important: '<span class="vp-dot" style="background:#d97706;"></span>',
+      pri_normal: '<span class="vp-dot" style="background:#133e87;"></span>'
     };
     return icons[key] || '';
   }
@@ -1294,6 +1304,28 @@
     closeAllVisualPickers(wrap);
     wrap.classList.toggle('is-open', willOpen);
     triggerBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  }
+
+  function syncVisualSelect(selectEl) {
+    const wrap = selectEl && selectEl.closest('.vp-wrap');
+    if (!wrap) return;
+    const val = String(selectEl.value ?? '');
+    const match = Array.from(wrap.querySelectorAll('.vp-opt')).find(btn => btn.getAttribute('data-vp-val') === val);
+    if (!match) return;
+    const trig = wrap.querySelector('.vp-trigger');
+    const optLabel = match.querySelector('.vp-label');
+    const optPreview = match.querySelector('.vp-preview');
+    if (trig && optLabel && optPreview) {
+      const tLabel = trig.querySelector('.vp-label');
+      const tPreview = trig.querySelector('.vp-preview');
+      if (tLabel) tLabel.textContent = optLabel.textContent;
+      if (tPreview) tPreview.innerHTML = optPreview.innerHTML;
+    }
+    wrap.querySelectorAll('.vp-opt').forEach(btn => {
+      const sel = btn === match;
+      btn.classList.toggle('is-selected', sel);
+      btn.setAttribute('aria-selected', sel ? 'true' : 'false');
+    });
   }
 
   function pickVisualOption(optBtn, val) {
@@ -1778,6 +1810,18 @@
     } else if (actType === 'announcement') {
       newAct.title = 'ประกาศด่วน';
       newAct.desc = 'รายละเอียดข่าวสารและประกาศสำคัญ';
+      newAct.priority = 'normal';
+      newAct.taskDetails = '';
+      newAct.actionUrl = '';
+    } else if (actType === 'link') {
+      newAct.title = 'ลิงก์ภายนอก';
+      newAct.desc = '';
+      newAct.targetUrl = '';
+      newAct.openNewTab = true;
+    } else if (actType === 'html') {
+      newAct.title = 'เนื้อหากำหนดเอง';
+      newAct.desc = '';
+      newAct.htmlCode = '';
     }
 
     const firstHiddenIdx = appActivities.findIndex(a => a && a.active === false);
@@ -1896,7 +1940,9 @@
   function addFormQuestion(actIdx) {
     markActivityChanges();
     if (!appActivities[actIdx].formQuestions) appActivities[actIdx].formQuestions = [];
-    const nextNum = appActivities[actIdx].formQuestions.filter(q => q.type !== 'section').length + 1;
+    const existingLabels = new Set(appActivities[actIdx].formQuestions.map(q => String((q && q.label) || '').trim()));
+    let nextNum = appActivities[actIdx].formQuestions.filter(q => q.type !== 'section').length + 1;
+    while (existingLabels.has('คำถามที่ ' + nextNum)) nextNum++;
     appActivities[actIdx].formQuestions.push({
       id: 'q_' + Date.now().toString(36) + '_' + nextNum,
       label: 'คำถามที่ ' + nextNum,
@@ -4325,7 +4371,17 @@
         if (act.type === 'link' && !DE06.safeUrl(act.targetUrl)) throw new Error('กรุณาระบุลิงก์ที่ถูกต้องสำหรับ ' + act.title);
         if (act.actionUrl && !DE06.safeUrl(act.actionUrl)) throw new Error('ลิงก์เพิ่มเติมไม่ถูกต้องสำหรับ ' + act.title);
         if (act.type === 'poll' && (!Array.isArray(act.pollOptions) || act.pollOptions.length < 2 || act.pollOptions.some(option => !String(option).trim()))) throw new Error('กิจกรรมโหวตต้องมีตัวเลือกอย่างน้อยสองข้อและไม่เว้นว่าง');
-        if (act.type === 'product') DE06.productQuote(act, {}, 1, false);
+        if (act.type === 'product') {
+          DE06.productQuote(act, {}, 1, false);
+          act.price = Number(act.price);
+          act.salePrice = act.salePrice === '' || act.salePrice == null ? '' : Number(act.salePrice);
+          act.customSizePrice = Number(act.customSizePrice || 0);
+          act.maxQuantity = Number(act.maxQuantity || 99);
+          act.designs = DE06.productOptions(act.designs);
+          act.colors = DE06.productOptions(act.colors);
+          act.sizes = DE06.productOptions(act.sizes);
+          act.hasCustomSize = !!act.hasCustomSize;
+        }
         if (act.type === 'form') {
           if (!Array.isArray(act.formQuestions) || !act.formQuestions.length) {
             throw new Error('แบบฟอร์มต้องมีคำถามอย่างน้อย 1 ข้อ สำหรับ ' + act.title);

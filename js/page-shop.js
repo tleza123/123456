@@ -56,8 +56,11 @@ function renderShopSection() {
   var customHtml = customProducts.map(function(item) {
     var img = item.imageUrl || 'Pre-order shirt de06 - 3.png';
     var actionStr = 'goToSection(' + JSON.stringify(item.type === 'booking' ? 'booking-section' : 'dynamic-' + item.id) + ')';
+    var rawPrice = item.type === 'product'
+      ? Number(item.salePrice !== '' && item.salePrice != null && Number(item.salePrice) < Number(item.price) ? item.salePrice : item.price)
+      : NaN;
     var priceLabel = item.type === 'product'
-      ? String(item.salePrice !== '' && item.salePrice != null ? item.salePrice : item.price) + ' บาท'
+      ? (Number.isFinite(rawPrice) ? rawPrice.toLocaleString('th-TH') + ' บาท' : 'ราคาพิเศษ')
       : (item.price || 'ราคาพิเศษ');
     return '<div class="product-card">' +
       '<div>' +

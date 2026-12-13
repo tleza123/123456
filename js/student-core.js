@@ -132,7 +132,8 @@ function openExternal(value, newTab) {
       return;
     }
   } catch (e) {}
-  window.open(url, newTab === false ? '_self' : '_blank', 'noopener');
+  var opened = window.open(url, newTab === false ? '_self' : '_blank', 'noopener');
+  if (opened === null) location.assign(url);
 }
 
 function openLightbox(src) {

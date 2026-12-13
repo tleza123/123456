@@ -307,10 +307,15 @@ function renderActivityPage(task) {
     bodyHtml = renderFormSectionBody(task, coverImgHtml);
   } else if (task.type === 'link') {
     bodyHtml = renderLinkSectionBody(task, coverImgHtml);
-  } else if (task.htmlCode && task.htmlCode.trim() !== '') {
-    bodyHtml = '<h2 class="checkin-title" style="text-align:center;">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+  } else if (task.type === 'html' || (task.type !== 'registration' && task.htmlCode && task.htmlCode.trim() !== '')) {
+    bodyHtml = '<div style="max-width:48rem; margin:0 auto;">' +
+      coverImgHtml +
+      '<h2 class="checkin-title" style="text-align:center;">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
       (task.desc ? '<p class="checkin-desc" style="text-align:center;">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
-      '<div id="form-' + escapeHtml(task.id) + '" style="width:100%; border-radius:0.75rem; overflow:hidden; background:#ffffff; border:1px solid #dce2e8;"></div>';
+      (task.htmlCode && task.htmlCode.trim() !== ''
+        ? '<div id="form-' + escapeHtml(task.id) + '" style="width:100%; border-radius:0.75rem; overflow:hidden; background:#ffffff; border:1px solid #dce2e8;"></div>'
+        : '<div class="empty-state-box">ยังไม่มีเนื้อหา HTML สำหรับกิจกรรมนี้</div>') +
+    '</div>';
   } else {
     bodyHtml = renderAnnouncementSectionBody(task, coverImgHtml);
   }
@@ -318,12 +323,14 @@ function renderActivityPage(task) {
   section.innerHTML = bodyHtml;
   host.replaceChildren(section);
 
-  if (task.type !== 'product' && task.type !== 'checkin' && task.type !== 'poll' && task.type !== 'comment' && task.type !== 'announcement' && task.type !== 'form' && task.type !== 'link' && task.htmlCode && task.htmlCode.trim() !== '') {
+  if ((task.type === 'html' || (task.type !== 'product' && task.type !== 'checkin' && task.type !== 'registration' && task.type !== 'poll' && task.type !== 'comment' && task.type !== 'announcement' && task.type !== 'form' && task.type !== 'link')) && task.htmlCode && task.htmlCode.trim() !== '') {
     var formBox = document.getElementById('form-' + task.id);
     if (formBox) {
       var iframe = document.createElement('iframe');
+      iframe.style.display = 'block';
       iframe.style.width = '100%';
       iframe.style.height = '37.5rem';
+      iframe.style.maxHeight = '75dvh';
       iframe.style.border = 'none';
       iframe.setAttribute('sandbox', 'allow-forms allow-scripts allow-popups');
       iframe.srcdoc = task.htmlCode;
@@ -474,8 +481,8 @@ function renderFormSectionBody(task, coverImgHtml) {
       (task.desc ? '<p class="checkin-desc">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
     '</div>' +
     '<div>' +
-      '<div id="form-quota-box-' + id + '" class="gform-quota-box" hidden aria-live="polite"></div>' +
-      '<form id="custom-form-' + id + '" class="gform-card" onsubmit="handleDynamicFormSubmit(event, ' + DE06.arg(task.id) + ')">' +
+      '<div id="form-quota-box-' + id + '" class="gform-quota-box" hidden aria-live="polite" style="margin-bottom:1rem;"></div>' +
+      '<form id="custom-form-' + id + '" class="gform-card" novalidate onsubmit="handleDynamicFormSubmit(event, ' + DE06.arg(task.id) + ')">' +
         '<div id="form-body-' + id + '">' + formInnerHtml + '</div>' +
         '<div id="form-msg-' + id + '" class="gform-msg" role="status" aria-live="polite"></div>' +
       '</form>' +
@@ -1391,7 +1398,7 @@ async function initFormSection(task) {
   var identity = currentStudentId;
   var gen = ++formInitGen;
   var maxResponses = getFormMaxResponses(task);
-  if (maxResponses === 0) return;
+  if (maxResponses === 0 && task.formAllowEditResponse !== true) return;
 
   try {
     var snap = await db.collection('dynamic_submissions')
@@ -1413,8 +1420,17 @@ async function initFormSection(task) {
       return tb - ta;
     });
     st.priorDocs = docs;
-    if (docs.length >= maxResponses) {
+    if (maxResponses > 0 && docs.length >= maxResponses) {
       renderFormQuotaReached(task, st);
+    } else if (maxResponses === 0 && task.formAllowEditResponse === true && docs.length > 0) {
+      var quotaBox = document.getElementById('form-quota-box-' + task.id);
+      if (quotaBox) {
+        var latestTime = docs[0] && docs[0].data && docs[0].data.submittedAt ? 'เมื่อ ' + escapeHtml(docs[0].data.submittedAt) : '';
+        quotaBox.hidden = false;
+        quotaBox.innerHTML =
+          '<div class="checkin-status ok"><strong>คุณเคยส่งคำตอบแล้ว ' + docs.length + ' ครั้ง</strong>' + (latestTime ? '<p class="gform-quota-meta">ส่งล่าสุด ' + latestTime + '</p>' : '') + '</div>' +
+          '<button type="button" class="btn-secondary gform-edit-btn" onclick="startEditFormResponse(' + DE06.arg(task.id) + ')">แก้ไขคำตอบล่าสุด</button>';
+      }
     }
   } catch (err) {
     console.warn('Form prior check error:', err);
@@ -1683,14 +1699,17 @@ function renderProductOrder(task, cover) {
       : '';
   }).join('');
 
-  var displayPrice = task.salePrice !== '' && task.salePrice != null ? task.salePrice : task.price;
+  var hasSale = task.salePrice !== '' && task.salePrice != null && Number(task.salePrice) < Number(task.price);
+  var displayPrice = hasSale ? Number(task.salePrice) : Number(task.price);
+  var priceHtml = '<p style="font-weight:600; color:var(--main-blue);">ราคา ' + escapeHtml(displayPrice.toLocaleString('th-TH')) + ' บาท' +
+    (hasSale ? '<del class="product-price-old">' + escapeHtml(Number(task.price).toLocaleString('th-TH')) + ' บาท</del>' : '') + '</p>';
   return '<div id="product-pending-banner-' + escapeHtml(task.id) + '"></div>' +
     '<div id="product-step1-' + escapeHtml(task.id) + '" class="responsive-two-col">' +
     '<div>' +
       cover +
       '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
       (task.desc ? '<p class="checkin-desc">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
-      '<p style="font-weight:600; color:var(--main-blue);">ราคา ' + escapeHtml(String(displayPrice)) + ' บาท</p>' +
+      priceHtml +
       (task.productDetails ? '<p style="white-space:pre-wrap; line-height:1.65;">' + escapeHtml(stripEmojis(task.productDetails)) + '</p>' : '') +
     '</div>' +
     '<form id="product-order-' + escapeHtml(task.id) + '" class="product-order-card" onsubmit="event.preventDefault(); submitProductOrder(' + DE06.arg(task.id) + ')">' +
