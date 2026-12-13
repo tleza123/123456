@@ -2180,24 +2180,26 @@
       // 1. POLL RESPONSES
       if (activity.type === 'poll') {
         const votes = [];
-        try {
-          const votesSnap = await DE06.allDocuments(db.collection('votes').where('activityId', '==', actId));
-          if (generation !== responsesGeneration || !isAdminAuthenticated || adminId !== currentAdminId || document.getElementById('responseActivitySelect').value !== actId) return;
-          votesSnap.forEach(doc => votes.push(doc.data()));
-        } catch (errV) {
-          console.warn('Poll votes collection read notice:', errV.message);
-        }
-        try {
-          const fbSnap = await DE06.allDocuments(db.collection('dynamic_submissions').where('activityId', '==', actId));
-          if (generation !== responsesGeneration || !isAdminAuthenticated || adminId !== currentAdminId || document.getElementById('responseActivitySelect').value !== actId) return;
-          fbSnap.forEach(doc => {
+        const [votesRes, fbRes, studentsList] = await Promise.all([
+          DE06.allDocuments(db.collection('votes').where('activityId', '==', actId)).catch(errV => {
+            console.warn('Poll votes collection read notice:', errV.message);
+            return null;
+          }),
+          DE06.allDocuments(db.collection('dynamic_submissions').where('activityId', '==', actId)).catch(errFb => {
+            console.warn('Poll dynamic_submissions notice:', errFb.message);
+            return null;
+          }),
+          loadStudentsRoster()
+        ]);
+        if (generation !== responsesGeneration || !isAdminAuthenticated || adminId !== currentAdminId || document.getElementById('responseActivitySelect').value !== actId) return;
+        if (votesRes) votesRes.forEach(doc => votes.push(doc.data()));
+        if (fbRes) {
+          fbRes.forEach(doc => {
             const d = doc.data();
             if ((d.formType === 'vote' || d.type === 'poll') && !votes.some(v => v.studentId === d.studentId && v.optionIndex === d.optionIndex)) {
               votes.push(d);
             }
           });
-        } catch (errFb) {
-          console.warn('Poll dynamic_submissions notice:', errFb.message);
         }
 
         const counts = {};
@@ -2207,6 +2209,13 @@
         });
 
         const totalVotes = votes.length;
+        const participation = initParticipationSummary({
+          students: studentsList,
+          doneRecords: votes.map(v => ({ studentId: v.studentId, studentName: v.studentName, time: v.votedAt || '' })),
+          doneLabel: 'โหวตแล้ว',
+          pendingLabel: 'ยังไม่โหวต'
+        });
+
         currentLoadedResponses = {
           type: 'poll',
           activityTitle: activity.title,
@@ -2219,6 +2228,8 @@
             <button class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออกผลโหวตเป็น CSV</button>
             <button class="btn-secondary btn-sm" onclick="copyCurrentResponsesToClipboard()">คัดลอกไป Google Sheets</button>
           </div>
+
+          ${participation.summaryHtml}
 
           <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.875rem; padding:1.25rem; margin-bottom:1.25rem;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.9375rem; flex-wrap:wrap; gap:0.625rem;">
@@ -2239,7 +2250,7 @@
                       ${optImg ? `<img src="${DE06.image(optImg)}" class="img-preview-thumb" loading="lazy" style="width:1.75rem; height:1.75rem;" onclick="openImageModal(${DE06.arg(optImg)}, ${DE06.arg(opt)})" alt="ภาพประกอบ DE 06" role="button" tabindex="0">` : ''}
                       <span>${idx + 1}. ${escapeHtml(opt)}</span>
                     </span>
-                    <span style="color:var(--main-blue);">${count} โหวต (${pct}%)</span>
+                    <span style="color:var(--main-blue);">${count} โหวต · ${pct}%</span>
                   </div>
                   <div class="poll-bar-track">
                     <div class="poll-bar-fill" style="width: ${pct}%;"></div>
@@ -2249,49 +2260,63 @@
             }).join('')}
           </div>
 
-          <h4 style="color:var(--main-blue); margin:0.9375rem 0 0.625rem;">รายชื่อนักศึกษาที่ร่วมโหวต ${votes.length} คน</h4>
-          <div class="data-table-container">
-            <table class="data-table" id="responseTable">
-              <thead><tr><th>รหัสนักศึกษา</th><th>ชื่อ-สกุล</th><th>ตัวเลือกที่โหวต</th><th>เวลา</th></tr></thead>
-              <tbody>
-                ${votes.length === 0 ? '<tr><td colspan="4" style="text-align:center; color:gray;">ยังไม่มีผู้โหวต</td></tr>' :
-                  votes.map(v => `
-                    <tr>
-                      <td><b>${v.studentId || '-'}</b></td>
-                      <td>${v.studentName || '-'}</td>
-                      <td><span style="background:#f1f5f9; padding:0.25rem 0.5rem; border-radius:0.375rem; font-weight: 400;">${escapeHtml(v.optionText || '')}</span></td>
-                      <td style="color:#64748b; font-size:0.75rem;">${v.votedAt || '-'}</td>
-                    </tr>
-                  `).join('')
-                }
-              </tbody>
-            </table>
+          <h4 class="checkin-section-heading">รายชื่อนักศึกษาที่ร่วมโหวต ${votes.length} คน</h4>
+          <div id="pollVotesContainer">
+            <div class="data-table-container">
+              <table class="data-table" id="responseTable">
+                <thead><tr><th>รหัสนักศึกษา</th><th>ชื่อ-สกุล</th><th>ตัวเลือกที่โหวต</th><th>เวลา</th></tr></thead>
+                <tbody>
+                  ${votes.length === 0 ? '<tr><td colspan="4" style="text-align:center; color:gray;">ยังไม่มีผู้โหวต</td></tr>' :
+                    votes.map(v => `
+                      <tr>
+                        <td><b>${escapeHtml(v.studentId || '-')}</b></td>
+                        <td>${escapeHtml(v.studentName || '-')}</td>
+                        <td><span style="background:#f1f5f9; padding:0.25rem 0.5rem; border-radius:0.375rem; font-weight: 400;">${escapeHtml(v.optionText || '')}</span></td>
+                        <td style="color:#64748b; font-size:0.75rem;">${escapeHtml(v.votedAt || '-')}</td>
+                      </tr>
+                    `).join('')
+                  }
+                </tbody>
+              </table>
+            </div>
           </div>
+
+          ${participation.trackerHtml}
         `;
-        DE06.paginate(content);
+        DE06.paginate(document.getElementById('pollVotesContainer'));
+        renderParticipationTable();
       }
       // 2. COMMENT RESPONSES
       else if (activity.type === 'comment') {
         const comments = [];
-        try {
-          const commentsSnap = await DE06.allDocuments(db.collection('comments').where('activityId', '==', actId).orderBy('createdAt', 'desc'), 200, true);
-          if (generation !== responsesGeneration || !isAdminAuthenticated || adminId !== currentAdminId || document.getElementById('responseActivitySelect').value !== actId) return;
-          commentsSnap.forEach(doc => comments.push({ docId: doc.id, sourceColl: 'comments', ...doc.data() }));
-        } catch (errC) {
-          console.warn('Comments collection read notice:', errC.message);
-        }
-        try {
-          const fbSnap = await DE06.allDocuments(db.collection('dynamic_submissions').where('activityId', '==', actId));
-          if (generation !== responsesGeneration || !isAdminAuthenticated || adminId !== currentAdminId || document.getElementById('responseActivitySelect').value !== actId) return;
-          fbSnap.forEach(doc => {
+        const [commentsRes, fbRes, studentsList] = await Promise.all([
+          DE06.allDocuments(db.collection('comments').where('activityId', '==', actId).orderBy('createdAt', 'desc'), 200, true).catch(errC => {
+            console.warn('Comments collection read notice:', errC.message);
+            return null;
+          }),
+          DE06.allDocuments(db.collection('dynamic_submissions').where('activityId', '==', actId)).catch(errFb => {
+            console.warn('Comments dynamic_submissions notice:', errFb.message);
+            return null;
+          }),
+          loadStudentsRoster()
+        ]);
+        if (generation !== responsesGeneration || !isAdminAuthenticated || adminId !== currentAdminId || document.getElementById('responseActivitySelect').value !== actId) return;
+        if (commentsRes) commentsRes.forEach(doc => comments.push({ docId: doc.id, sourceColl: 'comments', ...doc.data() }));
+        if (fbRes) {
+          fbRes.forEach(doc => {
             const d = doc.data();
             if ((d.formType === 'comment' || d.type === 'comment') && !comments.some(c => c.docId === doc.id)) {
               comments.push({ docId: doc.id, sourceColl: 'dynamic_submissions', ...d });
             }
           });
-        } catch (errFb) {
-          console.warn('Comments dynamic_submissions notice:', errFb.message);
         }
+
+        const participation = initParticipationSummary({
+          students: studentsList,
+          doneRecords: comments.map(c => ({ studentId: c.studentId, studentName: c.studentName, time: c.formattedTime || c.createdAt || '' })),
+          doneLabel: 'แสดงความเห็นแล้ว',
+          pendingLabel: 'ยังไม่แสดงความเห็น'
+        });
 
         currentLoadedResponses = {
           type: 'comment',
@@ -2306,11 +2331,13 @@
             <button class="btn-secondary btn-sm" onclick="copyCurrentResponsesToClipboard()">คัดลอกไป Google Sheets</button>
           </div>
 
+          ${participation.summaryHtml}
+
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.9375rem;">
             <h3 style="margin:0; color:var(--main-blue); font-size:1.125rem;">ความคิดเห็นทั้งหมด ${comments.length} ข้อความ</h3>
           </div>
 
-          <div style="display:flex; flex-direction:column; gap:0.75rem;">
+          <div id="commentsListContainer" style="display:flex; flex-direction:column; gap:0.75rem;">
             ${comments.length === 0 ? '<div style="text-align:center; padding:1.875rem; color:gray;">ยังไม่มีความคิดเห็นในหัวข้อนี้</div>' :
               comments.map(c => `
                 <div style="background:white; border:1px solid #e2e8f0; border-radius:0.875rem; padding:1rem; box-shadow:0 0.125rem 0.375rem rgba(0,0,0,0.03);">
@@ -2320,7 +2347,7 @@
                       ${c.studentId ? `<span style="color:#64748b; font-size:0.75rem; margin-left:0.5rem;">· ${escapeHtml(c.studentId)}</span>` : ''}
                     </div>
                     <div style="display:flex; align-items:center; gap:0.625rem;">
-                      <span style="color:#94a3b8; font-size:0.75rem;">${c.formattedTime || c.createdAt || ''}</span>
+                      <span style="color:#94a3b8; font-size:0.75rem;">${escapeHtml(c.formattedTime || c.createdAt || '')}</span>
                       <button class="btn-danger btn-sm" onclick="adminDeleteComment(${DE06.arg(c.docId)})" style="padding:0.25rem 0.5rem; font-size:0.6875rem;">ลบข้อความ</button>
                     </div>
                   </div>
@@ -2336,12 +2363,18 @@
               `).join('')
             }
           </div>
+
+          ${participation.trackerHtml}
         `;
-        DE06.paginate(content);
+        DE06.paginate(document.getElementById('commentsListContainer'));
+        renderParticipationTable();
       }
       // 3. FORM RESPONSES
       else if (activity.type === 'form' || activity.type === 'product') {
-        const subSnap = await DE06.allDocuments(db.collection('dynamic_submissions').where('activityId', '==', actId));
+        const [subSnap, studentsList] = await Promise.all([
+          DE06.allDocuments(db.collection('dynamic_submissions').where('activityId', '==', actId)),
+          loadStudentsRoster()
+        ]);
         if (generation !== responsesGeneration || !isAdminAuthenticated || adminId !== currentAdminId || document.getElementById('responseActivitySelect').value !== actId) return;
         const subs = [];
         subSnap.forEach(doc => {
@@ -2351,6 +2384,13 @@
         });
 
         const isProduct = activity.type === 'product';
+        const participation = initParticipationSummary({
+          students: studentsList,
+          doneRecords: subs.map(s => ({ studentId: s.studentId, studentName: s.studentName, time: s.submittedAt || '' })),
+          doneLabel: isProduct ? 'สั่งซื้อแล้ว' : 'ทำแล้ว',
+          pendingLabel: isProduct ? 'ยังไม่สั่งซื้อ' : 'ยังไม่ทำ'
+        });
+
         const productLabels = ['แบบสินค้า', 'สี', 'ไซส์', 'จำนวน', 'ราคาต่อชิ้น', 'ยอดสั่งซื้อ', 'สถานะ'];
         const formQuestions = isProduct
           ? []
@@ -2412,26 +2452,33 @@
             <button class="btn-secondary btn-sm" onclick="copyCurrentResponsesToClipboard()">คัดลอกไป Google Sheets</button>
           </div>
 
+          ${participation.summaryHtml}
+
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.9375rem;">
             <h3 style="margin:0; color:var(--main-blue); font-size:1.125rem;">${isProduct ? 'รายการสั่งซื้อ' : 'การตอบรับแบบฟอร์ม'} ${subs.length} รายการ</h3>
           </div>
 
           ${statsHtml}
 
-          <div class="data-table-container">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  ${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}
-                </tr>
-              </thead>
-              <tbody>
-                ${tableRowsHtml}
-              </tbody>
-            </table>
+          <div id="formSubsContainer">
+            <div class="data-table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    ${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${tableRowsHtml}
+                </tbody>
+              </table>
+            </div>
           </div>
+
+          ${participation.trackerHtml}
         `;
-        DE06.paginate(content);
+        DE06.paginate(document.getElementById('formSubsContainer'));
+        renderParticipationTable();
       }
       // 4. CHECKIN RESPONSES
       else if (activity.type === 'checkin') {
@@ -2646,13 +2693,17 @@
         if (subRes.status === 'rejected') throw subRes.reason;
 
         const studentNameMap = {};
+        const regStudentsList = [];
         if (studentsRes.status === 'fulfilled' && studentsRes.value) {
           studentsRes.value.forEach(doc => {
             const d = doc.data() || {};
             const sid = String(d.studentId || doc.id);
-            studentNameMap[sid] = String(d.name || d.studentName || '');
-            allStudentsMap[sid] = studentNameMap[sid];
+            const sname = String(d.name || d.studentName || '');
+            studentNameMap[sid] = sname;
+            allStudentsMap[sid] = sname;
+            regStudentsList.push({ studentId: sid, name: sname });
           });
+          regStudentsList.sort((a, b) => a.studentId.localeCompare(b.studentId));
         }
 
         const regList = [];
@@ -2724,6 +2775,14 @@
           search: ''
         };
 
+        const regParticipation = initParticipationSummary({
+          students: regStudentsList,
+          doneRecords: regList.map(r => ({ studentId: r.studentId, studentName: r.studentName, time: r.registeredAt || '' })),
+          doneLabel: 'ลงทะเบียนแล้ว',
+          pendingLabel: 'ยังไม่ลงทะเบียน',
+          defaultTab: 'pending'
+        });
+
         content.innerHTML = `
           <div class="export-actions-bar">
             <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออกรายชื่อลงทะเบียนเป็น CSV</button>
@@ -2756,8 +2815,11 @@
             <input type="text" id="regSearchInput" aria-label="ค้นหาผู้ลงทะเบียนด้วยเลข รหัสนักศึกษา หรือชื่อ" placeholder="ค้นหาเลขลงทะเบียน รหัสนักศึกษา หรือชื่อ..." oninput="filterRegistrationList(this.value)">
           </div>
           <div id="regListContainer"></div>
+
+          ${regParticipation.trackerHtml}
         `;
         renderRegistrationTable();
+        renderParticipationTable();
       } else {
         content.innerHTML = `
           <div style="background:#f8fafc; padding:1.25rem; border-radius:0.75rem; text-align:center; color:var(--text-muted);">
@@ -2771,6 +2833,155 @@
       if (generation !== responsesGeneration || !isAdminAuthenticated) return;
       content.innerHTML = '<div class="msg-box msg-error">เกิดข้อผิดพลาดในการโหลดผล: ' + escapeHtml(err.message) + '</div>';
     }
+  }
+
+  let currentParticipationView = { doneLabel: 'ทำแล้ว', pendingLabel: 'ยังไม่ทำ', done: [], pending: [], tab: 'done', search: '' };
+
+  async function loadStudentsRoster() {
+    try {
+      const snap = await DE06.allDocuments(db.collection('students'));
+      const list = [];
+      snap.forEach(doc => {
+        const d = doc.data() || {};
+        const sid = String(d.studentId || doc.id || '').trim();
+        if (!sid) return;
+        const sname = String(d.name || d.studentName || '').trim();
+        allStudentsMap[sid] = sname;
+        list.push({ studentId: sid, name: sname });
+      });
+      list.sort((a, b) => a.studentId.localeCompare(b.studentId));
+      return list;
+    } catch (err) {
+      console.warn('Students roster read notice:', err.message);
+      return [];
+    }
+  }
+
+  function initParticipationSummary({ students, doneRecords, doneLabel, pendingLabel, defaultTab }) {
+    const roster = Array.isArray(students) ? students : [];
+    const nameMap = {};
+    roster.forEach(s => { nameMap[s.studentId] = s.name || ''; });
+
+    const doneMap = new Map();
+    (doneRecords || []).forEach(rec => {
+      const sid = String((rec && rec.studentId) || '').trim();
+      if (!sid) return;
+      const prev = doneMap.get(sid);
+      const name = String((rec && rec.studentName) || nameMap[sid] || (prev && prev.name) || '').trim();
+      const time = String((rec && rec.time) || (prev && prev.time) || '').trim();
+      doneMap.set(sid, { studentId: sid, name, time });
+    });
+
+    const doneList = Array.from(doneMap.values()).sort((a, b) => a.studentId.localeCompare(b.studentId));
+    const pendingList = roster.filter(s => !doneMap.has(s.studentId));
+    const totalCount = doneList.length + pendingList.length;
+    const pct = totalCount > 0 ? Math.round((doneList.length / totalCount) * 100) : 0;
+
+    currentParticipationView = {
+      doneLabel: doneLabel || 'ทำแล้ว',
+      pendingLabel: pendingLabel || 'ยังไม่ทำ',
+      done: doneList,
+      pending: pendingList,
+      tab: defaultTab === 'pending' ? 'pending' : 'done',
+      search: ''
+    };
+
+    const summaryHtml = `
+      <div class="checkin-summary-grid" id="participationSummaryGrid">
+        <div class="checkin-summary-card is-ontime">
+          <div class="checkin-summary-label">${escapeHtml(currentParticipationView.doneLabel)}</div>
+          <div class="checkin-summary-value">${doneList.length} <span class="checkin-summary-unit">คน</span></div>
+        </div>
+        <div class="checkin-summary-card is-absent">
+          <div class="checkin-summary-label">${escapeHtml(currentParticipationView.pendingLabel)}</div>
+          <div class="checkin-summary-value">${pendingList.length} <span class="checkin-summary-unit">คน</span></div>
+        </div>
+        <div class="checkin-summary-card is-total">
+          <div class="checkin-summary-label">ทั้งหมด</div>
+          <div class="checkin-summary-value">${totalCount} <span class="checkin-summary-unit">คน</span></div>
+        </div>
+        <div class="checkin-summary-card is-late">
+          <div class="checkin-summary-label">อัตราการทำ</div>
+          <div class="checkin-summary-value">${pct}<span class="checkin-summary-unit">%</span></div>
+        </div>
+      </div>
+    `;
+
+    const trackerHtml = `
+      <div id="participationTrackerSection" style="margin-top:1.25rem;">
+        <h4 class="checkin-section-heading">สรุปสถานะรายบุคคล</h4>
+        <div class="size-filter-tabs" style="margin-bottom:0.75rem;">
+          <button type="button" id="partTabDone" class="size-filter-tab ${currentParticipationView.tab === 'done' ? 'active' : ''}" onclick="switchParticipationTab('done')">${escapeHtml(currentParticipationView.doneLabel)} ${doneList.length} คน</button>
+          <button type="button" id="partTabPending" class="size-filter-tab ${currentParticipationView.tab === 'pending' ? 'active' : ''}" onclick="switchParticipationTab('pending')">${escapeHtml(currentParticipationView.pendingLabel)} ${pendingList.length} คน</button>
+        </div>
+        <div class="checkin-search-row">
+          <input type="text" id="participationSearchInput" aria-label="ค้นหารหัสนักศึกษาหรือชื่อในสรุปสถานะ" placeholder="ค้นหารหัสนักศึกษาหรือชื่อ..." oninput="filterParticipationList(this.value)">
+        </div>
+        <div id="participationTableContainer"></div>
+      </div>
+    `;
+
+    return { summaryHtml, trackerHtml, doneCount: doneList.length, pendingCount: pendingList.length, totalCount, pct };
+  }
+
+  function switchParticipationTab(tab) {
+    currentParticipationView.tab = tab === 'pending' ? 'pending' : 'done';
+    const doneBtn = document.getElementById('partTabDone');
+    const pendingBtn = document.getElementById('partTabPending');
+    if (doneBtn) doneBtn.classList.toggle('active', currentParticipationView.tab === 'done');
+    if (pendingBtn) pendingBtn.classList.toggle('active', currentParticipationView.tab === 'pending');
+    renderParticipationTable();
+  }
+
+  function filterParticipationList(val) {
+    currentParticipationView.search = val || '';
+    renderParticipationTable();
+  }
+
+  function renderParticipationTable() {
+    const container = document.getElementById('participationTableContainer');
+    if (!container) return;
+    const isDone = currentParticipationView.tab === 'done';
+    const list = isDone ? (currentParticipationView.done || []) : (currentParticipationView.pending || []);
+    const query = String(currentParticipationView.search || '').trim().toLowerCase();
+    const filtered = list.filter(item => {
+      if (!query) return true;
+      return String(item.studentId || '').toLowerCase().includes(query) || String(item.name || '').toLowerCase().includes(query);
+    });
+    const badgeHtml = isDone
+      ? `<span class="checkin-badge checkin-badge-ontime">${escapeHtml(currentParticipationView.doneLabel)}</span>`
+      : `<span class="checkin-badge checkin-badge-absent">${escapeHtml(currentParticipationView.pendingLabel)}</span>`;
+    const emptyMsg = query
+      ? 'ไม่พบนักศึกษาที่ตรงกับคำค้นหา'
+      : (isDone ? 'ยังไม่มีนักศึกษาที่ทำรายการนี้' : 'นักศึกษาทุกคนทำรายการนี้ครบแล้ว');
+
+    const rowsHtml = filtered.length === 0
+      ? `<tr><td colspan="${isDone ? 4 : 3}" style="text-align:center; color:#64748b; padding:1.5rem;">${emptyMsg}</td></tr>`
+      : filtered.map(item => `
+          <tr>
+            <td><b>${escapeHtml(item.studentId)}</b></td>
+            <td>${escapeHtml(item.name || '-')}</td>
+            <td>${badgeHtml}</td>
+            ${isDone ? `<td style="color:#64748b; white-space:nowrap;">${escapeHtml(item.time || '-')}</td>` : ''}
+          </tr>
+        `).join('');
+
+    container.innerHTML = `
+      <div class="data-table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>รหัสนักศึกษา</th>
+              <th>ชื่อ-สกุล</th>
+              <th>สถานะ</th>
+              ${isDone ? '<th>เวลา</th>' : ''}
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+    DE06.paginate(container);
   }
 
   let currentRegView = { actId: '', activityTitle: '', groups: [], list: [], search: '' };

@@ -735,6 +735,14 @@ async function setupPage(browser, initPayload) {
     await adminRespPage.locator('#regSearchInput').fill('');
     assert.strictEqual(await adminRespPage.locator('#regListContainer tbody tr').count(), 2);
 
+    // Verify participation tracker shows pending student 66000003 and switches to done tab
+    await adminRespPage.waitForSelector('#participationTrackerSection');
+    const pendingText = await adminRespPage.locator('#participationTableContainer').textContent();
+    assert(pendingText.includes('66000003') && pendingText.includes('ยังไม่ลงทะเบียน'), 'Expected 66000003 in pending tracker, got: ' + pendingText);
+    await adminRespPage.locator('#partTabDone').click();
+    const doneText = await adminRespPage.locator('#participationTableContainer').textContent();
+    assert(doneText.includes('66000001') && doneText.includes('66000002') && !doneText.includes('66000003'), 'Expected 66000001 & 66000002 in done tracker');
+
     // Responsive check on admin responses (desktop & mobile)
     assert.strictEqual(await adminRespPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, 'Admin desktop overflow');
     await adminRespPage.setViewportSize({ width: 390, height: 844 });
