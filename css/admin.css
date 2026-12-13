@@ -76,10 +76,9 @@
       }
     }
 
-    /* Sticky White Topbar (DEShop + PPhitchaya inspired) */
+    /* Static White Topbar (DEShop + PPhitchaya inspired) */
     .admin-topbar {
-      position: sticky;
-      top: 0.5rem;
+      position: relative;
       z-index: 60;
       background: #ffffff;
       border: 1px solid #e2e8f0;
@@ -1662,8 +1661,6 @@
         padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0));
       }
       .admin-topbar {
-        position: static;
-        top: auto;
         margin-bottom: 0.75rem;
         padding: 0.5rem 0.875rem;
       }
