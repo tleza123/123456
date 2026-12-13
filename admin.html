@@ -41,23 +41,35 @@
 
 <div class="dashboard-container">
 
-  <!-- Header -->
-  <div class="dashboard-header">
-    <h1>DE 06 Admin Dashboard</h1>
-    <p>ระบบจัดการหลังบ้านและกิจกรรมนักศึกษา สาขาวิชาผู้ประกอบการดิจิทัล รุ่น 06</p>
-    <div class="header-actions">
-      <span id="currentAdminBadge" style="display:none; padding:0.3125rem 0.75rem; border-radius:1.25rem; font-size:0.75rem; font-weight:600;"></span>
-      <a href="index.html" class="btn-site-link">ไปที่หน้าเว็บนักศึกษา</a>
-      <button id="headerLogoutBtn" onclick="logoutAdmin()" class="btn-site-link" style="display:none; cursor:pointer; background:rgba(239, 68, 68, 0.2); border-color:rgba(239, 68, 68, 0.4); color:#fca5a5;">ออกจากระบบ Admin</button>
-      <button id="headerRefreshBtn" onclick="refreshData()" class="btn-site-link" style="display:none; cursor:pointer; background:none;">โหลดข้อมูลใหม่</button>
+  <!-- Sticky Topbar Header -->
+  <header class="admin-topbar">
+    <div class="admin-topbar-brand">
+      <div class="admin-brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
+      <h1>DE 06 Admin</h1>
+      <span id="currentAdminBadge" class="admin-role-pill" style="display:none;"></span>
     </div>
-  </div>
+    <div class="admin-topbar-actions">
+      <a href="index.html" class="btn-site-link">หน้าเว็บนักศึกษา</a>
+      <button type="button" id="headerLogoutBtn" onclick="logoutAdmin()" class="btn-topbar-danger" style="display:none;">ออกจากระบบ</button>
+      <div class="am-wrap" id="headerUtilityMenuWrap" style="display:none;">
+        <button type="button" class="am-btn" aria-label="เมนูเพิ่มเติม" aria-haspopup="menu" aria-expanded="false" onclick="toggleActionMenu(this)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        </button>
+        <div class="am-menu" role="menu">
+          <button type="button" id="headerRefreshBtn" role="menuitem" class="am-item" onclick="closeAllActionMenus(); refreshData()">โหลดข้อมูลใหม่</button>
+        </div>
+      </div>
+    </div>
+  </header>
 
   <!-- Login Box (Dual-Mode: Master Admin & Student Admin) -->
-  <div class="box" id="loginBox" style="max-width: 31.25rem; margin: 0 auto;">
+  <div class="box" id="loginBox" style="max-width: 31.25rem; margin: 1.5rem auto 0;">
     <div class="box-title">
       <span>เข้าสู่ระบบ Admin Dashboard</span>
     </div>
+    <p style="color: var(--text-muted); font-size: 0.875rem; margin: -0.5rem 0 1rem;">ระบบจัดการหลังบ้านและกิจกรรมนักศึกษา DE 06</p>
     <form id="adminLoginForm" onsubmit="event.preventDefault(); attemptLogin()">
       <label for="adminLoginInput">รหัสนักศึกษา</label>
       <input type="password" id="adminLoginInput" placeholder="รหัสนักศึกษา" autocomplete="current-password" required>
@@ -70,13 +82,13 @@
   <div id="adminPanel" style="display: none;">
 
     <!-- Navigation Tabs -->
-    <div class="nav-tabs">
-      <button type="button" class="nav-tab active" onclick="switchTab('tab-activities')">จัดการกิจกรรม</button>
-      <button type="button" class="nav-tab" onclick="switchTab('tab-announcement')">ประกาศด่วนหน้าหลัก</button>
-      <button type="button" class="nav-tab" onclick="switchTab('tab-responses')">ดูผลตอบรับและส่งออกชีต</button>
-      <button type="button" class="nav-tab" id="nav-tab-admins" onclick="switchTab('tab-admins')">จัดการแอดมิน</button>
-      <button type="button" class="nav-tab" id="nav-tab-settings" onclick="switchTab('tab-settings')">ตั้งค่าระบบและรหัสผ่าน</button>
-      <button type="button" class="nav-tab" id="nav-tab-logs" onclick="switchTab('tab-logs')">ประวัติการทำงาน</button>
+    <div class="nav-tabs" role="tablist">
+      <button type="button" class="nav-tab active" onclick="switchTab('tab-activities')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>จัดการกิจกรรม</button>
+      <button type="button" class="nav-tab" onclick="switchTab('tab-announcement')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>ประกาศด่วนหน้าหลัก</button>
+      <button type="button" class="nav-tab" onclick="switchTab('tab-responses')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>ดูผลตอบรับและส่งออกชีต</button>
+      <button type="button" class="nav-tab" id="nav-tab-admins" onclick="switchTab('tab-admins')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>จัดการแอดมิน</button>
+      <button type="button" class="nav-tab" id="nav-tab-settings" onclick="switchTab('tab-settings')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>ตั้งค่าระบบและรหัสผ่าน</button>
+      <button type="button" class="nav-tab" id="nav-tab-logs" onclick="switchTab('tab-logs')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>ประวัติการทำงาน</button>
     </div>
 
     <!-- TAB 1: จัดการกิจกรรม -->
@@ -192,8 +204,16 @@
           <span>ดูผลตอบรับและส่งออกชีต</span>
           <div class="responses-toolbar-actions">
             <button type="button" id="btnSyncSheetTab" class="btn-sheets btn-sm" onclick="syncCurrentResponseToSheet()" hidden>ซิงค์เข้า Google Sheets</button>
-            <a id="btnOpenSheetTab" class="btn-secondary btn-sm checkin-map-link" href="#" target="_blank" rel="noopener noreferrer" hidden>เปิดแท็บชีตนี้</a>
-            <button type="button" class="btn-secondary btn-sm" onclick="loadResponsesData()">อัปเดตข้อมูล</button>
+            <div class="am-wrap" id="responsesToolbarMenu">
+              <button type="button" class="am-btn btn-sm" aria-label="ตัวเลือกข้อมูล" aria-haspopup="menu" aria-expanded="false" onclick="toggleActionMenu(this)">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+                <span>ตัวเลือก</span>
+              </button>
+              <div class="am-menu" role="menu">
+                <a id="btnOpenSheetTab" role="menuitem" class="am-item" href="#" target="_blank" rel="noopener noreferrer" onclick="closeAllActionMenus()" hidden>เปิดแท็บชีตนี้</a>
+                <button type="button" role="menuitem" class="am-item" onclick="closeAllActionMenus(); loadResponsesData()">อัปเดตข้อมูล</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -214,10 +234,18 @@
           <div class="box-title">
             <span>รายการจองเสื้อช็อปและสลิปชำระเงิน</span>
             <div class="responses-toolbar-actions">
-              <button type="button" class="btn-secondary btn-sm" onclick="copySizeSummaryToClipboard()">คัดลอกสรุปไซส์</button>
               <button type="button" class="btn-sheets btn-sm" onclick="exportBookingsToCSV()">ส่งออก CSV</button>
-              <button type="button" class="btn-secondary btn-sm" onclick="copyBookingsToClipboard()">คัดลอกไป Sheets</button>
-              <button type="button" class="btn-secondary btn-sm" onclick="loadBookingsData()">ดึงข้อมูลล่าสุด</button>
+              <div class="am-wrap">
+                <button type="button" class="am-btn btn-sm" aria-label="ตัวเลือกการจองเสื้อ" aria-haspopup="menu" aria-expanded="false" onclick="toggleActionMenu(this)">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+                  <span>ตัวเลือก</span>
+                </button>
+                <div class="am-menu" role="menu">
+                  <button type="button" role="menuitem" class="am-item" onclick="closeAllActionMenus(); copySizeSummaryToClipboard()">คัดลอกสรุปไซส์</button>
+                  <button type="button" role="menuitem" class="am-item" onclick="closeAllActionMenus(); copyBookingsToClipboard()">คัดลอกไป Google Sheets</button>
+                  <button type="button" role="menuitem" class="am-item" onclick="closeAllActionMenus(); loadBookingsData()">ดึงข้อมูลล่าสุด</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -228,29 +256,41 @@
           </select>
           <div id="bookings-status" class="data-status" role="status"></div>
           <div class="stats-summary-grid">
-            <div class="stat-card-premium">
-              <div class="stat-title">ยอดเสื้อชำระแล้ว</div>
+            <div class="stat-card-premium is-total">
+              <div class="bento-kpi-head">
+                <div class="stat-title">ยอดเสื้อชำระแล้ว</div>
+                <span class="bento-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>
+              </div>
               <div class="stat-value"><span id="stat_paid_shirts_val" style="color:var(--main-blue);">0</span> <span style="font-size:1rem; font-weight: 400; color:#526173;">ตัว</span></div>
               <div class="stat-subtext" id="stat_shirts_subtext">จากยอดจองทั้งหมด <b id="stat_total_shirts">0</b> ตัว • รอชำระ <b id="stat_pending_shirts_val" style="color:#b45309;">0</b> ตัว</div>
             </div>
 
-            <div class="stat-card-premium">
-              <div class="stat-title">ผู้สั่งซื้อที่ชำระแล้ว</div>
+            <div class="stat-card-premium is-ontime">
+              <div class="bento-kpi-head">
+                <div class="stat-title">ผู้สั่งซื้อที่ชำระแล้ว</div>
+                <span class="bento-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+              </div>
               <div class="stat-value"><span id="stat_paid_orders_val" style="color:#15803d;">0</span> <span style="font-size:1rem; font-weight: 400; color:#526173;">คน</span></div>
               <div class="stat-subtext" id="stat_orders_subtext">จากทั้งหมด <b id="stat_total_orders">0</b> คน • รอชำระ <b id="stat_pending_count" style="color:#b45309;">0</b> คน</div>
             </div>
 
-            <div class="stat-card-premium">
-              <div class="stat-title">ยอดชำระที่บันทึก</div>
+            <div class="stat-card-premium is-ontime">
+              <div class="bento-kpi-head">
+                <div class="stat-title">ยอดชำระที่บันทึก</div>
+                <span class="bento-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg></span>
+              </div>
               <div class="stat-value" id="stat_total_income" style="color:#15803d;">0 ฿</div>
               <div class="stat-subtext" id="stat_income_subtext">จากยอดคำสั่งซื้อทั้งหมด 0 ฿</div>
             </div>
 
-            <div class="stat-card-premium">
-              <div class="stat-title">ความคืบหน้าการชำระเงิน</div>
+            <div class="stat-card-premium is-total">
+              <div class="bento-kpi-head">
+                <div class="stat-title">ความคืบหน้าการชำระเงิน</div>
+                <span class="bento-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></span>
+              </div>
               <div class="stat-value" id="stat_payment_percentage" style="color:var(--main-blue);">0%</div>
-              <div class="size-progress-bar" style="margin-top:0.375rem; height:0.375rem;">
-                <div id="stat_payment_progress_fill" class="size-progress-fill" style="width: 0%; background: var(--main-blue);"></div>
+              <div class="bento-kpi-bar">
+                <div id="stat_payment_progress_fill" class="bento-kpi-fill" style="width: 0%;"></div>
               </div>
             </div>
           </div>
@@ -452,9 +492,9 @@
 
     <!-- Sticky Floating Save Bar -->
     <div class="floating-save-bar">
-      <span> มีการเปลี่ยนแปลง? อย่าลืมกดบันทึก</span>
+      <span>บันทึกการเปลี่ยนแปลงทั้งหมด</span>
       <button class="btn-success" onclick="saveAllChanges()" style="padding: 0.625rem 1.5rem;">
-         บันทึกข้อมูลทั้งหมด
+        บันทึกข้อมูลทั้งหมด
       </button>
     </div>
     <div id="globalMsg"></div>

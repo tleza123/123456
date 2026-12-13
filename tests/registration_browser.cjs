@@ -771,6 +771,7 @@ async function setupPage(browser, initPayload) {
     );
 
     // Admin reshuffle ALL registrants -> locked Student 1 stays หัวใจแดง, Student 2 balanced to หัวใจน้ำเงิน
+    await adminRespPage.locator('#regActionsMenuBtn').click();
     await adminRespPage.locator('#btnRegRandomizeAll').click();
     await adminRespPage.waitForFunction(() =>
       window.mockData.dynamic_submissions['reg_reg-main_66000001'].regGroup.name === 'หัวใจแดง' &&

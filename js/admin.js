@@ -173,7 +173,8 @@
       document.getElementById('loginBox').style.display = 'none';
       document.getElementById('adminPanel').style.display = 'block';
       document.getElementById('headerLogoutBtn').style.display = 'inline-flex';
-      document.getElementById('headerRefreshBtn').style.display = 'inline-flex';
+      const utilWrapAuto = document.getElementById('headerUtilityMenuWrap');
+      if (utilWrapAuto) utilWrapAuto.style.display = 'inline-flex';
 
       applyRolePermissionsToUI();
 
@@ -228,7 +229,8 @@
       document.getElementById('loginBox').style.display = 'none';
       document.getElementById('adminPanel').style.display = 'block';
       document.getElementById('headerLogoutBtn').style.display = 'inline-flex';
-      document.getElementById('headerRefreshBtn').style.display = 'inline-flex';
+      const utilWrapLogin = document.getElementById('headerUtilityMenuWrap');
+      if (utilWrapLogin) utilWrapLogin.style.display = 'inline-flex';
       msgEl.innerHTML = '';
 
       applyRolePermissionsToUI();
@@ -275,7 +277,8 @@
     DE06.session.setItem('de06_admin_signed_out', 'true');
     document.getElementById('adminPanel').style.display = 'none';
     document.getElementById('headerLogoutBtn').style.display = 'none';
-    document.getElementById('headerRefreshBtn').style.display = 'none';
+    const utilWrapLogout = document.getElementById('headerUtilityMenuWrap');
+    if (utilWrapLogout) utilWrapLogout.style.display = 'none';
     const badgeEl = document.getElementById('currentAdminBadge');
     if (badgeEl) badgeEl.style.display = 'none';
     document.getElementById('loginBox').style.display = 'block';
@@ -512,12 +515,18 @@
             </span>
           </div>
           <div class="task-card-actions">
-            ${canShare ? `<button type="button" class="btn-secondary btn-sm" onclick="copyActivityShareLink(${DE06.arg(act.id)})">คัดลอกลิงก์</button>` : ''}
-            <button type="button" class="${isHidden ? 'btn-sm' : 'btn-secondary btn-sm'}" onclick="toggleHideActivity(${index})">${isHidden ? 'แสดง' : 'ซ่อน'}</button>
-            <button type="button" class="btn-secondary btn-sm" onclick="duplicateActivity(${index})" title="คัดลอกกิจกรรมนี้">คัดลอก</button>
-            <button type="button" class="btn-secondary btn-sm" onclick="moveActivity(${index}, -1)" ${!canMoveUp ? 'disabled' : ''} aria-label="เลื่อนกิจกรรมขึ้น">ขึ้น</button>
-            <button type="button" class="btn-secondary btn-sm" onclick="moveActivity(${index}, 1)" ${!canMoveDown ? 'disabled' : ''} aria-label="เลื่อนกิจกรรมลง">ลง</button>
-            <button type="button" class="btn-danger btn-sm" onclick="removeActivity(${index})">ลบ</button>
+            ${renderActionMenu({
+              label: 'จัดการกิจกรรม',
+              items: [
+                ...(canShare ? [{ label: 'คัดลอกลิงก์', onClick: `copyActivityShareLink(${DE06.arg(act.id)})` }] : []),
+                { label: isHidden ? 'แสดงกิจกรรม' : 'ซ่อนกิจกรรม', onClick: `toggleHideActivity(${index})` },
+                { label: 'คัดลอกกิจกรรม', onClick: `duplicateActivity(${index})` },
+                { label: 'เลื่อนขึ้น', onClick: `moveActivity(${index}, -1)`, disabled: !canMoveUp },
+                { label: 'เลื่อนลง', onClick: `moveActivity(${index}, 1)`, disabled: !canMoveDown },
+                { divider: true },
+                { label: 'ลบกิจกรรม', onClick: `removeActivity(${index})`, danger: true }
+              ]
+            })}
           </div>
         </div>
 
@@ -941,11 +950,15 @@
                 <div class="form-q-card${isSection ? ' is-section-break' : ''}">
                   <div class="form-q-header">
                     <span class="form-q-title">${isSection ? 'ส่วนแบ่งหน้าใหม่' : ('คำถามที่ ' + questionCounter)}</span>
-                    <div class="checkin-action-group">
-                      <button type="button" class="btn-secondary btn-sm" onclick="moveFormQuestion(${index}, ${qIdx}, -1)" ${qIdx === 0 ? 'disabled' : ''}>ขึ้น</button>
-                      <button type="button" class="btn-secondary btn-sm" onclick="moveFormQuestion(${index}, ${qIdx}, 1)" ${qIdx === act.formQuestions.length - 1 ? 'disabled' : ''}>ลง</button>
-                      <button type="button" class="btn-danger btn-sm" onclick="removeFormQuestion(${index}, ${qIdx})">ลบคำถามนี้</button>
-                    </div>
+                    ${renderActionMenu({
+                      label: 'จัดการคำถาม',
+                      items: [
+                        { label: 'เลื่อนขึ้น', onClick: `moveFormQuestion(${index}, ${qIdx}, -1)`, disabled: qIdx === 0 },
+                        { label: 'เลื่อนลง', onClick: `moveFormQuestion(${index}, ${qIdx}, 1)`, disabled: qIdx === act.formQuestions.length - 1 },
+                        { divider: true },
+                        { label: 'ลบคำถามนี้', onClick: `removeFormQuestion(${index}, ${qIdx})`, danger: true }
+                      ]
+                    })}
                   </div>
                   <div class="field-row">
                     <div style="flex:2;">
@@ -1200,10 +1213,84 @@
     });
   }
 
+  function closeAllActionMenus(exceptWrap) {
+    document.querySelectorAll('.am-wrap.is-open').forEach(wrap => {
+      if (wrap === exceptWrap) return;
+      wrap.classList.remove('is-open');
+      const trig = wrap.querySelector('.am-btn');
+      if (trig) trig.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function toggleActionMenu(triggerBtn) {
+    const wrap = triggerBtn && triggerBtn.closest('.am-wrap');
+    if (!wrap) return;
+    const willOpen = !wrap.classList.contains('is-open');
+    closeAllVisualPickers();
+    closeAllActionMenus(wrap);
+    wrap.classList.toggle('is-open', willOpen);
+    triggerBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  }
+
+  function renderActionMenu({ id, label, buttonText, align, items }) {
+    const menuIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>';
+    const itemsHtml = (items || []).map(item => {
+      if (!item) return '';
+      if (item.divider) return '<div class="am-divider" role="separator"></div>';
+      const idAttr = item.id ? ` id="${escapeHtml(item.id)}"` : '';
+      const cls = 'am-item' + (item.danger ? ' is-danger' : '');
+      const disAttr = item.disabled ? ' disabled' : '';
+      const clickAttr = item.onClick ? ` onclick="closeAllActionMenus(); ${item.onClick}"` : ' onclick="closeAllActionMenus()"';
+      return `<button type="button" role="menuitem"${idAttr} class="${cls}"${disAttr}${clickAttr}>${escapeHtml(item.label || '')}</button>`;
+    }).join('');
+    const alignCls = align === 'left' ? ' am-left' : '';
+    const trigIdAttr = id ? ` id="${escapeHtml(id)}"` : '';
+    return `
+      <div class="am-wrap${alignCls}">
+        <button type="button"${trigIdAttr} class="am-btn btn-sm" aria-label="${escapeHtml(label || 'ตัวเลือก')}" aria-haspopup="menu" aria-expanded="false" onclick="toggleActionMenu(this)">
+          ${menuIcon}${buttonText ? `<span>${escapeHtml(buttonText)}</span>` : ''}
+        </button>
+        <div class="am-menu" role="menu">${itemsHtml}</div>
+      </div>
+    `;
+  }
+
+  function bentoKpiIcon(key) {
+    const icons = {
+      check: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+      clock: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>',
+      alert: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+      users: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+      percent: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>',
+      ticket: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v14"/></svg>',
+      seat: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h6"/></svg>'
+    };
+    return icons[key] || icons.users;
+  }
+
+  function renderBentoKpiCard({ tone, label, value, unit, iconKey, progressPct }) {
+    const toneClass = tone ? ' ' + tone : '';
+    const unitHtml = unit ? ` <span class="checkin-summary-unit">${escapeHtml(unit)}</span>` : '';
+    const barHtml = typeof progressPct === 'number'
+      ? `<div class="bento-kpi-bar"><div class="bento-kpi-fill" style="width:${Math.max(0, Math.min(100, progressPct))}%;"></div></div>`
+      : '';
+    return `
+      <div class="checkin-summary-card${toneClass}">
+        <div class="bento-kpi-head">
+          <div class="checkin-summary-label">${escapeHtml(label || '')}</div>
+          <span class="bento-kpi-icon" aria-hidden="true">${bentoKpiIcon(iconKey)}</span>
+        </div>
+        <div class="checkin-summary-value">${escapeHtml(String(value))}${unitHtml}</div>
+        ${barHtml}
+      </div>
+    `;
+  }
+
   function toggleVisualPicker(triggerBtn) {
     const wrap = triggerBtn && triggerBtn.closest('.vp-wrap');
     if (!wrap) return;
     const willOpen = !wrap.classList.contains('is-open');
+    closeAllActionMenus();
     closeAllVisualPickers(wrap);
     wrap.classList.toggle('is-open', willOpen);
     triggerBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
@@ -1236,9 +1323,13 @@
 
   document.addEventListener('click', e => {
     if (!e.target.closest('.vp-wrap')) closeAllVisualPickers();
+    if (!e.target.closest('.am-wrap')) closeAllActionMenus();
   });
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeAllVisualPickers();
+    if (e.key === 'Escape') {
+      closeAllVisualPickers();
+      closeAllActionMenus();
+    }
   });
 
   function renderRegGroupsEditor(act, index) {
@@ -2226,20 +2317,26 @@
         };
 
         content.innerHTML = `
-          <div class="export-actions-bar">
-            <button class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออกผลโหวตเป็น CSV</button>
-            <button class="btn-secondary btn-sm" onclick="copyCurrentResponsesToClipboard()">คัดลอกไป Google Sheets</button>
+          <div class="resp-dash-header">
+            <div class="resp-dash-title">
+              <h3>ผลโหวต: ${escapeHtml(activity.title)}</h3>
+              <span class="resp-count-pill">โหวตทั้งหมด ${totalVotes} คน</span>
+            </div>
+            <div class="export-actions-bar">
+              <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออก CSV</button>
+              ${renderActionMenu({
+                label: 'ตัวเลือกผลโหวต',
+                buttonText: 'ตัวเลือก',
+                items: [
+                  { label: 'คัดลอกไป Google Sheets', onClick: 'copyCurrentResponsesToClipboard()' }
+                ]
+              })}
+            </div>
           </div>
 
           ${participation.summaryHtml}
 
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.875rem; padding:1.25rem; margin-bottom:1.25rem;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.9375rem; flex-wrap:wrap; gap:0.625rem;">
-              <h3 style="margin:0; color:var(--main-blue); font-size:1.125rem;">ผลโหวต: ${escapeHtml(activity.title)}</h3>
-              <span style="background:#e0f2fe; color:#0369a1; padding:0.25rem 0.75rem; border-radius:1.25rem; font-size:0.8125rem; font-weight:600;">
-                โหวตทั้งหมด ${totalVotes} คน
-              </span>
-            </div>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.875rem; padding:1.125rem; margin-bottom:1.25rem;">
 
             ${(activity.pollOptions || []).map((opt, idx) => {
               const count = counts[idx] || 0;
@@ -2328,16 +2425,24 @@
         };
 
         content.innerHTML = `
-          <div class="export-actions-bar">
-            <button class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออกความคิดเห็นเป็น CSV</button>
-            <button class="btn-secondary btn-sm" onclick="copyCurrentResponsesToClipboard()">คัดลอกไป Google Sheets</button>
+          <div class="resp-dash-header">
+            <div class="resp-dash-title">
+              <h3>${escapeHtml(activity.title || 'กระดานความคิดเห็น')}</h3>
+              <span class="resp-count-pill">${comments.length} ข้อความ</span>
+            </div>
+            <div class="export-actions-bar">
+              <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออก CSV</button>
+              ${renderActionMenu({
+                label: 'ตัวเลือกความคิดเห็น',
+                buttonText: 'ตัวเลือก',
+                items: [
+                  { label: 'คัดลอกไป Google Sheets', onClick: 'copyCurrentResponsesToClipboard()' }
+                ]
+              })}
+            </div>
           </div>
 
           ${participation.summaryHtml}
-
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.9375rem;">
-            <h3 style="margin:0; color:var(--main-blue); font-size:1.125rem;">ความคิดเห็นทั้งหมด ${comments.length} ข้อความ</h3>
-          </div>
 
           <div id="commentsListContainer" style="display:flex; flex-direction:column; gap:0.75rem;">
             ${comments.length === 0 ? '<div style="text-align:center; padding:1.875rem; color:gray;">ยังไม่มีความคิดเห็นในหัวข้อนี้</div>' :
@@ -2468,16 +2573,24 @@
             }).join('');
 
         content.innerHTML = `
-          <div class="export-actions-bar">
-            <button class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">${isProduct ? 'ส่งออกรายการสั่งซื้อเป็น CSV' : 'ส่งออกคำตอบแบบฟอร์มเป็น CSV'}</button>
-            <button class="btn-secondary btn-sm" onclick="copyCurrentResponsesToClipboard()">คัดลอกไป Google Sheets</button>
+          <div class="resp-dash-header">
+            <div class="resp-dash-title">
+              <h3>${isProduct ? 'รายการสั่งซื้อ' : 'การตอบรับแบบฟอร์ม'}</h3>
+              <span class="resp-count-pill">${subs.length} รายการ</span>
+            </div>
+            <div class="export-actions-bar">
+              <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออก CSV</button>
+              ${renderActionMenu({
+                label: 'ตัวเลือกแบบฟอร์ม',
+                buttonText: 'ตัวเลือก',
+                items: [
+                  { label: 'คัดลอกไป Google Sheets', onClick: 'copyCurrentResponsesToClipboard()' }
+                ]
+              })}
+            </div>
           </div>
 
           ${participation.summaryHtml}
-
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.9375rem;">
-            <h3 style="margin:0; color:var(--main-blue); font-size:1.125rem;">${isProduct ? 'รายการสั่งซื้อ' : 'การตอบรับแบบฟอร์ม'} ${subs.length} รายการ</h3>
-          </div>
 
           ${statsHtml}
 
@@ -2637,28 +2750,28 @@
             }).join('');
 
         content.innerHTML = `
-          <div class="export-actions-bar">
-            <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออกรายชื่อเช็คชื่อเป็น CSV</button>
-            <button type="button" class="btn-secondary btn-sm" onclick="copyCurrentResponsesToClipboard()">คัดลอกไป Google Sheets</button>
+          <div class="resp-dash-header">
+            <div class="resp-dash-title">
+              <h3>${escapeHtml(activity.title || 'สรุปการเช็คชื่อ')}</h3>
+              <span class="resp-count-pill">${checkinsList.length} / ${totalCount} คน</span>
+            </div>
+            <div class="export-actions-bar">
+              <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออก CSV</button>
+              ${renderActionMenu({
+                label: 'ตัวเลือกเช็คชื่อ',
+                buttonText: 'ตัวเลือก',
+                items: [
+                  { label: 'คัดลอกไป Google Sheets', onClick: 'copyCurrentResponsesToClipboard()' }
+                ]
+              })}
+            </div>
           </div>
 
           <div class="checkin-summary-grid">
-            <div class="checkin-summary-card is-ontime">
-              <div class="checkin-summary-label">ตรงเวลา</div>
-              <div class="checkin-summary-value">${ontimeCount} <span class="checkin-summary-unit">คน</span></div>
-            </div>
-            <div class="checkin-summary-card is-late">
-              <div class="checkin-summary-label">มาสาย</div>
-              <div class="checkin-summary-value">${lateCount} <span class="checkin-summary-unit">คน</span></div>
-            </div>
-            <div class="checkin-summary-card is-absent">
-              <div class="checkin-summary-label">ขาด</div>
-              <div class="checkin-summary-value">${absentCount} <span class="checkin-summary-unit">คน</span></div>
-            </div>
-            <div class="checkin-summary-card is-total">
-              <div class="checkin-summary-label">ทั้งหมด</div>
-              <div class="checkin-summary-value">${totalCount} <span class="checkin-summary-unit">คน</span></div>
-            </div>
+            ${renderBentoKpiCard({ tone: 'is-ontime', label: 'ตรงเวลา', value: ontimeCount, unit: 'คน', iconKey: 'check' })}
+            ${renderBentoKpiCard({ tone: 'is-late', label: 'มาสาย', value: lateCount, unit: 'คน', iconKey: 'clock' })}
+            ${renderBentoKpiCard({ tone: 'is-absent', label: 'ขาด', value: absentCount, unit: 'คน', iconKey: 'alert' })}
+            ${renderBentoKpiCard({ tone: 'is-total', label: 'ทั้งหมด', value: totalCount, unit: 'คน', iconKey: 'users', progressPct: totalCount > 0 ? Math.round((checkinsList.length / totalCount) * 100) : 0 })}
           </div>
 
           <h4 class="checkin-section-heading">เช็คชื่อแล้ว ${checkinsList.length} คน</h4>
@@ -2781,31 +2894,36 @@
           defaultTab: 'pending'
         });
 
+        const seatOccupancyPct = totalSeats > 0 ? Math.round(((totalSeats - remainingSeats) / totalSeats) * 100) : 0;
         content.innerHTML = `
-          <div class="export-actions-bar">
-            <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออกรายชื่อลงทะเบียนเป็น CSV</button>
-            <button type="button" class="btn-secondary btn-sm" onclick="copyCurrentResponsesToClipboard()">คัดลอกไป Google Sheets</button>
-            <button type="button" id="btnRegRandomizeUnassigned" class="${unassignedGroupCount > 0 && availRegGroups.length > 0 ? 'btn-sm' : 'btn-secondary btn-sm'}" onclick="adminRegRandomizeUnassigned(${DE06.arg(actId)}, false)" ${availRegGroups.length > 0 && unassignedGroupCount === 0 ? 'disabled' : ''}>สุ่มกลุ่มให้คนที่ยังไม่มีกลุ่ม ${unassignedGroupCount} คน</button>
-            ${regCount > 0 ? `<button type="button" id="btnRegRandomizeAll" class="btn-secondary btn-sm" onclick="adminRegRandomizeUnassigned(${DE06.arg(actId)}, true)">สุ่มกลุ่มใหม่ทั้งหมด ${regCount} คน</button>` : ''}
+          <div class="resp-dash-header">
+            <div class="resp-dash-title">
+              <h3>รายชื่อผู้ลงทะเบียน</h3>
+              <span class="resp-count-pill">${regCount} คน</span>
+            </div>
+            <div class="export-actions-bar">
+              <button type="button" id="btnRegRandomizeUnassigned" class="${unassignedGroupCount > 0 && availRegGroups.length > 0 ? 'btn-sm' : 'btn-secondary btn-sm'}" onclick="adminRegRandomizeUnassigned(${DE06.arg(actId)}, false)" ${availRegGroups.length > 0 && unassignedGroupCount === 0 ? 'disabled' : ''}>สุ่มกลุ่มให้คนที่ยังไม่มีกลุ่ม ${unassignedGroupCount} คน</button>
+              ${renderActionMenu({
+                id: 'regActionsMenuBtn',
+                label: 'ตัวเลือกการลงทะเบียน',
+                buttonText: 'ตัวเลือก',
+                items: [
+                  { label: 'ส่งออก CSV', onClick: 'exportCurrentResponsesToCSV()' },
+                  { label: 'คัดลอกไป Google Sheets', onClick: 'copyCurrentResponsesToClipboard()' },
+                  ...(regCount > 0 ? [
+                    { divider: true },
+                    { id: 'btnRegRandomizeAll', label: `สุ่มกลุ่มใหม่ทั้งหมด ${regCount} คน`, onClick: `adminRegRandomizeUnassigned(${DE06.arg(actId)}, true)` }
+                  ] : [])
+                ]
+              })}
+            </div>
           </div>
 
           <div class="checkin-summary-grid">
-            <div class="checkin-summary-card is-total">
-              <div class="checkin-summary-label">ลงทะเบียนแล้ว</div>
-              <div class="checkin-summary-value">${regCount} <span class="checkin-summary-unit">คน</span></div>
-            </div>
-            <div class="checkin-summary-card is-ontime">
-              <div class="checkin-summary-label">เช็คอินแล้ว</div>
-              <div class="checkin-summary-value">${checkedInCount} <span class="checkin-summary-unit">คน</span></div>
-            </div>
-            <div class="checkin-summary-card is-late">
-              <div class="checkin-summary-label">ยังไม่เช็คอิน</div>
-              <div class="checkin-summary-value">${notCheckedInCount} <span class="checkin-summary-unit">คน</span></div>
-            </div>
-            <div class="checkin-summary-card ${remainingSeats === 0 ? 'is-absent' : 'is-total'}">
-              <div class="checkin-summary-label">ที่นั่งคงเหลือ</div>
-              <div class="checkin-summary-value">${remainingSeats} <span class="checkin-summary-unit">/ ${totalSeats}</span></div>
-            </div>
+            ${renderBentoKpiCard({ tone: 'is-total', label: 'ลงทะเบียนแล้ว', value: regCount, unit: 'คน', iconKey: 'ticket' })}
+            ${renderBentoKpiCard({ tone: 'is-ontime', label: 'เช็คอินแล้ว', value: checkedInCount, unit: 'คน', iconKey: 'check' })}
+            ${renderBentoKpiCard({ tone: 'is-late', label: 'ยังไม่เช็คอิน', value: notCheckedInCount, unit: 'คน', iconKey: 'clock' })}
+            ${renderBentoKpiCard({ tone: remainingSeats === 0 ? 'is-absent' : 'is-total', label: 'ที่นั่งคงเหลือ', value: remainingSeats, unit: `/ ${totalSeats}`, iconKey: 'seat', progressPct: seatOccupancyPct })}
           </div>
 
           <h4 class="checkin-section-heading">รายชื่อผู้ลงทะเบียน ${regCount} คน</h4>
@@ -2893,22 +3011,10 @@
 
     const summaryHtml = `
       <div class="checkin-summary-grid" id="participationSummaryGrid">
-        <div class="checkin-summary-card is-ontime">
-          <div class="checkin-summary-label">${escapeHtml(currentParticipationView.doneLabel)}</div>
-          <div class="checkin-summary-value">${doneList.length} <span class="checkin-summary-unit">คน</span></div>
-        </div>
-        <div class="checkin-summary-card is-absent">
-          <div class="checkin-summary-label">${escapeHtml(currentParticipationView.pendingLabel)}</div>
-          <div class="checkin-summary-value">${pendingList.length} <span class="checkin-summary-unit">คน</span></div>
-        </div>
-        <div class="checkin-summary-card is-total">
-          <div class="checkin-summary-label">ทั้งหมด</div>
-          <div class="checkin-summary-value">${totalCount} <span class="checkin-summary-unit">คน</span></div>
-        </div>
-        <div class="checkin-summary-card is-late">
-          <div class="checkin-summary-label">อัตราการทำ</div>
-          <div class="checkin-summary-value">${pct}<span class="checkin-summary-unit">%</span></div>
-        </div>
+        ${renderBentoKpiCard({ tone: 'is-ontime', label: currentParticipationView.doneLabel, value: doneList.length, unit: 'คน', iconKey: 'check' })}
+        ${renderBentoKpiCard({ tone: 'is-absent', label: currentParticipationView.pendingLabel, value: pendingList.length, unit: 'คน', iconKey: 'alert' })}
+        ${renderBentoKpiCard({ tone: 'is-total', label: 'ทั้งหมด', value: totalCount, unit: 'คน', iconKey: 'users' })}
+        ${renderBentoKpiCard({ tone: 'is-late', label: 'อัตราการทำ', value: pct + '%', iconKey: 'percent', progressPct: pct })}
       </div>
     `;
 
