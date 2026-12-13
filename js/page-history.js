@@ -93,6 +93,12 @@ function historySubmission(data, source) {
   } else {
     var answers = data.formData && typeof data.formData === 'object' ? data.formData : {};
     body = Object.keys(answers).map(function(q) { return '<div class="history-answer"><p>' + historyText(q) + '</p><p>คำตอบ: ' + historyText(Array.isArray(answers[q]) ? answers[q].join(', ') : answers[q]) + '</p></div>'; }).join('') || '<p>ไม่มีรายละเอียดคำตอบที่บันทึกไว้</p>';
+    if (type === 'product_order') {
+      var pSlips = Array.isArray(data.slips) && data.slips.length ? data.slips : (data.slipImageUrl || data.slipFileUrl ? [{ imageUrl: data.slipImageUrl, fileUrl: data.slipFileUrl || data.slipImageUrl, transferDateTime: data.transferDateTime || '' }] : []);
+      if (pSlips.length) {
+        body += '<details><summary>สลิปที่แนบ ' + pSlips.length + ' ใบ</summary>' + pSlips.map(function(s, i) { return historyAttachment(s, i, data.transferDateTime); }).join('') + '</details>';
+      }
+    }
   }
   return { type: type, title: ({ vote: 'โหวต', comment: 'แสดงความคิดเห็น', inquiry: 'ส่งคำสอบถาม', form: 'ตอบแบบสอบถาม', product_order: 'สั่งซื้อสินค้า', registration: 'ลงทะเบียน' }[type] || 'ส่งข้อมูล') + ' · ' + title, time: historyDate(data.timestamp || data.createdAt || data.votedAt || data.submittedAt || data.registeredAt || data.formattedTime || data.createdAtStr), timeLabel: 'บันทึกเมื่อ', body: body };
 }

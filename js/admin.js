@@ -2395,7 +2395,7 @@
         const formQuestions = isProduct
           ? []
           : (activity.formQuestions || []).map((q, idx) => DE06.form.normalizeQuestion(q, idx)).filter(q => q.type !== 'section');
-        const questionLabels = isProduct ? productLabels : formQuestions.map(q => q.label || '');
+        const questionLabels = isProduct ? [...productLabels, 'สลิปชำระเงิน'] : formQuestions.map(q => q.label || '');
         const headers = ['รหัสนักศึกษา', 'ชื่อ-สกุล', ...questionLabels, 'วัน-เวลาที่ส่ง'];
 
         currentLoadedResponses = {
@@ -2404,7 +2404,15 @@
           data: subs.map(s => {
             const row = [s.studentId || '', s.studentName || ''];
             if (isProduct) {
-              productLabels.forEach(label => row.push(s.formData ? (s.formData[label] || '-') : '-'));
+              productLabels.forEach(label => {
+                if (label === 'สถานะ') {
+                  row.push((s.formData && s.formData['สถานะ']) || (s.status === 'paid' ? 'แนบสลิปแล้ว' : 'รอดำเนินการ'));
+                } else {
+                  row.push(s.formData ? (s.formData[label] || '-') : '-');
+                }
+              });
+              const pSlips = Array.isArray(s.slips) && s.slips.length ? s.slips : (s.slipImageUrl || s.slipFileUrl ? [{ imageUrl: s.slipImageUrl || s.slipFileUrl, fileUrl: s.slipFileUrl || s.slipImageUrl }] : []);
+              row.push(pSlips.length ? ('แนบแล้ว ' + pSlips.length + ' ใบ') : 'ยังไม่แนบ');
             } else {
               formQuestions.forEach(q => {
                 const rawVal = extractFormSubmissionValue(s, q);
@@ -2424,7 +2432,18 @@
           : subs.map((s, rowIdx) => {
               const rowValues = currentLoadedResponses.data[rowIdx] || [];
               if (isProduct) {
-                return `<tr>${rowValues.map((cell, idx) => `<td>${idx === 0 ? `<b>${escapeHtml(cell)}</b>` : escapeHtml(cell)}</td>`).join('')}</tr>`;
+                const pSlips = Array.isArray(s.slips) && s.slips.length ? s.slips : (s.slipImageUrl || s.slipFileUrl ? [{ imageUrl: s.slipImageUrl || s.slipFileUrl, fileUrl: s.slipFileUrl || s.slipImageUrl }] : []);
+                const slipColIdx = 2 + productLabels.length;
+                return `<tr>${rowValues.map((cell, idx) => {
+                  if (idx === slipColIdx) {
+                    if (!pSlips.length) return '<td>-</td>';
+                    return `<td><div class="checkin-action-group">${pSlips.map((sl, si) => {
+                      const src = sl.imageUrl || sl.fileUrl || '';
+                      return src ? `<button type="button" class="btn-secondary btn-sm" onclick="openImageModal(${DE06.arg(src)}, ${DE06.arg('สลิปที่ ' + (si + 1) + ' - ' + (s.studentName || s.studentId || ''))})">ดูสลิป ${pSlips.length > 1 ? (si + 1) : ''}</button>` : '';
+                    }).join('')}</div></td>`;
+                  }
+                  return `<td>${idx === 0 ? `<b>${escapeHtml(cell)}</b>` : escapeHtml(cell)}</td>`;
+                }).join('')}</tr>`;
               }
               const qCellsHtml = formQuestions.map((q, qIdx) => {
                 if (q.type === 'image_upload') {

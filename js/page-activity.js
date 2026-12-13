@@ -343,6 +343,7 @@ function renderActivityPage(task) {
     initFormSection(task);
   } else if (task.type === 'product') {
     updateProductTotal(task.id);
+    loadPendingProductOrder(task.id);
   }
 }
 
@@ -1683,7 +1684,8 @@ function renderProductOrder(task, cover) {
   }).join('');
 
   var displayPrice = task.salePrice !== '' && task.salePrice != null ? task.salePrice : task.price;
-  return '<div class="responsive-two-col">' +
+  return '<div id="product-pending-banner-' + escapeHtml(task.id) + '"></div>' +
+    '<div id="product-step1-' + escapeHtml(task.id) + '" class="responsive-two-col">' +
     '<div>' +
       cover +
       '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
@@ -1696,10 +1698,11 @@ function renderProductOrder(task, cover) {
       '<label hidden>รายละเอียดไซส์พิเศษ<input name="customSize" maxlength="200"></label>' +
       '<label>จำนวน<input name="quantity" type="number" min="1" max="' + (Number(task.maxQuantity) || 99) + '" step="1" value="1" required oninput="updateProductTotal(' + DE06.arg(task.id) + ')"></label>' +
       '<p id="product-total-' + escapeHtml(task.id) + '" aria-live="polite" style="font-weight:600; color:var(--main-blue);">เลือกสินค้าเพื่อดูยอดสั่งซื้อ</p>' +
-      '<button type="submit" class="btn-success">ยืนยันการสั่งซื้อ</button>' +
+      '<button type="submit" class="btn-success">ยืนยันการสั่งซื้อและไปหน้าชำระเงิน</button>' +
       '<p id="product-message-' + escapeHtml(task.id) + '" role="status"></p>' +
     '</form>' +
-  '</div>';
+  '</div>' +
+  '<div id="product-payment-' + escapeHtml(task.id) + '" hidden></div>';
 }
 
 function updateProductTotal(id) {
@@ -1766,7 +1769,7 @@ async function submitProductOrder(id) {
       'สถานะ': 'รอดำเนินการ'
     };
 
-    await db.collection('dynamic_submissions').add({
+    var orderRef = await db.collection('dynamic_submissions').add({
       activityId: id,
       activityTitle: task.title,
       studentId: identity,
@@ -1784,6 +1787,7 @@ async function submitProductOrder(id) {
     form.dataset.complete = 'true';
     if (message) message.textContent = 'บันทึกการสั่งซื้อแล้ว รอดำเนินการ';
     if (button) button.textContent = 'บันทึกแล้ว';
+    openProductPaymentStep(id, orderRef && orderRef.id ? orderRef.id : '', quote.totalPrice, formData);
   } catch (error) {
     if (identity === currentStudentId) {
       if (message) message.textContent = error.message;
@@ -1791,6 +1795,332 @@ async function submitProductOrder(id) {
     }
   } finally {
     DE06.unlock(key);
+  }
+}
+
+var productPaymentState = {};
+
+function getProductNowParts() {
+  var d = new Date(serverNowMs() + 7 * 3600000);
+  var yyyy = d.getUTCFullYear();
+  var mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  var dd = String(d.getUTCDate()).padStart(2, '0');
+  var hh = String(d.getUTCHours()).padStart(2, '0');
+  var min = String(d.getUTCMinutes()).padStart(2, '0');
+  return { date: yyyy + '-' + mm + '-' + dd, hour: hh, minute: min };
+}
+
+async function loadPendingProductOrder(actId) {
+  var identity = currentStudentId;
+  if (!identity || !actId) return;
+  try {
+    var snap = await db.collection('dynamic_submissions').where('activityId', '==', actId).get();
+    if (identity !== currentStudentId) return;
+    var pending = null;
+    snap.forEach(function(doc) {
+      var d = doc.data() || {};
+      if (d.formType === 'product_order' && String(d.studentId || '') === identity && d.status !== 'paid') {
+        pending = { docId: doc.id, data: d };
+      }
+    });
+    var banner = document.getElementById('product-pending-banner-' + actId);
+    if (!banner || !pending) return;
+    var total = (pending.data.productSnapshot && pending.data.productSnapshot.totalPrice) || (pending.data.formData && pending.data.formData['ยอดสั่งซื้อ']) || 0;
+    productPaymentState[actId + ':pending'] = pending;
+    banner.innerHTML =
+      '<div class="checkin-status warn" style="margin-bottom:1rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem;">' +
+        '<div><strong>คุณมีรายการสั่งซื้อที่รอแนบสลิป</strong><p style="margin:0.25rem 0 0;">ยอดชำระ ' + escapeHtml(Number(total).toLocaleString('th-TH')) + ' บาท</p></div>' +
+        '<button type="button" class="btn-success btn-sm" style="width:auto; margin:0;" onclick="resumePendingProductPayment(' + DE06.arg(actId) + ')">ไปหน้าชำระเงินและแนบสลิป</button>' +
+      '</div>';
+  } catch (e) {}
+}
+
+function resumePendingProductPayment(actId) {
+  var pending = productPaymentState[actId + ':pending'];
+  if (!pending) return;
+  var total = (pending.data.productSnapshot && pending.data.productSnapshot.totalPrice) || (pending.data.formData && pending.data.formData['ยอดสั่งซื้อ']) || 0;
+  openProductPaymentStep(actId, pending.docId, total, pending.data.formData || {});
+}
+
+function openProductPaymentStep(actId, orderDocId, totalPrice, formData) {
+  var host = document.getElementById('product-payment-' + actId);
+  if (!host) return;
+  var step1 = document.getElementById('product-step1-' + actId);
+  var banner = document.getElementById('product-pending-banner-' + actId);
+  if (step1) step1.hidden = true;
+  if (banner) banner.innerHTML = '';
+
+  productPaymentState[actId] = {
+    orderDocId: orderDocId,
+    totalPrice: Number(totalPrice) || 0,
+    formData: Object.assign({}, formData || {}),
+    slips: []
+  };
+
+  var ppNum = (appConfig && appConfig.PROMPTPAY_NUMBER) ? String(appConfig.PROMPTPAY_NUMBER).replace(/[^0-9]/g, '') : '';
+  if (ppNum.length === 9) ppNum = '0' + ppNum;
+  if (!ppNum) ppNum = '0643040487';
+  var accName = (appConfig && appConfig.ACCOUNT_NAME) || 'นายพิชยะ ประจิตต์';
+  var safeId = escapeHtml(actId);
+  var summaryParts = ['แบบสินค้า', 'สี', 'ไซส์', 'จำนวน'].map(function(k) {
+    var v = formData && formData[k];
+    return v && v !== '-' ? (k + ': ' + v) : '';
+  }).filter(Boolean).join(' · ');
+
+  host.hidden = false;
+  host.innerHTML =
+    '<div class="page-header">' +
+      '<h2>ชำระเงินผ่านบัญชีธนาคาร</h2>' +
+      '<p class="page-subtitle">โอนชำระและแนบหลักฐานการโอนเงินเพื่อยืนยันคำสั่งซื้อ</p>' +
+    '</div>' +
+    '<div class="checkin-status ok" style="margin-bottom:1rem;">' +
+      '<strong>ยอดที่ต้องชำระ ' + escapeHtml((Number(totalPrice) || 0).toLocaleString('th-TH')) + ' บาท</strong>' +
+      (summaryParts ? '<p style="margin:0.25rem 0 0;">' + escapeHtml(summaryParts) + '</p>' : '') +
+    '</div>' +
+    '<div class="payment-grid">' +
+      '<div class="payment-qr-col">' +
+        '<div class="payment-qr-card">' +
+          '<img src="IMG_3131.jpeg" width="885" height="1200" srcset="media/product-2-320.webp 320w, media/product-2-640.webp 640w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="shirt-preview payment-qr-img" loading="lazy" decoding="async" onclick="openLightbox(\'IMG_3131.jpeg\')" alt="คิวอาร์โค้ดชำระเงิน DE 06" role="button" tabindex="0">' +
+          '<div class="payment-meta-row"><span>ชื่อบัญชี</span><span class="payment-meta-val">' + escapeHtml(accName) + '</span></div>' +
+          '<div class="payment-meta-row"><span>เลขบัญชี / พร้อมเพย์</span><span id="product-pp-' + safeId + '" class="payment-meta-val">' + escapeHtml(ppNum) + '</span></div>' +
+          '<div class="payment-meta-row"><span>ธนาคาร</span><span class="payment-meta-val">ธนาคารกสิกรไทย</span></div>' +
+          '<button type="button" class="btn-secondary payment-copy-btn" onclick="copyProductPromptPay(this, ' + DE06.arg(ppNum) + ')">คัดลอกเลขพร้อมเพย์</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="payment-form-col">' +
+        '<div class="slip-upload-card">' +
+          '<div class="slip-upload-head">' +
+            '<label for="product-slip-input-' + safeId + '" class="slip-upload-title">แนบรูปภาพสลิปชำระเงิน</label>' +
+            '<span class="slip-upload-tag">แนบได้หลายใบ</span>' +
+          '</div>' +
+          '<p class="slip-upload-note">กรณีแบ่งโอนสามารถแนบได้หลายสลิปและระบุวันเวลาโอนของแต่ละใบ</p>' +
+          '<input type="file" id="product-slip-input-' + safeId + '" accept="image/*" multiple style="display:none;" onchange="handleProductSlipFiles(' + DE06.arg(actId) + ', this)">' +
+          '<div class="slip-dropzone" role="button" tabindex="0" onclick="document.getElementById(\'product-slip-input-' + safeId + '\').click()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();document.getElementById(\'product-slip-input-' + safeId + '\').click();}">' +
+            '<div class="slip-dropzone-title">เลือกรูปสลิป</div>' +
+            '<div class="slip-dropzone-sub">รองรับไฟล์ JPG, PNG, WEBP</div>' +
+          '</div>' +
+          '<div id="product-slip-list-' + safeId + '" class="slip-preview-list"></div>' +
+          '<label for="product-phone-' + safeId + '" style="margin-top:0.75rem;">เบอร์โทรศัพท์ติดต่อกลับ</label>' +
+          '<input type="tel" id="product-phone-' + safeId + '" placeholder="เช่น 0812345678" autocomplete="tel">' +
+          '<p id="product-pay-msg-' + safeId + '" role="status" aria-live="polite" style="margin:0.5rem 0;"></p>' +
+          '<button type="button" id="btn-product-pay-' + safeId + '" class="btn-success" onclick="submitProductPaymentSlips(' + DE06.arg(actId) + ')" disabled>กรุณาเลือกรูปสลิปก่อน</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  host.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function copyProductPromptPay(btn, ppNum) {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(ppNum);
+    } else {
+      var ta = document.createElement('textarea');
+      ta.value = ppNum;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    if (btn) {
+      btn.textContent = 'คัดลอกเลขพร้อมเพย์แล้ว';
+      setTimeout(function() { btn.textContent = 'คัดลอกเลขพร้อมเพย์'; }, 2200);
+    }
+  } catch (e) {
+    if (typeof prompt === 'function') prompt('คัดลอกเลขพร้อมเพย์', ppNum);
+  }
+}
+
+async function handleProductSlipFiles(actId, input) {
+  var st = productPaymentState[actId];
+  if (!st || !input || !input.files || !input.files.length) return;
+  var files = Array.prototype.slice.call(input.files);
+  input.value = '';
+  var nowParts = getProductNowParts();
+
+  for (var i = 0; i < files.length; i++) {
+    var file = files[i];
+    if (!file || !file.type || !file.type.startsWith('image/')) continue;
+    var slipId = 'pslip-' + Date.now() + '-' + i;
+    var item = {
+      id: slipId,
+      fileName: file.name || 'slip.jpg',
+      status: 'uploading',
+      imageUrl: '',
+      fileUrl: '',
+      date: nowParts.date,
+      hour: nowParts.hour,
+      minute: nowParts.minute,
+      error: ''
+    };
+    st.slips.push(item);
+    renderProductSlipList(actId);
+    try {
+      var compressed = await DE06.compress(file, 1000, 0.78);
+      var uploadedUrl = '';
+      var uploadedFileUrl = '';
+      if (typeof callAPI === 'function') {
+        try {
+          var res = await callAPI('preUploadImage', {
+            studentId: currentStudentId,
+            base64Data: compressed.dataUrl.split(',')[1],
+            fileName: item.fileName.replace(/\.[^.]+$/, '') + '.jpg',
+            mimeType: compressed.mimeType
+          });
+          uploadedUrl = DE06.safeUrl((res && (res.imageUrl || res.fileUrl)) || '', true);
+          uploadedFileUrl = DE06.safeUrl((res && (res.fileUrl || res.imageUrl)) || '', true);
+        } catch (apiErr) {}
+      }
+      item.imageUrl = uploadedUrl || compressed.dataUrl;
+      item.fileUrl = uploadedFileUrl || item.imageUrl;
+      item.status = 'done';
+    } catch (err) {
+      item.status = 'error';
+      item.error = err && err.message ? err.message : 'ไม่สามารถอ่านรูปภาพได้';
+    }
+    renderProductSlipList(actId);
+  }
+}
+
+function updateProductSlipMeta(actId, slipId, field, value) {
+  var st = productPaymentState[actId];
+  if (!st) return;
+  var item = st.slips.find(function(s) { return s.id === slipId; });
+  if (item) item[field] = value;
+}
+
+function removeProductSlip(actId, slipId) {
+  var st = productPaymentState[actId];
+  if (!st) return;
+  st.slips = st.slips.filter(function(s) { return s.id !== slipId; });
+  renderProductSlipList(actId);
+}
+
+function renderProductSlipList(actId) {
+  var st = productPaymentState[actId];
+  var listEl = document.getElementById('product-slip-list-' + actId);
+  var btn = document.getElementById('btn-product-pay-' + actId);
+  var msgEl = document.getElementById('product-pay-msg-' + actId);
+  if (!st || !listEl) return;
+
+  var hourOpts = function(sel) {
+    var out = '';
+    for (var h = 0; h < 24; h++) {
+      var v = String(h).padStart(2, '0');
+      out += '<option value="' + v + '"' + (sel === v ? ' selected' : '') + '>' + v + ' น.</option>';
+    }
+    return out;
+  };
+  var minOpts = function(sel) {
+    var out = '';
+    for (var m = 0; m < 60; m++) {
+      var v = String(m).padStart(2, '0');
+      out += '<option value="' + v + '"' + (sel === v ? ' selected' : '') + '>' + v + ' นาที</option>';
+    }
+    return out;
+  };
+
+  listEl.innerHTML = st.slips.map(function(s, idx) {
+    var statusText = s.status === 'uploading' ? 'กำลังเตรียมรูปสลิป...' : (s.status === 'error' ? escapeHtml(s.error || 'อัปโหลดไม่สำเร็จ') : 'พร้อมส่งแล้ว');
+    return '<div class="slip-item-card" style="padding:0.75rem; border:1px solid #dce2e8; border-radius:0.75rem; background:#f8fafc; margin-top:0.625rem;">' +
+      '<div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.5rem;">' +
+        '<span style="font-weight:600; color:var(--main-blue);">สลิปที่ ' + (idx + 1) + ' · ' + statusText + '</span>' +
+        '<button type="button" class="btn-danger slip-remove-btn" onclick="removeProductSlip(' + DE06.arg(actId) + ', ' + DE06.arg(s.id) + ')">ลบ</button>' +
+      '</div>' +
+      (s.imageUrl ? '<img src="' + escapeHtml(s.imageUrl) + '" alt="ตัวอย่างสลิปที่ ' + (idx + 1) + '" style="max-width:100%; height:auto; max-height:14rem; border-radius:0.5rem; margin-bottom:0.5rem; cursor:pointer;" onclick="openLightbox(' + DE06.arg(s.imageUrl) + ')">' : '') +
+      '<div class="slip-datetime-inputs">' +
+        '<input type="date" aria-label="วันที่โอนสลิปที่ ' + (idx + 1) + '" value="' + escapeHtml(s.date) + '" onchange="updateProductSlipMeta(' + DE06.arg(actId) + ', ' + DE06.arg(s.id) + ', \'date\', this.value)">' +
+        '<select aria-label="ชั่วโมงที่โอนสลิปที่ ' + (idx + 1) + '" onchange="updateProductSlipMeta(' + DE06.arg(actId) + ', ' + DE06.arg(s.id) + ', \'hour\', this.value)">' + hourOpts(s.hour) + '</select>' +
+        '<select aria-label="นาทีที่โอนสลิปที่ ' + (idx + 1) + '" onchange="updateProductSlipMeta(' + DE06.arg(actId) + ', ' + DE06.arg(s.id) + ', \'minute\', this.value)">' + minOpts(s.minute) + '</select>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+
+  var uploading = st.slips.some(function(s) { return s.status === 'uploading'; });
+  var hasErr = st.slips.some(function(s) { return s.status === 'error'; });
+  var doneCount = st.slips.filter(function(s) { return s.status === 'done'; }).length;
+  if (btn) {
+    if (!st.slips.length) {
+      btn.disabled = true;
+      btn.textContent = 'กรุณาเลือกรูปสลิปก่อน';
+    } else if (uploading) {
+      btn.disabled = true;
+      btn.textContent = 'กำลังเตรียมรูปสลิป...';
+    } else if (hasErr) {
+      btn.disabled = true;
+      btn.textContent = 'มีรูปที่อัปโหลดไม่สำเร็จ กรุณาลบหรือเลือกใหม่';
+    } else {
+      btn.disabled = false;
+      btn.textContent = 'ยืนยันการชำระเงินและส่งสลิป · ' + doneCount + ' ใบ';
+    }
+  }
+  if (msgEl) msgEl.textContent = '';
+}
+
+async function submitProductPaymentSlips(actId) {
+  var identity = currentStudentId;
+  var st = productPaymentState[actId];
+  if (!identity || !st || !st.orderDocId) return;
+  var doneSlips = st.slips.filter(function(s) { return s.status === 'done' && s.imageUrl; });
+  var msgEl = document.getElementById('product-pay-msg-' + actId);
+  var btn = document.getElementById('btn-product-pay-' + actId);
+  if (!doneSlips.length) {
+    if (msgEl) msgEl.textContent = 'กรุณาแนบรูปภาพสลิปอย่างน้อย 1 ใบ';
+    return;
+  }
+  if (!navigator.onLine) {
+    if (msgEl) msgEl.textContent = 'ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์';
+    return;
+  }
+  var lockKey = 'student:write:productpay:' + identity + ':' + st.orderDocId;
+  if (!DE06.lock(lockKey)) return;
+  if (btn) { btn.disabled = true; btn.textContent = 'กำลังบันทึกสลิป...'; }
+
+  try {
+    var phoneInput = document.getElementById('product-phone-' + actId);
+    var phone = phoneInput ? phoneInput.value.trim() : '';
+    var slipsData = doneSlips.map(function(s) {
+      return {
+        imageUrl: s.imageUrl,
+        fileUrl: s.fileUrl || s.imageUrl,
+        transferDateTime: (s.date || '') + ' ' + (s.hour || '00') + ':' + (s.minute || '00')
+      };
+    });
+    var primary = slipsData[0];
+    var nextFormData = Object.assign({}, st.formData || {}, { 'สถานะ': 'แนบสลิปแล้ว' });
+    await db.collection('dynamic_submissions').doc(st.orderDocId).set({
+      slips: slipsData,
+      slipImageUrl: primary.imageUrl,
+      slipFileUrl: primary.fileUrl,
+      slipUrls: slipsData.map(function(s) { return s.fileUrl || s.imageUrl; }).filter(Boolean),
+      slipCount: slipsData.length,
+      transferDateTime: slipsData.map(function(s, i) { return 'สลิป ' + (i + 1) + ': ' + s.transferDateTime; }).join('\n'),
+      contactPhone: phone,
+      status: 'paid',
+      formData: nextFormData,
+      paidAt: formatBangkokNow(serverNowMs()),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+
+    DE06.invalidate('student:');
+    invalidateUsageHistoryFlag();
+    if (identity !== currentStudentId) return;
+    var host = document.getElementById('product-payment-' + actId);
+    if (host) {
+      host.innerHTML =
+        '<div class="done-section" style="text-align:center; padding:1.5rem; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:1rem;">' +
+          '<h2 style="color:#065f46; margin-bottom:0.5rem;">บันทึกการชำระเงินเรียบร้อย</h2>' +
+          '<p style="color:#065f46; margin-bottom:1rem;">ระบบได้รับข้อมูลการสั่งซื้อและสลิปชำระเงินจำนวน ' + slipsData.length + ' ใบของคุณแล้ว</p>' +
+          '<button type="button" class="btn-success" onclick="switchSection(\'home-section\')">กลับสู่หน้าหลัก</button>' +
+        '</div>';
+    }
+  } catch (err) {
+    if (msgEl) msgEl.textContent = 'ไม่สามารถบันทึกสลิปได้: ' + (err && err.message ? err.message : 'กรุณาลองใหม่');
+    if (btn) { btn.disabled = false; btn.textContent = 'ลองส่งสลิปอีกครั้ง'; }
+  } finally {
+    DE06.unlock(lockKey);
   }
 }
 

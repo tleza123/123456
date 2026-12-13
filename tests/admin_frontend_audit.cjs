@@ -216,6 +216,10 @@ module.exports = async function auditAdminFrontend(browser, base, init, original
           assert.equal(orders.length, 1); assert.equal(orders[0].productSnapshot.totalPrice, 760);
           assert.equal(orders[0].formType, 'product_order');
           assert.equal(orders[0].formData['สี'], 'ดำ');
+          const payPanel = home.locator('#product-payment-' + added[type]);
+          assert.equal(await payPanel.isVisible(), true, 'Product payment & slip panel must appear after submitProductOrder');
+          assert((await payPanel.innerText()).includes('ชำระเงินผ่านบัญชีธนาคาร') && (await payPanel.innerText()).includes('760'));
+          assert.equal(await home.locator('#product-slip-input-' + added[type]).count(), 1);
           assert(await home.evaluate(id => {
             const task = allTasks.find(t => t.id === id);
             try { DE06.productQuote(task, { colors: 'ไม่มี', sizes: 'M' }, 1); return false; } catch { return true; }
