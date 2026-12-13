@@ -487,12 +487,14 @@
 
     <!-- Sticky Floating Save Bar -->
     <div class="floating-save-bar">
-      <span>บันทึกการเปลี่ยนแปลงทั้งหมด</span>
-      <button class="btn-success" onclick="saveAllChanges()" style="padding: 0.625rem 1.5rem;">
-        บันทึกข้อมูลทั้งหมด
-      </button>
+      <div class="floating-save-row">
+        <span id="floatingSaveLabel">บันทึกการเปลี่ยนแปลงทั้งหมด</span>
+        <button type="button" id="btnSaveAllChanges" class="btn-success floating-save-btn" onclick="saveAllChanges()">
+          บันทึกข้อมูลทั้งหมด
+        </button>
+      </div>
+      <div id="globalMsg" class="floating-save-msg" role="status" aria-live="polite"></div>
     </div>
-    <div id="globalMsg"></div>
 
   </div>
 </div>

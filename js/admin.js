@@ -354,6 +354,8 @@
       hasUnsavedActivityChanges = false;
       const saveStatusEl = document.getElementById('activitySaveStatus');
       if (saveStatusEl) saveStatusEl.textContent = '';
+      setSaveAllButtonState('idle');
+      setFloatingSaveLabel('บันทึกการเปลี่ยนแปลงทั้งหมด', false);
       renderActivitiesList();
       document.getElementById('ann_target_activity').dataset.ready = 'false';
       populateActivityDropdowns();
@@ -450,6 +452,11 @@
     hasUnsavedActivityChanges = true;
     const statusEl = document.getElementById('activitySaveStatus');
     if (statusEl) statusEl.textContent = 'ยังไม่ได้บันทึกการเปลี่ยนแปลง';
+    setFloatingSaveLabel('ยังไม่ได้บันทึกการเปลี่ยนแปลง', true);
+    const saveBtn = document.getElementById('btnSaveAllChanges');
+    if (saveBtn && saveBtn.dataset.saveState && saveBtn.dataset.saveState !== 'loading') {
+      setSaveAllButtonState('idle');
+    }
   }
   window.addEventListener('beforeunload', event => {
     if (isAdminAuthenticated && hasUnsavedActivityChanges) {
@@ -4326,6 +4333,7 @@
       return;
     }
 
+    setSaveAllButtonState('loading');
     showGlobalToast('กำลังบันทึกข้อมูล...', 'loading');
 
     try {
@@ -4582,6 +4590,8 @@
       await recordAuditLog('บันทึกการตั้งค่าระบบและกิจกรรม', 'บันทึกการตั้งค่าและกิจกรรมทั้งหมด ' + appActivities.length + ' รายการ');
 
       hasUnsavedActivityChanges = false;
+      setSaveAllButtonState('success');
+      setFloatingSaveLabel('บันทึกข้อมูลล่าสุดแล้ว', false);
       showGlobalToast('บันทึกข้อมูลสำเร็จ', 'success');
       document.getElementById('activitySaveStatus').textContent = 'บันทึกกิจกรรมแล้ว';
       renderActivitiesList();
@@ -4590,6 +4600,7 @@
 
     } catch (err) {
       console.error(err);
+      setSaveAllButtonState('error');
       showGlobalToast('บันทึกไม่สำเร็จ: ' + err.message, 'error');
     }
   }
@@ -4835,11 +4846,60 @@
   // =============================================
   //  Helpers
   // =============================================
+  let globalToastTimer = null;
+  let saveBtnResetTimer = null;
+
+  function setFloatingSaveLabel(text, isDirty) {
+    const labelEl = document.getElementById('floatingSaveLabel');
+    if (!labelEl) return;
+    labelEl.textContent = text;
+    labelEl.classList.toggle('is-dirty', !!isDirty);
+  }
+
+  function setSaveAllButtonState(state) {
+    const btn = document.getElementById('btnSaveAllChanges');
+    if (!btn) return;
+    clearTimeout(saveBtnResetTimer);
+    saveBtnResetTimer = null;
+
+    if (state === 'loading') {
+      btn.disabled = true;
+      btn.dataset.saveState = 'loading';
+      btn.textContent = 'กำลังบันทึก...';
+      return;
+    }
+
+    btn.disabled = false;
+    if (state === 'success') {
+      btn.dataset.saveState = 'success';
+      btn.textContent = 'บันทึกเรียบร้อย';
+      saveBtnResetTimer = setTimeout(() => {
+        if (btn.dataset.saveState === 'success') setSaveAllButtonState('idle');
+      }, 4000);
+      return;
+    }
+
+    if (state === 'error') {
+      btn.dataset.saveState = 'error';
+      btn.textContent = 'บันทึกไม่สำเร็จ ลองอีกครั้ง';
+      saveBtnResetTimer = setTimeout(() => {
+        if (btn.dataset.saveState === 'error') setSaveAllButtonState('idle');
+      }, 5000);
+      return;
+    }
+
+    delete btn.dataset.saveState;
+    btn.textContent = 'บันทึกข้อมูลทั้งหมด';
+  }
+
   function showGlobalToast(msg, type) {
     const el = document.getElementById('globalMsg');
+    if (!el) return;
+    clearTimeout(globalToastTimer);
+    globalToastTimer = null;
     el.innerHTML = `<div class="msg-box msg-${type}">${escapeHtml(msg)}</div>`;
     if (type === 'success') {
-      setTimeout(() => { el.innerHTML = ''; }, 4000);
+      globalToastTimer = setTimeout(() => { el.innerHTML = ''; }, 4000);
     }
   }
 
