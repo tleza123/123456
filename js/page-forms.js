@@ -13,7 +13,7 @@ function renderFormsSection() {
 
   var formTasks = allTasks.filter(function(t) { return t.type === 'form' && activityIsOpen(t); });
   if (formTasks.length === 0) {
-    container.innerHTML = '<div class="empty-state-box">ไม่มีแบบสอบถามกิจกรรมที่เปิดรับคำตอบในขณะนี้</div>';
+    container.innerHTML = '<div class="empty-state-box">ยังไม่มีแบบสอบถามที่เปิดรับในขณะนี้</div>';
     return;
   }
 
@@ -36,7 +36,7 @@ async function submitInquiry() {
   if (args[0] && typeof args[0].preventDefault === 'function') args[0].preventDefault();
   var identity = currentStudentId;
   if (!identity) return;
-  if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
+  if (!navigator.onLine) return alert('ไม่มีสัญญาณอินเทอร์เน็ต กรุณาลองใหม่');
   var key = 'student:write:submitInquiry:' + identity + ':' + args.filter(function(a) { return typeof a === 'string'; }).join(':');
   if (!DE06.lock(key)) return;
   try {
@@ -57,12 +57,12 @@ async function perform_submitInquiry(e) {
   var feedbackEl = document.getElementById('inquiryMsg');
 
   if (!msg || !contact) {
-    feedbackEl.innerHTML = '<span style="color:#991b1b;">กรุณากรอกรายละเอียดและช่องทางติดต่อกลับให้ครบถ้วน</span>';
+    feedbackEl.innerHTML = '<span style="color:#991b1b;">กรุณากรอกข้อความและช่องทางติดต่อกลับ</span>';
     return;
   }
 
   btn.disabled = true;
-  btn.innerText = 'กำลังส่งข้อความ...';
+  btn.innerText = 'กำลังส่ง...';
   feedbackEl.innerHTML = '';
 
   try {
@@ -89,7 +89,7 @@ async function perform_submitInquiry(e) {
       }
     }
 
-    feedbackEl.innerHTML = '<span style="color:#065f46; font-weight:600;">ส่งข้อความสอบถามเรียบร้อยแล้ว เจ้าหน้าที่จะติดต่อกลับโดยเร็ว</span>';
+    feedbackEl.innerHTML = '<span style="color:#065f46; font-weight:600;">ส่งข้อความสอบถามแล้ว</span>';
     if (identity !== currentStudentId) return;
     document.getElementById('inquiryMessage').value = '';
     document.getElementById('inquiryContact').value = '';

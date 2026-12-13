@@ -127,7 +127,7 @@ function renderAnnouncementBanner() {
   }
   var bannerClass = 'banner-' + (ann.type || 'info');
   var btnHtml = ann.target
-    ? '<div style="margin-top:0.5rem;"><button class="banner-btn" onclick="goToSection(' + DE06.arg(ann.target) + ')">เข้าดูรายละเอียด →</button></div>'
+    ? '<div style="margin-top:0.5rem;"><button class="banner-btn" onclick="goToSection(' + DE06.arg(ann.target) + ')">ดูรายละเอียด →</button></div>'
     : '';
 
   bannerContainer.innerHTML =
@@ -233,8 +233,7 @@ function renderHomeTasks() {
   if (activeTasks.length === 0 && !adminAccessCard()) {
     container.innerHTML =
       '<div style="grid-column: 1/-1; text-align:center; padding:2.5rem 1.25rem; color:#526173; background:#ffffff; border-radius:0.75rem; border:1px dashed #cbd5e1;">' +
-        '<div style="font-weight:600; font-size:1rem; color:var(--main-blue); margin-bottom:0.375rem;">ขณะนี้ยังไม่มีกิจกรรมที่เปิดดำเนินการ</div>' +
-        '<div style="font-size:0.875rem; color:var(--text-muted);">เมื่อมีกิจกรรมใหม่หรือเปิดระบบ จะแสดงขึ้นที่นี่โดยอัตโนมัติ</div>' +
+        '<div style="font-weight:600; font-size:1rem; color:var(--main-blue);">ยังไม่มีกิจกรรมที่เปิดอยู่</div>' +
       '</div>';
     timerRegistry = [];
     return;
@@ -268,11 +267,11 @@ function renderHomeTasks() {
                   task.type === 'inquiry' ? 'ส่งข้อความสอบถาม →' :
                   task.type === 'checkin' ? 'เช็คชื่อ →' :
                   task.type === 'registration' ? 'ลงทะเบียน / เช็คอิน →' :
-                  'เข้าสู่กิจกรรม →';
+                  'เปิดกิจกรรม →';
 
     var tag = typeTagNames[task.type] || 'กิจกรรม';
     var timerHtml = task.endDate
-      ? '<div class="task-timer" id="timer-el-' + escapeHtml(task.id) + '" data-end="' + escapeHtml(task.endDate) + '">กำลังคำนวณ...</div>'
+      ? '<div class="task-timer" id="timer-el-' + escapeHtml(task.id) + '" data-end="' + escapeHtml(task.endDate) + '">กำลังโหลด...</div>'
       : '<div class="task-timer" style="color:#065f46; background:#ecfdf5; border-color:#a7f3d0;">เปิดให้เข้าร่วม</div>';
 
     return '<div class="task-card">' +
@@ -431,7 +430,7 @@ async function enablePushNotifications() {
     var permission = await Notification.requestPermission();
     if (identity !== currentStudentId) return;
     if (permission !== 'granted') {
-      notice = 'ยังไม่ได้อนุญาตการแจ้งเตือนในเบราว์เซอร์';
+      notice = 'ยังไม่ได้เปิดสิทธิ์การแจ้งเตือน';
       return;
     }
     var reg = await navigator.serviceWorker.ready;
@@ -443,7 +442,7 @@ async function enablePushNotifications() {
       });
     }
     var subJson = sub && typeof sub.toJSON === 'function' ? sub.toJSON() : null;
-    if (!subJson || !subJson.endpoint || !subJson.keys) throw new Error('ไม่สามารถสร้างข้อมูลรับแจ้งเตือนได้');
+    if (!subJson || !subJson.endpoint || !subJson.keys) throw new Error('ตั้งค่าแจ้งเตือนไม่สำเร็จ');
     var hash = await hashPushEndpoint(subJson.endpoint);
     var serverTs = firebase.firestore.FieldValue.serverTimestamp();
     var primaryPayload = {
@@ -473,10 +472,10 @@ async function enablePushNotifications() {
     }
     if (identity !== currentStudentId) return;
     DE06.storage.setItem('de06_push_enabled', '1');
-    notice = 'เปิดรับแจ้งเตือนเรียบร้อยแล้ว';
+    notice = 'เปิดแจ้งเตือนแล้ว';
   } catch (err) {
     if (identity !== currentStudentId) return;
-    notice = 'ไม่สามารถเปิดรับแจ้งเตือนได้ กรุณาลองใหม่';
+    notice = 'เปิดแจ้งเตือนไม่สำเร็จ กรุณาลองใหม่';
   } finally {
     pushSubscribing = false;
     if (identity === currentStudentId) renderHomeUtilityBar(notice);
@@ -504,14 +503,14 @@ function renderHomeUtilityBar(noticeMsg) {
   if (canPush) {
     actions.push(
       '<button type="button" class="btn-secondary pwa-action-btn" onclick="enablePushNotifications()"' + (pushSubscribing ? ' disabled' : '') + '>' +
-        (pushSubscribing ? 'กำลังเปิดแจ้งเตือน...' : pushGranted ? 'เปิดรับแจ้งเตือนแล้ว' : 'เปิดรับแจ้งเตือน') +
+        (pushSubscribing ? 'กำลังเปิดแจ้งเตือน...' : pushGranted ? 'เปิดแจ้งเตือนแล้ว' : 'เปิดแจ้งเตือน') +
       '</button>'
     );
   }
 
   host.innerHTML =
     '<div class="home-pwa-card">' +
-      (iosTip ? '<p class="home-pwa-tip">กดแชร์แล้วเลือก เพิ่มไปยังหน้าจอโฮม เพื่อเปิดใช้งานแบบแอปและรับแจ้งเตือน</p>' : '') +
+      (iosTip ? '<p class="home-pwa-tip">กดแชร์แล้วเลือก เพิ่มไปยังหน้าจอโฮม เพื่อรับแจ้งเตือน</p>' : '') +
       (actions.length ? '<div class="home-pwa-actions">' + actions.join('') + '</div>' : '') +
       '<div id="home-pwa-status" class="home-pwa-status" role="status" aria-live="polite">' + escapeHtml(noticeMsg || '') + '</div>' +
     '</div>';

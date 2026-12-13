@@ -56,10 +56,10 @@ function historyBooking(data, source) {
   var paid = data.paymentStatus === 'paid' || data.status === 'paid';
   var money = function(value) { return value !== null && value !== '' && Number.isFinite(Number(value)) ? Number(value).toLocaleString('th-TH') + ' บาท' : 'ไม่ระบุยอด'; };
   var body = '<p>ไซส์ที่จอง: ' + historyText(summary) + '</p><p>ยอดสั่งซื้อ: ' + money(data.totalPrice) + '</p>' +
-    '<p>สถานะ: ' + (paid ? 'ชำระเงินแล้ว' : 'รอชำระเงิน') + '</p><p>ยอดเงินที่บันทึกการชำระ: ' + money(data.paidAmount) + '</p>';
+    '<p>สถานะ: ' + (paid ? 'ชำระเงินแล้ว' : 'รอชำระเงิน') + '</p><p>ยอดชำระที่บันทึก: ' + money(data.paidAmount) + '</p>';
   if (data.updatedAt) body += '<p>ปรับปรุงล่าสุด: ' + historyText(historyTime(data.updatedAt)) + '</p>';
   body += slips.length ? '<details><summary>สลิปที่แนบ ' + slips.length + ' ใบ</summary>' + slips.map(function(s, i) { return historyAttachment(s, i, data.transferDateTime || data.transferTime); }).join('') + '</details>' : '<p>ยังไม่มีสลิปแนบ</p>';
-  if (source === 'bookings') body += '<button type="button" class="btn-secondary" onclick="goToReuploadSlips()">' + (slips.length ? 'จัดการสลิปชำระเงิน' : 'แนบสลิปชำระเงิน') + '</button>';
+  if (source === 'bookings') body += '<button type="button" class="btn-secondary" onclick="goToReuploadSlips()">' + (slips.length ? 'จัดการสลิป' : 'แนบสลิป') + '</button>';
   return { type: 'booking', title: 'จองเสื้อช็อป', time: historyDate(data.bookedAt || data.createdAt || data.updatedAt), timeLabel: data.bookedAt || data.createdAt ? 'จองเมื่อ' : 'บันทึกล่าสุด', body: body };
 }
 
@@ -92,7 +92,7 @@ function historySubmission(data, source) {
       '<p>สถานะเช็คอิน: ' + (data.checkedIn ? 'เช็คอินแล้ว' + (data.checkedInAt ? ' · ' + historyText(data.checkedInAt) : '') : 'ยังไม่เช็คอิน') + '</p>';
   } else {
     var answers = data.formData && typeof data.formData === 'object' ? data.formData : {};
-    body = Object.keys(answers).map(function(q) { return '<div class="history-answer"><p>' + historyText(q) + '</p><p>คำตอบ: ' + historyText(Array.isArray(answers[q]) ? answers[q].join(', ') : answers[q]) + '</p></div>'; }).join('') || '<p>ไม่มีรายละเอียดคำตอบที่บันทึกไว้</p>';
+    body = Object.keys(answers).map(function(q) { return '<div class="history-answer"><p>' + historyText(q) + '</p><p>คำตอบ: ' + historyText(Array.isArray(answers[q]) ? answers[q].join(', ') : answers[q]) + '</p></div>'; }).join('') || '<p>ไม่มีรายละเอียดคำตอบ</p>';
     if (type === 'product_order') {
       var pSlips = Array.isArray(data.slips) && data.slips.length ? data.slips : (data.slipImageUrl || data.slipFileUrl ? [{ imageUrl: data.slipImageUrl, fileUrl: data.slipFileUrl || data.slipImageUrl, transferDateTime: data.transferDateTime || '' }] : []);
       if (pSlips.length) {
@@ -114,7 +114,7 @@ function renderUsageHistory() {
     var more = document.createElement('button');
     more.type = 'button';
     more.className = 'btn-secondary';
-    more.textContent = 'แสดงรายการเพิ่มเติม';
+    more.textContent = 'ดูเพิ่มเติม';
     more.onclick = appendUsageHistory;
     container.appendChild(more);
   }
@@ -152,7 +152,7 @@ async function readUsageHistory() {
   usageHistory.visible = 20;
   var container = document.getElementById('booking-details-content');
   var status = document.getElementById('history-status');
-  status.textContent = 'กำลังโหลดประวัติการใช้งาน';
+  status.textContent = 'กำลังโหลด...';
   container.setAttribute('aria-busy', 'true');
   container.innerHTML = '<div class="history-list" aria-hidden="true">' + Array.from({ length: 3 }, function() {
     return '<div class="history-card"><div class="skeleton-line"></div><div class="skeleton-line"></div><div class="skeleton-line"></div></div>';
@@ -192,7 +192,7 @@ async function readUsageHistory() {
   var cachedOnly = results.some(function(result) {
     return result.status === 'fulfilled' && (result.value.fromCache || (result.value.metadata && result.value.metadata.fromCache));
   });
-  status.textContent = failures.length ? 'โหลดประวัติบางส่วนไม่สำเร็จ กรุณาลองใหม่' : cachedOnly ? 'แสดงประวัติที่บันทึกไว้ ข้อมูลล่าสุดอาจไม่ครบ' : 'ประวัติ ' + rows.length + ' รายการ';
+  status.textContent = failures.length ? 'โหลดประวัติบางส่วนไม่สำเร็จ กรุณาลองใหม่' : cachedOnly ? 'แสดงข้อมูลที่บันทึกไว้ อาจยังไม่อัปเดต' : 'ประวัติ ' + rows.length + ' รายการ';
   if (failures.length && !rows.length) container.innerHTML = '';
 }
 

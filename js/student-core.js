@@ -456,7 +456,7 @@ async function loadConfigFromFirestore() {
       allTasks = cachedActs;
       notifyConfigReady();
     }
-    if (status) status.textContent = cachedActs ? 'กำลังตรวจสอบข้อมูลล่าสุด' : 'กำลังโหลดข้อมูลกิจกรรม';
+    if (status) status.textContent = cachedActs ? 'กำลังอัปเดตข้อมูล...' : 'กำลังโหลด...';
     var home = document.getElementById('active-tasks-container');
     if (!cachedActs && home && !allTasks.length) home.innerHTML = DE06.skeleton();
 
@@ -494,7 +494,7 @@ async function loadConfigFromFirestore() {
       if (status) status.textContent = '';
     } catch (error) {
       if (status) {
-        status.textContent = cachedActs ? 'แสดงข้อมูลที่บันทึกไว้ อัปเดตล่าสุดไม่สำเร็จ ' : 'โหลดข้อมูลไม่สำเร็จ ';
+        status.textContent = cachedActs ? 'แสดงข้อมูลที่บันทึกไว้ อัปเดตไม่สำเร็จ ' : 'โหลดข้อมูลไม่สำเร็จ ';
         var retry = document.createElement('button');
         retry.className = 'btn-secondary';
         retry.textContent = 'ลองใหม่';

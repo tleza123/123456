@@ -74,7 +74,7 @@ async function submitOrder() {
   if (args[0] && typeof args[0].preventDefault === 'function') args[0].preventDefault();
   var identity = currentStudentId;
   if (!identity) return;
-  if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
+  if (!navigator.onLine) return alert('ไม่มีสัญญาณอินเทอร์เน็ต กรุณาลองใหม่');
   var key = 'student:booking:' + identity + ':' + args.filter(function(a) { return typeof a === 'string'; }).join(':');
   if (!DE06.lock(key)) return;
   try {
@@ -206,7 +206,7 @@ function handleFilesSelected(input) {
     var allowedMime = /^image\/(?:jpeg|jpg|png|webp|gif|heic|heif)$/.test(fileType);
     var allowedExt = fileType === '' && /\.(?:jpe?g|png|webp|gif|heic|heif)$/i.test(fileName);
     if ((!allowedMime && !allowedExt) || file.size > 12 * 1024 * 1024) {
-      alert('กรุณาเลือกไฟล์รูปภาพขนาดไม่เกิน 12 MB เท่านั้น');
+      alert('รองรับเฉพาะไฟล์รูปภาพขนาดไม่เกิน 12 MB');
       return;
     }
     var slipId = 'slip_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
@@ -276,7 +276,7 @@ async function uploadSingleSlip(item) {
     if (identity !== currentStudentId || !uploadedSlips.includes(item)) return;
     item.imageUrl = DE06.safeUrl(result.imageUrl || result.fileUrl, true);
     item.fileUrl = DE06.safeUrl(result.fileUrl || result.imageUrl, true);
-    if (!item.imageUrl && !item.fileUrl) throw new Error('ปลายทางไม่ได้ส่งข้อมูลรูปภาพกลับมา');
+    if (!item.imageUrl && !item.fileUrl) throw new Error('ไม่ได้รับลิงก์รูปภาพจากเซิร์ฟเวอร์');
     item.width = compressed.width;
     item.height = compressed.height;
     item.status = 'done';
@@ -344,7 +344,7 @@ function renderSlipsList() {
     if (item.status === 'uploading') {
       statusBadge = '<span class="slip-badge-uploading"><span class="loading-spinner slip-mini-spinner"></span> กำลังอัปโหลด...</span>';
     } else if (item.status === 'done') {
-      statusBadge = '<span class="slip-badge-done">' + Icons.check + ' อัปโหลดสำเร็จ</span>';
+      statusBadge = '<span class="slip-badge-done">' + Icons.check + ' อัปโหลดแล้ว</span>';
     } else {
       statusBadge = '<span class="slip-badge-error">' + escapeHtml(item.error || 'ล้มเหลว') + '</span> <button type="button" class="btn-secondary slip-retry-inline" onclick="retrySlip(' + DE06.arg(item.id) + ')">ลองใหม่</button>';
     }
@@ -386,7 +386,7 @@ function updateUploadButtonState() {
 
   if (uploadedSlips.length === 0) {
     btnUpload.disabled = true;
-    btnUpload.innerText = 'กรุณาเลือกรูปสลิปก่อน';
+    btnUpload.innerText = 'แนบสลิปก่อนยืนยัน';
     if (uploadMsg) uploadMsg.innerHTML = '';
     return;
   }
@@ -399,20 +399,20 @@ function updateUploadButtonState() {
     btnUpload.disabled = true;
     btnUpload.innerText = 'กำลังอัปโหลดสลิป...';
     if (uploadMsg) {
-      uploadMsg.innerHTML = '<span style="color:#92400e; display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.clock + ' กำลังอัปโหลดสลิปชำระเงิน ' + doneCount + '/' + uploadedSlips.length + '...</span>';
+      uploadMsg.innerHTML = '<span style="color:#92400e; display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.clock + ' กำลังอัปโหลดสลิป ' + doneCount + '/' + uploadedSlips.length + '...</span>';
     }
   } else if (hasError) {
     btnUpload.disabled = true;
-    btnUpload.innerText = 'มีสลิปที่อัปโหลดไม่สำเร็จ โปรดลองใหม่หรือลบออก';
+    btnUpload.innerText = 'มีสลิปอัปโหลดไม่สำเร็จ กรุณาลองใหม่หรือลบออก';
     if (uploadMsg) {
-      uploadMsg.innerHTML = '<span style="color:#991b1b;">บางรูปอัปโหลดไม่สำเร็จ กรุณากดลองใหม่หรือลบรูปที่ไม่ต้องการออก</span>';
+      uploadMsg.innerHTML = '<span style="color:#991b1b;">บางสลิปอัปโหลดไม่สำเร็จ กรุณาลองใหม่หรือลบออก</span>';
     }
   } else if (doneCount > 0) {
     btnUpload.disabled = false;
     var slipLabel = doneCount === 1 ? '1 สลิป' : doneCount + ' สลิป';
-    btnUpload.innerHTML = '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.check + ' ยืนยันการชำระเงินและเสร็จสิ้น · ' + slipLabel + '</span>';
+    btnUpload.innerHTML = '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.check + ' ยืนยันการชำระเงิน · ' + slipLabel + '</span>';
     if (uploadMsg) {
-      uploadMsg.innerHTML = '<span style="color:#065f46; display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' เตรียมสลิปพร้อมใช้งานแล้ว ' + doneCount + ' ใบ</span>';
+      uploadMsg.innerHTML = '<span style="color:#065f46; display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' อัปโหลดสลิปพร้อมส่งแล้ว ' + doneCount + ' ใบ</span>';
     }
   }
 }
@@ -422,7 +422,7 @@ async function finalizeOrderFast() {
   if (args[0] && typeof args[0].preventDefault === 'function') args[0].preventDefault();
   var identity = currentStudentId;
   if (!identity) return;
-  if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
+  if (!navigator.onLine) return alert('ไม่มีสัญญาณอินเทอร์เน็ต กรุณาลองใหม่');
   var key = 'student:booking:' + identity + ':' + args.filter(function(a) { return typeof a === 'string'; }).join(':');
   if (!DE06.lock(key)) return;
   try {
@@ -438,25 +438,25 @@ async function perform_finalizeOrderFast() {
   var phone = document.getElementById('contact-phone').value.trim();
   var email = document.getElementById('contact-email').value.trim();
 
-  if (!phone) return alert('กรุณากรอกเบอร์โทรศัพท์ติดต่อกลับ');
+  if (!phone) return alert('กรุณากรอกเบอร์โทรศัพท์');
   if (!email || !email.includes('@')) return alert('กรุณากรอกอีเมลให้ถูกต้อง');
 
   var doneSlips = uploadedSlips.filter(function(s) { return s.status === 'done'; });
-  if (doneSlips.length === 0) return alert('กรุณาแนบรูปภาพสลิปชำระเงินและรอให้อัปโหลดเสร็จสิ้นก่อน');
+  if (doneSlips.length === 0) return alert('กรุณาแนบสลิปและรอให้อัปโหลดเสร็จก่อน');
   if (uploadedSlips.some(function(s) { return s.status === 'uploading'; })) {
-    return alert('ระบบกำลังประมวลผลรูปภาพ กรุณารอสักครู่');
+    return alert('กำลังอัปโหลดสลิป กรุณารอสักครู่');
   }
 
   for (var k = 0; k < doneSlips.length; k++) {
     var sItem = doneSlips[k];
     if (!sItem.transferDate || sItem.transferHour === '' || sItem.transferMinute === '') {
-      return alert('กรุณาระบุวันที่และเวลาที่โอนเงินของสลิปที่ ' + (k + 1) + ' ให้ครบถ้วน');
+      return alert('กรุณาระบุวันและเวลาโอนของสลิปที่ ' + (k + 1));
     }
   }
 
   var btn = document.getElementById('btnUpload');
   btn.disabled = true;
-  btn.innerHTML = '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.refresh + ' กำลังบันทึกข้อมูล...</span>';
+  btn.innerHTML = '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.refresh + ' กำลังบันทึก...</span>';
 
   try {
     var slipsData = doneSlips.map(function(s) {
@@ -482,8 +482,8 @@ async function perform_finalizeOrderFast() {
     var bookingRef = db.collection('bookings').doc(studentId);
     await db.runTransaction(async function(transaction) {
       var existingDoc = await transaction.get(bookingRef);
-      if (currentStudentId !== studentId) throw new Error('บัญชีผู้ใช้งานเปลี่ยนแล้ว กรุณาเข้าสู่ระบบอีกครั้ง');
-      if (!existingDoc.exists) throw new Error('ไม่พบการจอง กรุณาตรวจสอบรายการก่อนแนบสลิป');
+      if (currentStudentId !== studentId) throw new Error('บัญชีผู้ใช้เปลี่ยน กรุณาเข้าสู่ระบบใหม่');
+      if (!existingDoc.exists) throw new Error('ไม่พบรายการจอง กรุณาจองเสื้อก่อนแนบสลิป');
       var existing = existingDoc.data() || {};
       var previous = Array.isArray(existing.slips) ? existing.slips : [];
       if (!previous.length && Array.isArray(existing.slipUrls)) {
@@ -523,7 +523,7 @@ async function perform_finalizeOrderFast() {
     var slipUrlsJoined = slipUrls.join('\n');
 
     var syncStatus = document.getElementById('receipt-status');
-    if (syncStatus) syncStatus.textContent = 'กำลังส่งข้อมูลไปยังระบบปลายทาง';
+    if (syncStatus) syncStatus.textContent = 'กำลังส่งใบเสร็จยืนยัน...';
     callAPI('sendEmail', {
       studentId: currentStudentId,
       studentName: currentStudentName,
@@ -534,9 +534,9 @@ async function perform_finalizeOrderFast() {
       fileUrl: slipUrlsJoined || primarySlip.fileUrl || '',
       slipUrls: slipUrlsJoined
     }).then(function() {
-      if (syncStatus && currentStudentId === studentId) syncStatus.textContent = 'ส่งข้อมูลไปยังระบบปลายทางสำเร็จ';
+      if (syncStatus && currentStudentId === studentId) syncStatus.textContent = 'ส่งใบเสร็จยืนยันแล้ว';
     }).catch(function() {
-      if (syncStatus && currentStudentId === studentId) syncStatus.textContent = 'บันทึกการจองแล้ว แต่ยังยืนยันการส่งข้อมูลไปยังระบบปลายทางไม่ได้';
+      if (syncStatus && currentStudentId === studentId) syncStatus.textContent = 'บันทึกการจองแล้ว แต่ยังยืนยันการส่งใบเสร็จไม่ได้';
     });
 
     uploadedSlips.forEach(function(s) { if (s.previewUrl) URL.revokeObjectURL(s.previewUrl); });

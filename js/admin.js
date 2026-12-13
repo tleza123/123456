@@ -241,7 +241,7 @@
       console.error(e);
       const rawMsg = String((e && e.message) || '');
       if ((e && e.code === 'unavailable') || /Failed to get document from server|offline/i.test(rawMsg)) {
-        msgEl.textContent = 'ไม่สามารถเชื่อมต่อฐานข้อมูลได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง';
+        msgEl.textContent = 'เชื่อมต่อฐานข้อมูลไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
       } else {
         msgEl.textContent = 'เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + rawMsg;
       }
@@ -359,7 +359,7 @@
       populateActivityDropdowns();
       if (currentAdminRole === 'master') renderStudentAdminsList();
       applyRolePermissionsToUI();
-      showGlobalToast('โหลดข้อมูลกิจกรรมและการตั้งค่าสำเร็จ', 'success');
+      showGlobalToast('โหลดข้อมูลสำเร็จ', 'success');
 
     } catch (err) {
       console.error(err);
@@ -369,7 +369,7 @@
 
   async function refreshData() {
     if (!isAdminAuthenticated) return;
-    if (hasUnsavedActivityChanges && !confirm('มีการเปลี่ยนแปลงที่ยังไม่บันทึก ต้องการโหลดข้อมูลใหม่หรือไม่?')) return;
+    if (hasUnsavedActivityChanges && !confirm('มีข้อมูลที่ยังไม่บันทึก ต้องการโหลดใหม่หรือไม่?')) return;
     DE06.invalidate('admin:');
     cachedStudentsRoster = null; cachedStudentsRosterAt = 0;
     await loadInitialData();
@@ -395,7 +395,7 @@
     }
 
     if ((tabId === 'tab-admins' || tabId === 'tab-logs') && currentAdminRole !== 'master') {
-      alert('สิทธิ์ไม่เพียงพอ เฉพาะแอดมินหลักเดิมเท่านั้นที่สามารถเข้าถึงส่วนนี้ได้');
+      alert('เฉพาะแอดมินหลักเท่านั้นที่เข้าส่วนนี้ได้');
       return;
     }
 
@@ -449,7 +449,7 @@
   function markActivityChanges() {
     hasUnsavedActivityChanges = true;
     const statusEl = document.getElementById('activitySaveStatus');
-    if (statusEl) statusEl.textContent = 'มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก';
+    if (statusEl) statusEl.textContent = 'ยังไม่ได้บันทึกการเปลี่ยนแปลง';
   }
   window.addEventListener('beforeunload', event => {
     if (isAdminAuthenticated && hasUnsavedActivityChanges) {
@@ -465,7 +465,7 @@
     Array.from(container.children).forEach(card => { const index = Number(card.id.replace('activity-card-', '')); if (!card.classList.contains('task-card-admin') || index >= appActivities.length) card.remove(); });
 
     if (appActivities.length === 0) {
-      container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b;">ยังไม่มีกิจกรรมในระบบ คลิกปุ่มด้านล่างเพื่อเพิ่ม</div>';
+      container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b;">ยังไม่มีกิจกรรม</div>';
       return;
     }
 
@@ -490,9 +490,9 @@
       card.dataset.signature = signature;
 
       const typeLabels = {
-        poll: 'โพลล์ / โหวต',
+        poll: 'โหวต',
         comment: 'กระดานความคิดเห็น',
-        announcement: 'ประกาศ / แจ้งเตือนงาน',
+        announcement: 'ประกาศ',
         form: 'แบบสอบถาม',
         booking: 'ระบบจองเสื้อช็อป', product: 'การขายสินค้า',
         checkin: 'เช็คชื่อในพื้นที่',
@@ -537,11 +537,8 @@
         <div class="activity-status-banner${!isHidden ? ' is-active' : ''}">
           <div>
             <span style="font-weight:600; font-size:0.875rem; color:${!isHidden ? '#065f46' : '#526173'};">
-              สถานะ: ${!isHidden ? 'เปิดดำเนินการ แสดงที่หน้าหลัก' : 'ซ่อนจากหน้าหลัก'}
+              สถานะ: ${!isHidden ? 'แสดงที่หน้าหลัก' : 'ซ่อนจากหน้าหลัก'}
             </span>
-            <div style="font-size:0.75rem; color:#526173; margin-top:0.125rem;">
-              ${!isHidden ? 'กิจกรรมนี้กำลังแสดงที่หน้าแรก ให้นักศึกษาเข้าร่วมได้' : 'ซ่อนกิจกรรมนี้จากหน้าแรกชั่วคราว ข้อมูลและการตั้งค่าทั้งหมดยังคงอยู่'}
-            </div>
           </div>
           <label class="form-check-row" style="font-weight:600; font-size:0.8125rem; color:${!isHidden ? '#065f46' : '#526173'};">
             <input type="checkbox" ${!isHidden ? 'checked' : ''} onchange="toggleActivityActive(${index}, this.checked)" style="accent-color:#047857;">
@@ -557,10 +554,10 @@
         </div>
 
         <label>คำอธิบายโดยย่อ</label>
-        <input type="text" value="${escapeHtml(act.desc || '')}" oninput="appActivities[${index}].desc=this.value" placeholder="รายละเอียดสั้นๆ...">
+        <input type="text" value="${escapeHtml(act.desc || '')}" oninput="appActivities[${index}].desc=this.value" placeholder="รายละเอียดกิจกรรม">
 
         <!-- Direct Image Upload for Activity Banner -->
-        <label>รูปภาพหน้าปกหรือแบนเนอร์กิจกรรม</label>
+        <label>รูปภาพกิจกรรม</label>
         <div style="display:flex; gap:0.75rem; align-items:center; margin-bottom:0.875rem; background:#f8fafc; padding:0.625rem 0.875rem; border-radius:0.75rem; border:0.09375rem dashed #cbd5e1; flex-wrap:wrap;">
           <label class="upload-btn-label">
             <span>อัปโหลดรูปภาพ</span>
@@ -571,7 +568,7 @@
               <img src="${DE06.image(act.imageUrl)}" class="img-preview-thumb" loading="lazy" style="width:3rem; height:3rem;" onclick="openImageModal(${DE06.arg(act.imageUrl)}, ${DE06.arg(act.title)})" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
               <button type="button" class="btn-danger btn-sm" onclick="removeActivityImage(${index})" style="padding:0.25rem 0.5rem; font-size:0.6875rem;">ลบรูป</button>
             </div>
-          ` : '<span style="font-size:0.75rem; color:#94a3b8;">ยังไม่ได้แนบรูปภาพ</span>'}
+          ` : '<span style="font-size:0.75rem; color:#94a3b8;">ไม่มีรูปภาพ</span>'}
         </div>
 
         <div class="field-row">
@@ -642,7 +639,7 @@
     return `
       <label for="checkin-parse-input-${index}" style="color: var(--main-blue); font-size:0.875rem;">วางลิงก์ Google Maps หรือพิกัด</label>
       <div class="checkin-toolbar-row">
-        <input type="text" id="checkin-parse-input-${index}" aria-label="วางลิงก์ Google Maps หรือพิกัด" placeholder="เช่น 13.7563, 100.5018 หรือลิงก์ Google Maps แบบเต็ม" oninput="parseCheckinLocationInput(${index}, this.value, false)" onchange="parseCheckinLocationInput(${index}, this.value, true)">
+        <input type="text" id="checkin-parse-input-${index}" aria-label="วางลิงก์ Google Maps หรือพิกัด" placeholder="13.7563, 100.5018 หรือลิงก์ Google Maps" oninput="parseCheckinLocationInput(${index}, this.value, false)" onchange="parseCheckinLocationInput(${index}, this.value, true)">
         <button type="button" class="btn-secondary btn-sm" onclick="parseCheckinLocationInput(${index}, document.getElementById('checkin-parse-input-${index}').value, true)">ดึงพิกัด</button>
         <button type="button" class="btn-secondary btn-sm" onclick="useCurrentLocationForCheckin(${index})">ใช้ตำแหน่งปัจจุบัน</button>
         <a id="checkin-map-link-${index}" class="btn-secondary btn-sm checkin-map-link" href="${escapeHtml(mapHref)}" target="_blank" rel="noopener noreferrer" style="${coords ? '' : 'display:none;'}">เปิดดูตำแหน่งบนแผนที่</a>
@@ -650,7 +647,7 @@
       <p id="checkin-geo-msg-${index}" class="checkin-geo-status" aria-live="polite"></p>
 
       <label for="checkin-place-${index}">ชื่อสถานที่</label>
-      <input type="text" id="checkin-place-${index}" aria-label="ชื่อสถานที่" value="${escapeHtml(act.checkinPlaceName || '')}" placeholder="เช่น อาคารเรียนรวม ห้อง 301" oninput="appActivities[${index}].checkinPlaceName=this.value">
+      <input type="text" id="checkin-place-${index}" aria-label="ชื่อสถานที่" value="${escapeHtml(act.checkinPlaceName || '')}" placeholder="ชื่อสถานที่" oninput="appActivities[${index}].checkinPlaceName=this.value">
 
       <div class="field-row">
         <div>
@@ -850,11 +847,11 @@
           <div style="display:flex; gap:1.25rem; margin-top:0.875rem; flex-wrap:wrap;">
             <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
               <input type="checkbox" ${act.allowChangeVote !== false ? 'checked' : ''} onchange="appActivities[${index}].allowChangeVote=this.checked" style="width:auto; margin:0;">
-              อนุญาตให้นักศึกษาเปลี่ยนผลโหวตได้
+              เปลี่ยนผลโหวตได้
             </label>
             <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
               <input type="checkbox" ${act.showResults !== false ? 'checked' : ''} onchange="appActivities[${index}].showResults=this.checked" style="width:auto; margin:0;">
-              แสดงผลคะแนนสดทันที
+              แสดงผลโหวตทันที
             </label>
           </div>
         </div>
@@ -865,16 +862,16 @@
     if (type === 'comment') {
       return `
         <div class="type-options-box">
-          <label style="color: var(--main-blue); font-size:0.875rem;"> คำชี้แจง / กติกาการแสดงความคิดเห็น:</label>
-          <textarea oninput="appActivities[${index}].commentGuidelines=this.value" placeholder="เช่น ขอความร่วมมือใช้ถ้อยคำสุภาพ แลกเปลี่ยนความคิดเห็นกันอย่างสร้างสรรค์...">${escapeHtml(act.commentGuidelines || '')}</textarea>
+          <label style="color: var(--main-blue); font-size:0.875rem;">กติกาการแสดงความคิดเห็น</label>
+          <textarea oninput="appActivities[${index}].commentGuidelines=this.value" placeholder="กติกาหรือคำชี้แจง">${escapeHtml(act.commentGuidelines || '')}</textarea>
           <div style="display:flex; gap:1.25rem; margin-top:0.375rem; flex-wrap:wrap;">
             <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
               <input type="checkbox" ${act.allowDeleteOwn !== false ? 'checked' : ''} onchange="appActivities[${index}].allowDeleteOwn=this.checked" style="width:auto; margin:0;">
-              อนุญาตให้นักศึกษาลบความคิดเห็นของตัวเองได้
+              ลบความคิดเห็นของตัวเองได้
             </label>
             <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
               <input type="checkbox" ${act.allowImageInComment !== false ? 'checked' : ''} onchange="appActivities[${index}].allowImageInComment=this.checked" style="width:auto; margin:0;">
-              อนุญาตให้นักศึกษาแนบรูปภาพในความคิดเห็นได้
+              แนบรูปภาพในความคิดเห็นได้
             </label>
           </div>
         </div>
@@ -885,8 +882,8 @@
     if (type === 'announcement') {
       return `
         <div class="type-options-box">
-          <label style="color: var(--main-blue); font-size:0.875rem;"> รายละเอียดงาน / สิ่งที่ต้องทำ:</label>
-          <textarea oninput="appActivities[${index}].taskDetails=this.value" placeholder="พิมพ์รายละเอียดงาน สิ่งที่ต้องเตรียม หรือข้อกำหนดต่างๆ...">${escapeHtml(act.taskDetails || '')}</textarea>
+          <label style="color: var(--main-blue); font-size:0.875rem;">รายละเอียดประกาศ</label>
+          <textarea oninput="appActivities[${index}].taskDetails=this.value" placeholder="รายละเอียดหรือกำหนดการ">${escapeHtml(act.taskDetails || '')}</textarea>
 
           <div class="field-row" style="margin-top:0.625rem;">
             <div>
@@ -905,7 +902,7 @@
             </div>
             <div>
               <label>ลิงก์เพิ่มเติม</label>
-              <input type="text" value="${escapeHtml(act.actionUrl || '')}" oninput="appActivities[${index}].actionUrl=this.value" placeholder="https://... หรือเว้นว่างได้">
+              <input type="text" value="${escapeHtml(act.actionUrl || '')}" oninput="appActivities[${index}].actionUrl=this.value" placeholder="https://...">
             </div>
           </div>
         </div>
@@ -939,7 +936,7 @@
             </div>
             <label style="display:inline-flex; align-items:center; gap:0.5rem; margin:0.25rem 0 0 0; cursor:pointer;">
               <input type="checkbox" ${act.formAllowEditResponse ? 'checked' : ''} onchange="updateFormSetting(${index}, 'formAllowEditResponse', this.checked)" style="width:auto; margin:0;">
-              อนุญาตให้นักศึกษาแก้ไขคำตอบเดิมได้
+              แก้ไขคำตอบเดิมได้
             </label>
           </div>
 
@@ -970,7 +967,7 @@
                   <div class="field-row">
                     <div style="flex:2;">
                       <label>${isSection ? 'ชื่อส่วน' : ('หัวข้อคำถามที่ ' + questionCounter)}</label>
-                      <input type="text" value="${escapeHtml(q.label || '')}" oninput="appActivities[${index}].formQuestions[${qIdx}].label=this.value" placeholder="${isSection ? 'เช่น ข้อมูลเพิ่มเติม' : 'พิมพ์หัวข้อคำถาม...'}" style="margin-bottom:0.375rem;">
+                      <input type="text" value="${escapeHtml(q.label || '')}" oninput="appActivities[${index}].formQuestions[${qIdx}].label=this.value" placeholder="${isSection ? 'ชื่อส่วน' : 'หัวข้อคำถาม'}" style="margin-bottom:0.375rem;">
                     </div>
                     <div style="flex:1;">
                       <label>ประเภทคำตอบ</label>
@@ -997,7 +994,7 @@
                   </div>
 
                   <label>คำอธิบายเพิ่มเติม</label>
-                  <input type="text" value="${escapeHtml(q.description || '')}" oninput="updateFormQuestionField(${index}, ${qIdx}, 'description', this.value)" placeholder="คำอธิบายสั้นสำหรับข้อนี้" style="margin-bottom:0.5rem;">
+                  <input type="text" value="${escapeHtml(q.description || '')}" oninput="updateFormQuestionField(${index}, ${qIdx}, 'description', this.value)" placeholder="คำอธิบายเพิ่มเติม" style="margin-bottom:0.5rem;">
 
                   ${!isSection ? `
                     <div style="display:flex; align-items:center; gap:0.625rem; flex-wrap:wrap; margin-bottom:0.5rem;">
@@ -1086,8 +1083,8 @@
     if (type === 'link') {
       return `
         <div class="type-options-box">
-          <label style="color: var(--main-blue); font-size:0.875rem;"> URL เว็บไซต์ / Google Form:</label>
-          <input type="text" value="${escapeHtml(act.targetUrl || '')}" oninput="appActivities[${index}].targetUrl=this.value" placeholder="https://docs.google.com/forms/...">
+          <label style="color: var(--main-blue); font-size:0.875rem;">URL ปลายทาง</label>
+          <input type="text" value="${escapeHtml(act.targetUrl || '')}" oninput="appActivities[${index}].targetUrl=this.value" placeholder="https://...">
           <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer; margin-top:0.375rem;">
             <input type="checkbox" ${act.openNewTab !== false ? 'checked' : ''} onchange="appActivities[${index}].openNewTab=this.checked" style="width:auto; margin:0;">
             เปิดในแท็บใหม่
@@ -1101,7 +1098,7 @@
       return `
         <div class="type-options-box" style="background:#f0fdf4; border-color:#bbf7d0;">
           <div style="color:#065f46; font-size:0.875rem; font-weight: 400;">
-            ระบบจะนำนักศึกษาไปยังหน้าสั่งจองเสื้อช็อป DE 06 พร้อมคำนวณเงินและอัปโหลดสลิปอัตโนมัติ
+            เชื่อมไปยังหน้าจองเสื้อช็อป DE 06
           </div>
         </div>
       `;
@@ -1111,8 +1108,8 @@
     if (type === 'html') {
       return `
         <div class="type-options-box">
-          <label style="color: var(--main-blue); font-size:0.875rem;"> ใส่โค้ด HTML / Embed:</label>
-          <textarea oninput="appActivities[${index}].htmlCode=this.value" style="font-family:inherit; min-height:7.5rem;" placeholder="<iframe ...></iframe> หรือโค้ด HTML...">${escapeHtml(act.htmlCode || '')}</textarea>
+          <label style="color: var(--main-blue); font-size:0.875rem;">โค้ด HTML</label>
+          <textarea oninput="appActivities[${index}].htmlCode=this.value" style="font-family:inherit; min-height:7.5rem;" placeholder="โค้ด HTML หรือ <iframe>">${escapeHtml(act.htmlCode || '')}</textarea>
         </div>
       `;
     }
@@ -1397,11 +1394,11 @@
         <div class="reg-group-card">
           <div class="reg-group-main">
             ${isTextOnly ? '' : `<span id="reg-group-icon-${index}-${gIdx}" class="reg-group-icon-preview">${DE06.registration.groupIcon({ shape: safeShape, color: safeColor }, 24)}</span>`}
-            <input type="text" class="reg-group-name" aria-label="ชื่อกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeName)}" placeholder="${display === 'icon' ? 'ชื่ออ้างอิงหลังบ้าน ไม่แสดงให้นักศึกษา' : (isTextOnly ? 'เช่น กลุ่ม 1 หรือ ทีม A' : 'พิมพ์ข้อความหรือเลขกลุ่มที่จะแสดง')}" oninput="updateRegGroupField(${index}, ${gIdx}, 'name', this.value)">
+            <input type="text" class="reg-group-name" aria-label="ชื่อกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeName)}" placeholder="${display === 'icon' ? 'ชื่ออ้างอิงหลังบ้าน' : 'ชื่อกลุ่ม'}" oninput="updateRegGroupField(${index}, ${gIdx}, 'name', this.value)">
             ${isTextOnly ? '' : `${shapePicker}<input type="color" class="reg-group-color" aria-label="สีกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeColor)}" oninput="updateRegGroupField(${index}, ${gIdx}, 'color', this.value)">`}
             <button type="button" class="btn-danger btn-sm" onclick="removeRegGroup(${index}, ${gIdx})" ${groups.length <= 1 ? 'disabled' : ''}>ลบ</button>
           </div>
-          <input type="text" class="reg-group-locked" aria-label="รหัสนักศึกษาที่ล็อกเข้ากลุ่มที่ ${gIdx + 1}" value="${escapeHtml(lockedText)}" placeholder="ล็อกรหัสนักศึกษาเข้ากลุ่มนี้ คั่นด้วยจุลภาค เช่น 66000001, 66000002" oninput="updateRegGroupField(${index}, ${gIdx}, 'lockedIds', this.value)">
+          <input type="text" class="reg-group-locked" aria-label="รหัสนักศึกษาที่ล็อกเข้ากลุ่มที่ ${gIdx + 1}" value="${escapeHtml(lockedText)}" placeholder="ล็อกรหัสนักศึกษา คั่นด้วยจุลภาค" oninput="updateRegGroupField(${index}, ${gIdx}, 'lockedIds', this.value)">
         </div>
       `;
     }).join('');
@@ -1430,10 +1427,10 @@
               value: display,
               onChangeAttr: `appActivities[${index}].regGroupDisplay=this.value; markActivityChanges(); document.getElementById('type-config-${index}').innerHTML=renderTypeSpecificControls(appActivities[${index}], ${index})`,
               options: [
-                { value: 'both', label: 'แสดงสัญลักษณ์และข้อความ', preview: vpIcon('disp_both') },
-                { value: 'icon', label: 'แสดงเฉพาะสัญลักษณ์', preview: vpIcon('disp_icon') },
-                { value: 'text', label: 'แบบทางการ เฉพาะชื่อกลุ่มไม่มีสัญลักษณ์', preview: vpIcon('disp_text') },
-                { value: 'hidden', label: 'ซ่อนไว้ก่อน รอเปิดแสดงทีหลัง', preview: vpIcon('disp_hidden') }
+                { value: 'both', label: 'สัญลักษณ์และข้อความ', preview: vpIcon('disp_both') },
+                { value: 'icon', label: 'เฉพาะสัญลักษณ์', preview: vpIcon('disp_icon') },
+                { value: 'text', label: 'เฉพาะชื่อกลุ่ม', preview: vpIcon('disp_text') },
+                { value: 'hidden', label: 'ซ่อนไว้ก่อน', preview: vpIcon('disp_hidden') }
               ]
             })}
           </div>
@@ -1544,11 +1541,11 @@
       return;
     }
     if (/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(text)) {
-      setCheckinGeoMessage(index, 'ลิงก์ย่อ Google Maps อ่านพิกัดโดยตรงไม่ได้ กรุณาเปิดลิงก์ในเบราว์เซอร์แล้วคัดลอก URL เต็ม หรือวางพิกัดละติจูด, ลองจิจูด', 'is-error');
+      setCheckinGeoMessage(index, 'ลิงก์ย่ออ่านพิกัดไม่ได้ กรุณาวาง URL เต็มหรือพิกัดละติจูด, ลองจิจูด', 'is-error');
       return;
     }
     if (showUnparseableError) {
-      setCheckinGeoMessage(index, 'ไม่พบพิกัดในข้อความที่วาง กรุณาวางลิงก์ Google Maps แบบเต็ม หรือพิกัด เช่น 13.7563, 100.5018', 'is-error');
+      setCheckinGeoMessage(index, 'ไม่พบพิกัด กรุณาวางลิงก์ Google Maps เต็ม หรือพิกัด 13.7563, 100.5018', 'is-error');
     } else {
       setCheckinGeoMessage(index, '', '');
     }
@@ -1605,7 +1602,7 @@
       if (!isAdminAuthenticated || identity !== currentAdminId || !appActivities.includes(activity)) return;
       activity.imageUrl = compressed.dataUrl; activity.imageWidth = compressed.width; activity.imageHeight = compressed.height;
       renderActivitiesList();
-      showGlobalToast('อัปโหลดรูปภาพหน้าปกเรียบร้อย', 'success');
+      showGlobalToast('อัปโหลดรูปสำเร็จ', 'success');
     } catch (err) {
       showGlobalToast(err && err.message ? err.message : 'ไฟล์ภาพไม่ถูกต้อง', 'error');
     }
@@ -1620,14 +1617,14 @@
     const file = input.files[0];
     if (!file) return;
     const activity = appActivities[actIdx]; const identity = currentAdminId; const option = activity.pollOptions?.[optIdx];
-    showGlobalToast('กำลังประมวลผลรูปภาพตัวเลือก...', 'loading');
+    showGlobalToast('กำลังประมวลผลรูป...', 'loading');
     try {
       const compressed = await DE06.compress(file, 600, 0.8);
       if (!isAdminAuthenticated || identity !== currentAdminId || !appActivities.includes(activity) || activity.pollOptions?.[optIdx] !== option) return;
       if (!activity.pollOptionImages) activity.pollOptionImages = [];
       activity.pollOptionImages[optIdx] = compressed.dataUrl;
       renderActivitiesList();
-      showGlobalToast('อัปโหลดรูปตัวเลือกที่ ' + (optIdx + 1) + ' เรียบร้อย', 'success');
+      showGlobalToast('อัปโหลดรูปตัวเลือกที่ ' + (optIdx + 1) + ' สำเร็จ', 'success');
     } catch (err) {
       showGlobalToast(err && err.message ? err.message : 'ไฟล์ภาพไม่ถูกต้อง', 'error');
     }
@@ -1664,7 +1661,7 @@
     recordAuditLog('เปลี่ยนสถานะกิจกรรม', (makeActive ? 'แสดงกิจกรรม' : 'ซ่อนกิจกรรม') + ': ' + (act.title || act.id));
     renderActivitiesList();
     populateActivityDropdowns();
-    showGlobalToast(makeActive ? 'แสดงกิจกรรมในหน้าหลักแล้ว' : 'ซ่อนกิจกรรมและย้ายลงด้านล่างแล้ว', 'success');
+    showGlobalToast(makeActive ? 'แสดงกิจกรรมแล้ว' : 'ซ่อนกิจกรรมแล้ว', 'success');
   }
 
   function toggleHideActivity(index) {
@@ -1681,7 +1678,7 @@
     const url = 'https://de06.space/activity.html?id=' + encodeURIComponent(actId);
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       navigator.clipboard.writeText(url).then(() => {
-        showGlobalToast('คัดลอกลิงก์กิจกรรมเรียบร้อย: ' + url, 'success');
+        showGlobalToast('คัดลอกลิงก์แล้ว', 'success');
       }).catch(() => {
         prompt('คัดลอกลิงก์กิจกรรม:', url);
       });
@@ -1749,24 +1746,24 @@
     };
 
     if (actType === 'poll') {
-      newAct.title = 'โพลล์สำรวจความคิดเห็นใหม่';
-      newAct.desc = 'ร่วมออกเสียงและแสดงความเห็นสำหรับกิจกรรมนี้';
+      newAct.title = 'โหวตใหม่';
+      newAct.desc = '';
       newAct.pollOptions = ['เห็นด้วย', 'ไม่เห็นด้วย'];
       newAct.pollOptionImages = ['', ''];
       newAct.allowChangeVote = true;
       newAct.showResults = true;
     } else if (actType === 'form') {
-      newAct.title = 'แบบสอบถามและรับสมัครใหม่';
-      newAct.desc = 'กรอกข้อมูลและส่งแบบฟอร์มออนไลน์';
+      newAct.title = 'แบบฟอร์มใหม่';
+      newAct.desc = '';
       newAct.formMaxResponsesPerStudent = 1;
       newAct.formAllowEditResponse = false;
-      newAct.formConfirmationMsg = 'บันทึกคำตอบเรียบร้อยแล้ว';
+      newAct.formConfirmationMsg = 'บันทึกคำตอบแล้ว';
       newAct.formQuestions = [
         { id: 'q_1', label: 'ข้อเสนอแนะหรือรายละเอียด', type: 'text', required: true }
       ];
     } else if (actType === 'comment') {
-      newAct.title = 'กระดานพูดคุยแลกเปลี่ยน';
-      newAct.desc = 'พื้นที่พูดคุยและแสดงความคิดเห็นสำหรับนักศึกษา';
+      newAct.title = 'พูดคุยแลกเปลี่ยน';
+      newAct.desc = '';
     } else if (actType === 'product') {
       Object.assign(newAct, { title: 'สินค้าใหม่', desc: '', price: 0, salePrice: '', designs: [], colors: [], sizes: [], hasCustomSize: false, customSizePrice: 0, maxQuantity: 99, productDetails: '' });
     } else if (actType === 'checkin') {
@@ -1784,7 +1781,7 @@
     } else if (actType === 'registration') {
       Object.assign(newAct, {
         title: 'ลงทะเบียนกิจกรรม',
-        desc: 'ลงทะเบียนล่วงหน้าเพื่อรับหมายเลขและเช็คอินวันงาน',
+        desc: '',
         regPrefix: '',
         regStartNum: 1,
         regEndNum: 100,
@@ -1806,10 +1803,10 @@
       });
     } else if (actType === 'booking') {
       newAct.title = 'จองเสื้อช็อป DE 06';
-      newAct.desc = 'สั่งจองเสื้อช็อป DE 06 พร้อมแนบหลักฐานการชำระเงิน';
+      newAct.desc = 'สั่งจองเสื้อช็อป DE 06';
     } else if (actType === 'announcement') {
-      newAct.title = 'ประกาศด่วน';
-      newAct.desc = 'รายละเอียดข่าวสารและประกาศสำคัญ';
+      newAct.title = 'ประกาศใหม่';
+      newAct.desc = '';
       newAct.priority = 'normal';
       newAct.taskDetails = '';
       newAct.actionUrl = '';
@@ -1860,7 +1857,7 @@
     reindexActivityOrders();
     recordAuditLog('คัดลอกกิจกรรม', 'คัดลอกกิจกรรม: ' + cloned.title);
     renderActivitiesList();
-    showGlobalToast('คัดลอกกิจกรรมสำเร็จ สามารถปรับแต่งรายละเอียดได้ทันที', 'success');
+    showGlobalToast('คัดลอกกิจกรรมสำเร็จ', 'success');
     requestAnimationFrame(() => {
       const newCard = document.getElementById('activity-card-' + (index + 1));
       if (newCard) newCard.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
@@ -1869,7 +1866,7 @@
 
   function removeActivity(index) {
     const deletedTitle = appActivities[index] ? appActivities[index].title : ('ลำดับที่ ' + (index + 1));
-    if (confirm('คุณต้องการลบกิจกรรม "' + deletedTitle + '" ใช่หรือไม่?')) {
+    if (confirm('ลบกิจกรรม "' + deletedTitle + '" หรือไม่?')) {
       markActivityChanges();
       appActivities.splice(index, 1);
       recordAuditLog('ลบกิจกรรม', 'ลบกิจกรรม: ' + deletedTitle);
@@ -1902,7 +1899,7 @@
   function removePollOption(actIdx, optIdx) {
     markActivityChanges();
     if (appActivities[actIdx].pollOptions.length <= 2) {
-      alert('โพลล์ต้องมีตัวเลือกอย่างน้อย 2 ตัวเลือกครับ');
+      alert('ต้องมีตัวเลือกอย่างน้อย 2 ข้อ');
       return;
     }
     appActivities[actIdx].pollOptions.splice(optIdx, 1);
@@ -2040,14 +2037,14 @@
     const q = activity?.formQuestions?.[qIdx];
     const identity = currentAdminId;
     if (!q) return;
-    showGlobalToast('กำลังประมวลผลรูปประกอบคำถาม...', 'loading');
+    showGlobalToast('กำลังประมวลผลรูป...', 'loading');
     try {
       const compressed = await DE06.compress(file, 800, 0.8);
       if (!isAdminAuthenticated || identity !== currentAdminId || !appActivities.includes(activity)) return;
       q.imageUrl = compressed.dataUrl;
       markActivityChanges();
       renderActivitiesList();
-      showGlobalToast('อัปโหลดรูปประกอบคำถามเรียบร้อย', 'success');
+      showGlobalToast('อัปโหลดรูปสำเร็จ', 'success');
     } catch (err) {
       showGlobalToast(err && err.message ? err.message : 'ไฟล์ภาพไม่ถูกต้อง', 'error');
     }
@@ -2068,7 +2065,7 @@
     const buildTargetOptions = (selectedVal, emptyLabel) => {
       let html = `
         <option value="">${emptyLabel}</option>
-        <option value="booking-section" ${selectedVal === 'booking-section' ? 'selected' : ''}>ไปที่หน้าระบบจองเสื้อช็อป</option>
+        <option value="booking-section" ${selectedVal === 'booking-section' ? 'selected' : ''}>หน้าจองเสื้อช็อป</option>
       `;
       appActivities.forEach(act => {
         if (act.type !== 'booking' || selectedVal === 'dynamic-' + act.id) {
@@ -2077,7 +2074,7 @@
       });
       return html;
     };
-    annTarget.innerHTML = buildTargetOptions(curVal, '-- ไม่ต้องมีปุ่มลิงก์ --');
+    annTarget.innerHTML = buildTargetOptions(curVal, 'ไม่มีปุ่มลิงก์');
 
     const pushTarget = document.getElementById('push_target');
     if (pushTarget) {
@@ -2090,9 +2087,9 @@
     const savedResponseActivities = appActivities.filter(act =>
       ['poll', 'comment', 'form', 'product', 'checkin', 'registration'].includes(act.type) && loadedActivityDocuments.has(act.id)
     );
-    let selectHtml = '<option value="">-- กรุณาเลือกข้อมูลหรือกิจกรรม --</option>';
+    let selectHtml = '<option value="">เลือกกิจกรรม</option>';
     selectHtml += `<optgroup label="ระบบหลัก">
-      <option value="__bookings__" ${curResVal === '__bookings__' ? 'selected' : ''}>การจองเสื้อช็อปและสลิป</option>
+      <option value="__bookings__" ${curResVal === '__bookings__' ? 'selected' : ''}>การจองเสื้อช็อป</option>
       <option value="__inquiries__" ${curResVal === '__inquiries__' ? 'selected' : ''}>ข้อความสอบถาม</option>
     </optgroup>`;
     if (savedResponseActivities.length > 0) {
@@ -2306,7 +2303,7 @@
     updateSheetSyncButtons(actId);
 
     if (!actId) {
-      content.innerHTML = '<div style="text-align:center; color:var(--text-muted); padding:1.875rem;">กรุณาเลือกข้อมูลหรือกิจกรรมด้านบนเพื่อดูผลตอบกลับ</div>';
+      content.innerHTML = '<div style="text-align:center; color:var(--text-muted); padding:1.875rem;">เลือกกิจกรรมด้านบนเพื่อดูผลตอบรับ</div>';
       return;
     }
 
@@ -2491,7 +2488,7 @@
           ${participation.summaryHtml}
 
           <div id="commentsListContainer" style="display:flex; flex-direction:column; gap:0.75rem;">
-            ${comments.length === 0 ? '<div style="text-align:center; padding:1.875rem; color:gray;">ยังไม่มีความคิดเห็นในหัวข้อนี้</div>' :
+            ${comments.length === 0 ? '<div style="text-align:center; padding:1.875rem; color:gray;">ยังไม่มีความคิดเห็น</div>' :
               comments.map(c => `
                 <div style="background:white; border:1px solid #e2e8f0; border-radius:0.875rem; padding:1rem; box-shadow:0 0.125rem 0.375rem rgba(0,0,0,0.03);">
                   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; flex-wrap:wrap; gap:0.5rem;">
@@ -2581,7 +2578,7 @@
 
         const statsHtml = isProduct ? '' : renderFormSummaryStats(formQuestions, subs);
         const tableRowsHtml = subs.length === 0
-          ? `<tr><td colspan="${headers.length}" style="text-align:center; color:gray;">ยังไม่มีคำตอบที่ส่งเข้ามา</td></tr>`
+          ? `<tr><td colspan="${headers.length}" style="text-align:center; color:gray;">ยังไม่มีคำตอบ</td></tr>`
           : subs.map((s, rowIdx) => {
               const rowValues = currentLoadedResponses.data[rowIdx] || [];
               if (isProduct) {
@@ -2974,7 +2971,7 @@
 
           <h4 class="checkin-section-heading">รายชื่อผู้ลงทะเบียน ${regCount} คน</h4>
           <div class="checkin-search-row">
-            <input type="text" id="regSearchInput" aria-label="ค้นหาผู้ลงทะเบียนด้วยเลข รหัสนักศึกษา หรือชื่อ" placeholder="ค้นหาเลขลงทะเบียน รหัสนักศึกษา หรือชื่อ..." oninput="filterRegistrationList(this.value)">
+            <input type="text" id="regSearchInput" aria-label="ค้นหาผู้ลงทะเบียน" placeholder="ค้นหาเลขลงทะเบียน รหัส หรือชื่อ" oninput="filterRegistrationList(this.value)">
           </div>
           <div id="regListContainer"></div>
 
@@ -2985,7 +2982,7 @@
       } else {
         content.innerHTML = `
           <div style="background:#f8fafc; padding:1.25rem; border-radius:0.75rem; text-align:center; color:var(--text-muted);">
-            กิจกรรมประเภท <b>${activity.type}</b> ไม่มีข้อมูลสถิติหรือฟอร์มตอบรับ
+            กิจกรรมประเภท <b>${activity.type}</b> ไม่มีข้อมูลตอบรับ
           </div>
         `;
         DE06.paginate(content);
@@ -3109,8 +3106,8 @@
       ? `<span class="checkin-badge checkin-badge-ontime">${escapeHtml(currentParticipationView.doneLabel)}</span>`
       : `<span class="checkin-badge checkin-badge-absent">${escapeHtml(currentParticipationView.pendingLabel)}</span>`;
     const emptyMsg = query
-      ? 'ไม่พบนักศึกษาที่ตรงกับคำค้นหา'
-      : (isDone ? 'ยังไม่มีนักศึกษาที่ทำรายการนี้' : 'นักศึกษาทุกคนทำรายการนี้ครบแล้ว');
+      ? 'ไม่พบข้อมูล'
+      : (isDone ? 'ยังไม่มีนักศึกษาที่ทำรายการนี้' : 'ครบทุกคนแล้ว');
 
     const rowsHtml = filtered.length === 0
       ? `<tr><td colspan="${isDone ? 4 : 3}" style="text-align:center; color:#64748b; padding:1.5rem;">${emptyMsg}</td></tr>`
@@ -3158,7 +3155,7 @@
     const availGroups = Array.isArray(currentRegView.groups) ? currentRegView.groups : [];
     const showGroupIcons = currentRegView.groupDisplay !== 'text';
     const rowsHtml = filtered.length === 0
-      ? '<tr><td colspan="8" style="text-align:center; color:#64748b; padding:1.5rem;">' + (query ? 'ไม่พบข้อมูลที่ตรงกับคำค้นหา' : 'ยังไม่มีผู้ลงทะเบียน') + '</td></tr>'
+      ? '<tr><td colspan="8" style="text-align:center; color:#64748b; padding:1.5rem;">' + (query ? 'ไม่พบข้อมูล' : 'ยังไม่มีผู้ลงทะเบียน') + '</td></tr>'
       : filtered.map(rec => {
           const recIcon = showGroupIcons && rec.regGroup && (rec.regGroup.name || rec.regGroup.shape) ? DE06.registration.groupIcon(rec.regGroup, 18) : '';
           let groupCell = rec.regGroup && (rec.regGroup.name || rec.regGroup.shape)
@@ -3235,11 +3232,11 @@
     });
   }
   async function perform_adminRegRandomizeUnassigned(actId, reshuffleAll) {
-    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อน');
     const activity = appActivities.find(a => a.id === actId);
     const groups = DE06.registration.groups(activity);
     if (!activity || !groups.length) {
-      return showGlobalToast('กรุณาเปิดใช้งานและตั้งค่ากลุ่มของกิจกรรมนี้ในแท็บจัดการกิจกรรมแล้วกดบันทึกก่อน', 'error');
+      return showGlobalToast('กรุณาตั้งค่ากลุ่มและบันทึกก่อน', 'error');
     }
     try {
       const snap = await DE06.allDocuments(db.collection('dynamic_submissions').where('activityId', '==', actId));
@@ -3267,13 +3264,13 @@
       });
 
       if (!targets.length) {
-        showGlobalToast(reshuffleAll ? 'ยังไม่มีผู้ลงทะเบียนในกิจกรรมนี้' : 'ผู้ลงทะเบียนทุกคนมีกลุ่มครบแล้ว', 'success');
+        showGlobalToast(reshuffleAll ? 'ยังไม่มีผู้ลงทะเบียน' : 'มีกลุ่มครบทุกคนแล้ว', 'success');
         await displaySelectedActivityResponses();
         return;
       }
       const confirmMsg = reshuffleAll
-        ? 'ยืนยันสุ่มกลุ่มใหม่ให้ผู้ลงทะเบียนทั้งหมด ' + targets.length + ' คน ใช่หรือไม่ กลุ่มเดิมจะถูกแทนที่ยกเว้นรหัสที่ล็อกไว้'
-        : 'ยืนยันสุ่มกลุ่มให้ผู้ลงทะเบียนที่ยังไม่มีกลุ่ม ' + targets.length + ' คน ใช่หรือไม่?';
+        ? 'สุ่มกลุ่มใหม่ทั้งหมด ' + targets.length + ' คนหรือไม่ กลุ่มเดิมจะถูกแทนที่ยกเว้นรหัสที่ล็อกไว้'
+        : 'สุ่มกลุ่มผู้ที่ยังไม่มีกลุ่ม ' + targets.length + ' คนหรือไม่?';
       if (!confirm(confirmMsg)) return;
 
       // Shuffle order (Fisher-Yates) and process locked IDs first so balanced random stays fair
@@ -3307,7 +3304,7 @@
         reshuffleAll ? 'สุ่มกลุ่มลงทะเบียนใหม่ทั้งหมด' : 'สุ่มกลุ่มลงทะเบียนย้อนหลัง',
         (reshuffleAll ? 'สุ่มกลุ่มใหม่ทั้งหมด ' : 'สุ่มกลุ่มให้ผู้ที่ยังไม่มีกลุ่ม ') + updates.length + ' คน กิจกรรม ' + (activity.title || actId)
       );
-      showGlobalToast('สุ่มกลุ่มให้ผู้ลงทะเบียน ' + updates.length + ' คนเรียบร้อย', 'success');
+      showGlobalToast('สุ่มกลุ่ม ' + updates.length + ' คนสำเร็จ', 'success');
       DE06.invalidate('admin:responses:');
       await displaySelectedActivityResponses();
     } catch (err) {
@@ -3323,7 +3320,7 @@
     });
   }
   async function perform_adminRegSetGroup(actId, studentId, docId, groupIdxStr, studentName) {
-    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อน');
     const targetDocId = docId || ('reg_' + actId + '_' + studentId);
     const groups = Array.isArray(currentRegView.groups) ? currentRegView.groups : [];
     const idx = groupIdxStr === '' ? -1 : Number(groupIdxStr);
@@ -3334,7 +3331,7 @@
         'เปลี่ยนกลุ่มลงทะเบียน',
         'กำหนดกลุ่ม ' + (nextGroup ? nextGroup.name : 'ไม่ระบุ') + ' ให้ ' + studentId + (studentName ? ' ' + studentName : '') + ' กิจกรรม ' + (currentRegView.activityTitle || actId)
       );
-      showGlobalToast('อัปเดตกลุ่มเรียบร้อย', 'success');
+      showGlobalToast('อัปเดตกลุ่มสำเร็จ', 'success');
       DE06.invalidate('admin:responses:');
       await displaySelectedActivityResponses();
     } catch (err) {
@@ -3350,9 +3347,9 @@
     });
   }
   async function perform_adminRegCheckinToggle(actId, studentId, docId, checkIn, studentName) {
-    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อน');
     const targetDocId = docId || ('reg_' + actId + '_' + studentId);
-    if (!checkIn && !confirm('ยืนยันยกเลิกการเช็คอินของ ' + (studentName || studentId) + ' ใช่หรือไม่?')) return;
+    if (!checkIn && !confirm('ยกเลิกเช็คอินของ ' + (studentName || studentId) + ' หรือไม่?')) return;
     try {
       const patch = checkIn
         ? {
@@ -3376,7 +3373,7 @@
         checkIn ? 'เช็คอินลงทะเบียนด้วยแอดมิน' : 'ยกเลิกเช็คอินลงทะเบียน',
         (checkIn ? 'เช็คอิน ' : 'ยกเลิกเช็คอิน ') + studentId + (studentName ? ' ' + studentName : '') + ' กิจกรรม ' + (currentRegView.activityTitle || actId)
       );
-      showGlobalToast(checkIn ? 'บันทึกการเช็คอินเรียบร้อย' : 'ยกเลิกการเช็คอินแล้ว', 'success');
+      showGlobalToast(checkIn ? 'เช็คอินสำเร็จ' : 'ยกเลิกเช็คอินแล้ว', 'success');
       DE06.invalidate('admin:responses:');
       await displaySelectedActivityResponses();
     } catch (err) {
@@ -3392,8 +3389,8 @@
     });
   }
   async function perform_adminRegDelete(actId, studentId, docId, studentName) {
-    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
-    if (!confirm('ยืนยันลบข้อมูลลงทะเบียนของ ' + (studentName || studentId) + ' ใช่หรือไม่?')) return;
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อน');
+    if (!confirm('ลบข้อมูลลงทะเบียนของ ' + (studentName || studentId) + ' หรือไม่?')) return;
     try {
       const targetDocId = docId || ('reg_' + actId + '_' + studentId);
       await db.collection('dynamic_submissions').doc(targetDocId).delete();
@@ -3401,7 +3398,7 @@
         'ลบข้อมูลลงทะเบียน',
         'ลบการลงทะเบียนของ ' + studentId + (studentName ? ' ' + studentName : '') + ' กิจกรรม ' + (currentRegView.activityTitle || actId)
       );
-      showGlobalToast('ลบข้อมูลลงทะเบียนเรียบร้อย', 'success');
+      showGlobalToast('ลบข้อมูลสำเร็จ', 'success');
       DE06.invalidate('admin:responses:');
       await displaySelectedActivityResponses();
     } catch (err) {
@@ -3420,7 +3417,7 @@
     });
     const actId = currentCheckinView.actId;
     const rowsHtml = filtered.length === 0
-      ? '<tr><td colspan="4" style="text-align:center; color:#64748b; padding:1.5rem;">' + (query ? 'ไม่พบนักศึกษาที่ตรงกับคำค้นหา' : 'นักศึกษาทุกคนเช็คชื่อครบแล้ว') + '</td></tr>'
+      ? '<tr><td colspan="4" style="text-align:center; color:#64748b; padding:1.5rem;">' + (query ? 'ไม่พบข้อมูล' : 'เช็คชื่อครบทุกคนแล้ว') + '</td></tr>'
       : filtered.map(s => `
           <tr>
             <td><b>${escapeHtml(s.studentId)}</b></td>
@@ -3484,7 +3481,7 @@
         }
       }
       if (!data || !data.imageUrl) {
-        showGlobalToast('ไม่พบรูปยืนยันสำหรับรายการนี้', 'error');
+        showGlobalToast('ไม่พบรูปยืนยัน', 'error');
         return;
       }
       openImageModal(data.imageUrl, 'รูปยืนยันเช็คชื่อ ' + (studentName || studentId));
@@ -3504,7 +3501,7 @@
     }
     const identity = currentAdminId;
     if (!isAdminAuthenticated) return;
-    if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
+    if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต');
     const suffix = options && typeof options.key === 'function'
       ? options.key(params)
       : params.filter(a => typeof a === 'string').join(':');
@@ -3521,7 +3518,7 @@
     });
   }
   async function perform_manualCheckinStudent(actId, studentId, studentName, status) {
-    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อน');
     try {
       const finalStatus = status === 'late' ? 'late' : 'ontime';
       const docId = actId + '_' + studentId;
@@ -3563,7 +3560,7 @@
         await writeManualInTx('dynamic_submissions', true);
       }
       await recordAuditLog('เช็คชื่อด้วยแอดมิน', 'เช็คชื่อให้ ' + studentId + (studentName ? ' ' + studentName : '') + ' สถานะ ' + (finalStatus === 'late' ? 'มาสาย' : 'ตรงเวลา') + ' กิจกรรม ' + (actTitle || actId));
-      showGlobalToast('บันทึกการเช็คชื่อเรียบร้อย', 'success');
+      showGlobalToast('เช็คชื่อสำเร็จ', 'success');
       DE06.invalidate('admin:responses:');
       await displaySelectedActivityResponses();
     } catch (err) {
@@ -3582,8 +3579,8 @@
     return runAdminWrite('cancelStudentCheckin', perform_cancelStudentCheckin, args, { invalidate: 'admin:responses:' });
   }
   async function perform_cancelStudentCheckin(actId, studentId, docId, deviceId, studentName) {
-    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
-    if (!confirm('ยืนยันยกเลิกการเช็คชื่อของ ' + (studentName || studentId) + ' ใช่หรือไม่?')) return;
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อน');
+    if (!confirm('ยกเลิกเช็คชื่อของ ' + (studentName || studentId) + ' หรือไม่?')) return;
     try {
       const targetDocId = docId || (actId + '_' + studentId);
       const swallowOptional = () => {};
@@ -3612,7 +3609,7 @@
       }
       const actTitle = currentCheckinView.activityTitle || actId;
       await recordAuditLog('ยกเลิกเช็คชื่อ', 'ยกเลิกเช็คชื่อ ' + studentId + (studentName ? ' ' + studentName : '') + ' กิจกรรม ' + actTitle);
-      showGlobalToast('ยกเลิกการเช็คชื่อเรียบร้อย', 'success');
+      showGlobalToast('ยกเลิกเช็คชื่อสำเร็จ', 'success');
       DE06.invalidate('admin:responses:');
       await displaySelectedActivityResponses();
     } catch (err) {
@@ -3625,8 +3622,8 @@
     return runAdminWrite('adminDeleteComment', perform_adminDeleteComment, args);
   }
   async function perform_adminDeleteComment(docId) {
-    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
-    if (!confirm('ยืนยันที่จะลบความคิดเห็นนี้ใช่หรือไม่?')) return;
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อน');
+    if (!confirm('ลบความคิดเห็นนี้หรือไม่?')) return;
     try {
       try {
         await db.collection('comments').doc(docId).delete();
@@ -3645,7 +3642,7 @@
   // =============================================
   function exportCurrentResponsesToCSV() {
     if (!currentLoadedResponses.data || currentLoadedResponses.data.length === 0) {
-      return alert('ไม่มีข้อมูลสำหรับส่งออกครับ');
+      return alert('ไม่มีข้อมูลสำหรับส่งออก');
     }
     const cleanFilename = (currentLoadedResponses.activityTitle || 'responses').replace(/[^a-zA-Z0-9_\u0E00-\u0E7F]/g, '_');
     exportArrayToCSV(cleanFilename + '.csv', currentLoadedResponses.headers, currentLoadedResponses.data);
@@ -3653,7 +3650,7 @@
 
   function copyCurrentResponsesToClipboard() {
     if (!currentLoadedResponses.data || currentLoadedResponses.data.length === 0) {
-      return alert('ไม่มีข้อมูลสำหรับคัดลอกครับ');
+      return alert('ไม่มีข้อมูลสำหรับคัดลอก');
     }
     copyDataToClipboard(currentLoadedResponses.headers, currentLoadedResponses.data);
   }
@@ -3720,7 +3717,7 @@
     link.click();
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showGlobalToast(' ดาวน์โหลดไฟล์ ' + filename + ' เรียบร้อย! สามารถเปิดใน Excel หรือ Import เข้า Google Sheets ได้เลย', 'success');
+    showGlobalToast('ดาวน์โหลด ' + filename + ' สำเร็จ', 'success');
   }
 
   function spreadsheetCell(value) {
@@ -3741,7 +3738,7 @@
     });
 
     navigator.clipboard.writeText(tsv).then(() => {
-      alert(' คัดลอกข้อมูลเรียบร้อยแล้ว!\nเปิด Google Sheets แล้วกดปุ่ม Ctrl + V เพื่อวางข้อมูลลงตารางได้ทันทีครับ');
+      alert('คัดลอกข้อมูลแล้ว วางใน Google Sheets ได้ทันที');
     }).catch(err => {
       alert('คัดลอกล้มเหลว: ' + err.message);
     });
@@ -4145,37 +4142,37 @@
     const pending = currentAggregatedSizeStats.pending;
 
     if (all.totalShirts === 0) {
-      return alert('ยังไม่มีข้อมูลการสั่งจองเสื้อในระบบครับ');
+      return alert('ยังไม่มีข้อมูลการจองเสื้อ');
     }
 
     const now = new Date();
     const dateStr = now.toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-    let summaryText = ` สรุปยอดสั่งจองเสื้อช็อป DE 06\n`;
+    let summaryText = `สรุปยอดสั่งจองเสื้อช็อป DE 06\n`;
     summaryText += bookingDataScope() === 'current' ? 'เฉพาะการจองปัจจุบัน\n' : 'รวมการจองจากระบบเดิม\n';
     summaryText += `━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
-    summaryText += ` ยอดสั่งเสื้อรวมทั้งหมด: ${all.totalShirts.toLocaleString()} ตัว\n`;
+    summaryText += `ยอดสั่งเสื้อรวมทั้งหมด: ${all.totalShirts.toLocaleString()} ตัว\n`;
     summaryText += `   • ชำระเงินแล้ว: ${paid.totalShirts.toLocaleString()} ตัว\n`;
     summaryText += `   • รอชำระเงิน: ${pending.totalShirts.toLocaleString()} ตัว\n\n`;
-    summaryText += ` จำนวนผู้สั่งซื้อ: ${all.orders} คน (ชำระแล้ว ${paid.orders} คน / รอชำระ ${pending.orders} คน)\n`;
-    summaryText += ` ยอดเงินที่ได้รับแล้ว: ${paid.totalIncome.toLocaleString()} บาท (ยอดรวมทั้งหมด ${all.totalIncome.toLocaleString()} บาท)\n\n`;
-    summaryText += ` สรุปจำนวนเสื้อแยกตามไซส์:\n`;
-    summaryText += `• ไซส์ XS  : ${all.xs} ตัว (ชำระแล้ว ${paid.xs} / รอ ${pending.xs})\n`;
-    summaryText += `• ไซส์ S   : ${all.s} ตัว (ชำระแล้ว ${paid.s} / รอ ${pending.s})\n`;
-    summaryText += `• ไซส์ M   : ${all.m} ตัว (ชำระแล้ว ${paid.m} / รอ ${pending.m})\n`;
-    summaryText += `• ไซส์ L   : ${all.l} ตัว (ชำระแล้ว ${paid.l} / รอ ${pending.l})\n`;
-    summaryText += `• ไซส์ XL  : ${all.xl} ตัว (ชำระแล้ว ${paid.xl} / รอ ${pending.xl})\n`;
-    summaryText += `• ไซส์ 2XL : ${all.xxl} ตัว (ชำระแล้ว ${paid.xxl} / รอ ${pending.xxl})\n`;
+    summaryText += `จำนวนผู้สั่งซื้อ: ${all.orders} คน ชำระแล้ว ${paid.orders} คน / รอชำระ ${pending.orders} คน\n`;
+    summaryText += `ยอดเงินที่ได้รับแล้ว: ${paid.totalIncome.toLocaleString()} บาท จากยอดรวม ${all.totalIncome.toLocaleString()} บาท\n\n`;
+    summaryText += `สรุปจำนวนเสื้อแยกตามไซส์:\n`;
+    summaryText += `• ไซส์ XS  : ${all.xs} ตัว ชำระแล้ว ${paid.xs} / รอ ${pending.xs}\n`;
+    summaryText += `• ไซส์ S   : ${all.s} ตัว ชำระแล้ว ${paid.s} / รอ ${pending.s}\n`;
+    summaryText += `• ไซส์ M   : ${all.m} ตัว ชำระแล้ว ${paid.m} / รอ ${pending.m}\n`;
+    summaryText += `• ไซส์ L   : ${all.l} ตัว ชำระแล้ว ${paid.l} / รอ ${pending.l}\n`;
+    summaryText += `• ไซส์ XL  : ${all.xl} ตัว ชำระแล้ว ${paid.xl} / รอ ${pending.xl}\n`;
+    summaryText += `• ไซส์ 2XL : ${all.xxl} ตัว ชำระแล้ว ${paid.xxl} / รอ ${pending.xxl}\n`;
     if (all.other > 0) {
       const customList = Object.keys(all.customMap).join(', ') || 'ตามที่ระบุ';
-      summaryText += `• ไซส์อื่นๆ : ${all.other} ตัว [${customList}] (ชำระแล้ว ${paid.other} / รอ ${pending.other})\n`;
+      summaryText += `• ไซส์อื่นๆ : ${all.other} ตัว ${customList} ชำระแล้ว ${paid.other} / รอ ${pending.other}\n`;
     }
     summaryText += `━━━━━━━━━━━━━━━━━━━━━━━━━━\n`;
-    summaryText += `(ข้อมูลอัปเดต ณ ${dateStr})`;
+    summaryText += `ข้อมูล ณ ${dateStr}`;
 
     navigator.clipboard.writeText(summaryText).then(() => {
-      showGlobalToast(' คัดลอกข้อความสรุปยอดเสื้อแยกไซส์เรียบร้อยแล้ว! สามารถส่งในกลุ่มหรือส่งให้ร้านได้เลย', 'success');
-      alert(' คัดลอกข้อความสรุปยอดเสื้อแยกไซส์เรียบร้อยแล้ว!\n\n' + summaryText);
+      showGlobalToast('คัดลอกสรุปยอดแยกไซส์สำเร็จ', 'success');
+      alert('คัดลอกสรุปยอดแยกไซส์แล้ว\n\n' + summaryText);
     }).catch(err => {
       alert('คัดลอกล้มเหลว: ' + err.message);
     });
@@ -4209,7 +4206,7 @@
       pager.append(previous, label, next);
     }
     if (filtered.length === 0) {
-      tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:gray; padding:1.875rem;">ไม่พบรายการที่ตรงกับเงื่อนไขการค้นหา</td></tr>';
+      tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:gray; padding:1.875rem;">ไม่พบรายการที่ค้นหา</td></tr>';
       return;
     }
 
@@ -4225,7 +4222,7 @@
       } else if (b.slipUrls && b.slipUrls.length > 1) {
         slipBtn = `<button class="btn-secondary btn-sm" style="background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; font-weight: 400;" onclick="openSlipModal(${DE06.arg(b.studentId)})">ดูสลิป ${b.slipUrls.length} ใบ</button>`;
       } else if (b.slipUrl) {
-        slipBtn = `<button class="btn-secondary btn-sm" onclick="openImageModal(${DE06.arg(b.slipUrl)}, ${DE06.arg("สลิปของ: " + b.name)})"> ดูสลิป</button>`;
+        slipBtn = `<button class="btn-secondary btn-sm" onclick="openImageModal(${DE06.arg(b.slipUrl)}, ${DE06.arg("สลิปของ: " + b.name)})">ดูสลิป</button>`;
       }
 
       const qty = b.sizes ? b.sizes.totalQty : 1;
@@ -4283,7 +4280,7 @@
 
     const urls = (b.slipUrls && b.slipUrls.length > 0) ? b.slipUrls : (b.slipUrl ? [b.slipUrl] : []);
     if (urls.length === 0) {
-      alert('ไม่พบข้อมูลรูปสลิปของผู้จองรายนี้');
+      alert('ไม่พบรูปสลิป');
       return;
     }
 
@@ -4324,21 +4321,21 @@
   }
   async function perform_saveAllChanges() {
     if (!isAdminAuthenticated) {
-      alert('เซสชันของคุณหมดอายุหรือยังไม่ได้เข้าสู่ระบบ กรุณาล็อกอินใหม่อีกครั้ง');
+      alert('กรุณาเข้าสู่ระบบใหม่');
       logoutAdmin();
       return;
     }
 
-    showGlobalToast('กำลังบันทึกข้อมูลทั้งหมดไปที่ Firebase...', 'loading');
+    showGlobalToast('กำลังบันทึกข้อมูล...', 'loading');
 
     try {
       const masterSheetRaw = (document.getElementById('cfg_masterSheetUrl')?.value || '').trim();
       if (masterSheetRaw && !DE06.safeUrl(masterSheetRaw)) {
-        throw new Error('ลิงก์ Google Sheet หลักไม่ถูกต้อง กรุณาใส่ลิงก์ที่ขึ้นต้นด้วย https://');
+        throw new Error('ลิงก์ Google Sheet หลักไม่ถูกต้อง ต้องขึ้นต้นด้วย https://');
       }
       const pushWorkerRaw = (document.getElementById('cfg_pushWorkerUrl')?.value || '').trim().replace(/\/+$/, '');
       if (pushWorkerRaw && !DE06.safeUrl(pushWorkerRaw)) {
-        throw new Error('ลิงก์ Push Worker ไม่ถูกต้อง กรุณาใส่ลิงก์ที่ขึ้นต้นด้วย https://');
+        throw new Error('ลิงก์ Push Worker ไม่ถูกต้อง ต้องขึ้นต้นด้วย https://');
       }
       const vapidPublicKeyRaw = (document.getElementById('cfg_vapidPublicKey')?.value || '').trim();
 
@@ -4585,15 +4582,15 @@
       await recordAuditLog('บันทึกการตั้งค่าระบบและกิจกรรม', 'บันทึกการตั้งค่าและกิจกรรมทั้งหมด ' + appActivities.length + ' รายการ');
 
       hasUnsavedActivityChanges = false;
-      showGlobalToast('บันทึกการตั้งค่าและกิจกรรมทั้งหมดสำเร็จเรียบร้อย!', 'success');
-      document.getElementById('activitySaveStatus').textContent = 'บันทึกกิจกรรมเรียบร้อยแล้ว';
+      showGlobalToast('บันทึกข้อมูลสำเร็จ', 'success');
+      document.getElementById('activitySaveStatus').textContent = 'บันทึกกิจกรรมแล้ว';
       renderActivitiesList();
       populateActivityDropdowns();
       updateMasterSheetLink();
 
     } catch (err) {
       console.error(err);
-      showGlobalToast(' เกิดข้อผิดพลาดในการบันทึก: ' + err.message, 'error');
+      showGlobalToast('บันทึกไม่สำเร็จ: ' + err.message, 'error');
     }
   }
 
@@ -4644,7 +4641,7 @@
   }
 
   async function syncCurrentResponseToSheet() {
-    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อน');
     const selectedId = document.getElementById('responseActivitySelect')?.value || '';
     if (!selectedId) return showGlobalToast('กรุณาเลือกข้อมูลหรือกิจกรรมก่อนซิงค์', 'error');
 
@@ -4682,8 +4679,8 @@
     }
 
     if (syncBtn) syncBtn.disabled = true;
-    if (statusEl) statusEl.textContent = 'กำลังซิงค์ข้อมูลไปยัง Google Sheets...';
-    showGlobalToast('กำลังซิงค์ข้อมูลไปยัง Google Sheets...', 'loading');
+    if (statusEl) statusEl.textContent = 'กำลังซิงค์เข้า Google Sheets...';
+    showGlobalToast('กำลังซิงค์เข้า Google Sheets...', 'loading');
 
     try {
       const res = await DE06.sheets.syncTab(API_URL, 'replaceActivitySheet', {
@@ -4749,7 +4746,7 @@
     if (!isAdminAuthenticated) return;
     const countEl = document.getElementById('pushSubCount');
     if (!countEl) return;
-    countEl.textContent = 'กำลังตรวจสอบจำนวนอุปกรณ์ที่รับแจ้งเตือน...';
+    countEl.textContent = 'กำลังตรวจสอบ...';
 
     const endpoints = new Set();
     try {
@@ -4770,7 +4767,7 @@
     } catch (errFb) {
       if (!isPermissionError(errFb)) console.warn('Push subscriptions fallback notice:', errFb.message);
     }
-    countEl.textContent = `มีอุปกรณ์ที่เปิดรับแจ้งเตือน ${endpoints.size} เครื่อง`;
+    countEl.textContent = `อุปกรณ์รับแจ้งเตือน ${endpoints.size} เครื่อง`;
   }
 
   function resolvePushTargetUrl(targetVal) {
@@ -4785,7 +4782,7 @@
   }
 
   async function sendPushNotification() {
-    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อน');
     const workerRaw = (document.getElementById('cfg_pushWorkerUrl')?.value || appConfig.PUSH_WORKER_URL || '').trim();
     const workerUrl = workerRaw ? DE06.safeUrl(workerRaw).replace(/\/+$/, '') : '';
     const title = (document.getElementById('push_title')?.value || '').trim();
@@ -4804,8 +4801,8 @@
     const targetUrl = resolvePushTargetUrl(targetVal);
 
     if (sendBtn) sendBtn.disabled = true;
-    if (statusEl) statusEl.textContent = 'กำลังส่งแจ้งเตือนเข้าโทรศัพท์...';
-    showGlobalToast('กำลังส่งแจ้งเตือนเข้าโทรศัพท์...', 'loading');
+    if (statusEl) statusEl.textContent = 'กำลังส่งแจ้งเตือน...';
+    showGlobalToast('กำลังส่งแจ้งเตือน...', 'loading');
 
     try {
       const res = await fetch(workerUrl + '/send', {
@@ -4822,7 +4819,7 @@
       }
       const summary = `ส่งแจ้งเตือนสำเร็จ ${data.sent || 0} เครื่อง · ล้มเหลว ${data.failed || 0} เครื่อง · ล้างอุปกรณ์หมดอายุ ${data.pruned || 0} เครื่อง`;
       if (statusEl) statusEl.textContent = summary;
-      showGlobalToast('ส่งแจ้งเตือนเข้าโทรศัพท์เรียบร้อย', 'success');
+      showGlobalToast('ส่งแจ้งเตือนสำเร็จ', 'success');
       recordAuditLog('ส่งแจ้งเตือนเข้าโทรศัพท์', title + ' · ' + summary);
       loadPushSubscriberCount();
     } catch (err) {
@@ -4998,7 +4995,7 @@
     const container = document.getElementById('inquiriesContainer');
     if (!container) return;
     if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
-    container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b;"><div class="loading-spinner" style="margin:0 auto 0.625rem auto; width:1.75rem; height:1.75rem; border-width:0.1875rem;"></div>กำลังโหลดข้อความสอบถาม...</div>';
+    container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b;"><div class="loading-spinner" style="margin:0 auto 0.625rem auto; width:1.75rem; height:1.75rem; border-width:0.1875rem;"></div>กำลังโหลดข้อความ...</div>';
 
     try {
       let inqList = [];
@@ -5036,7 +5033,7 @@
 
       if (allInquiriesList.length === 0) {
         if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
-        container.innerHTML = '<div style="text-align:center; padding:2.25rem; color:#64748b; background:#f8fafc; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีข้อความสอบถามจากนักศึกษา</div>';
+        container.innerHTML = '<div style="text-align:center; padding:2.25rem; color:#64748b; background:#f8fafc; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีข้อความสอบถาม</div>';
         return;
       }
 
@@ -5108,7 +5105,7 @@
     return runAdminWrite('setInquiryStatus', perform_setInquiryStatus, args);
   }
   async function perform_setInquiryStatus(docId, newStatus) {
-    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อน');
     try {
       const inq = allInquiriesList.find(x => x.id === docId);
       const collName = (inq && inq.sourceColl) ? inq.sourceColl : 'inquiries';
@@ -5124,7 +5121,7 @@
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
       }
-      showGlobalToast('อัปเดตสถานะข้อความเรียบร้อย', 'success');
+      showGlobalToast('อัปเดตสถานะสำเร็จ', 'success');
       recordAuditLog('เปลี่ยนสถานะข้อความสอบถาม', 'เปลี่ยนสถานะข้อความสอบถาม #' + docId + ' เป็น ' + (newStatus === 'resolved' ? 'ตอบกลับแล้ว' : 'รอดำเนินการ'));
       loadInquiriesData();
     } catch(e) {
@@ -5136,8 +5133,8 @@
     return runAdminWrite('deleteInquiry', perform_deleteInquiry, args);
   }
   async function perform_deleteInquiry(docId) {
-    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อนทำรายการ');
-    if (!confirm('ยืนยันที่จะลบข้อความสอบถามนี้ใช่หรือไม่?')) return;
+    if (!isAdminAuthenticated) return alert('กรุณาเข้าสู่ระบบก่อน');
+    if (!confirm('ลบข้อความสอบถามนี้หรือไม่?')) return;
     try {
       const inq = allInquiriesList.find(x => x.id === docId);
       const collName = (inq && inq.sourceColl) ? inq.sourceColl : 'inquiries';
@@ -5147,7 +5144,7 @@
         const altColl = collName === 'inquiries' ? 'dynamic_submissions' : 'inquiries';
         await db.collection(altColl).doc(docId).delete();
       }
-      showGlobalToast('ลบข้อความสอบถามเรียบร้อย', 'success');
+      showGlobalToast('ลบข้อความสำเร็จ', 'success');
       recordAuditLog('ลบข้อความสอบถาม', 'ลบข้อความสอบถาม #' + docId);
       loadInquiriesData();
     } catch(e) {
@@ -5210,7 +5207,7 @@
     }
     if (cleanId.length < 5) return;
 
-    if (msgEl) msgEl.innerText = 'กำลังค้นหารายชื่อ...';
+    if (msgEl) msgEl.innerText = 'กำลังค้นหา...';
 
     const cached = DE06.storage.getItem('de06_student_' + cleanId);
     if (cached) {
@@ -5231,10 +5228,10 @@
         if (nameInput) nameInput.value = name;
         if (msgEl) msgEl.innerHTML = '<span style="color:#15803d;">พบข้อมูล: ' + escapeHtml(name) + '</span>';
       } else {
-        if (msgEl) msgEl.innerHTML = '<span style="color:#64748b;">ไม่พบในรายชื่อนักศึกษา สามารถระบุชื่อเองได้</span>';
+        if (msgEl) msgEl.innerHTML = '<span style="color:#64748b;">ไม่พบรายชื่อ ระบุชื่อเองได้</span>';
       }
     } catch (err) {
-      if (msgEl) msgEl.innerHTML = '<span style="color:#64748b;">สามารถกรอกชื่อ-สกุลด้วยตนเองได้</span>';
+      if (msgEl) msgEl.innerHTML = '<span style="color:#64748b;">ระบุชื่อเองได้</span>';
     }
   }
 
@@ -5243,7 +5240,7 @@
   }
   async function perform_addStudentAdmin() {
     if (currentAdminRole !== 'master') {
-      alert('เฉพาะแอดมินหลักเดิมเท่านั้นที่สามารถเพิ่มแอดมินได้');
+      alert('เฉพาะแอดมินหลักเท่านั้นที่เพิ่มแอดมินได้');
       return;
     }
 
@@ -5263,7 +5260,7 @@
 
     const exists = appConfig.ADMIN_STUDENTS.some(a => a.studentId === studentId);
     if (exists) {
-      alert('รหัสนักศึกษานี้มีสิทธิ์เป็นแอดมินอยู่แล้ว');
+      alert('รหัสนักศึกษานี้เป็นแอดมินอยู่แล้ว');
       return;
     }
 
@@ -5276,7 +5273,7 @@
 
 
 
-    showGlobalToast('กำลังบันทึกแอดมินใหม่...', 'loading');
+    showGlobalToast('กำลังบันทึก...', 'loading');
     try {
       const configRef = db.collection('config').doc('main');
       await db.runTransaction(async transaction => {
@@ -5289,9 +5286,9 @@
       });
       const savedConfig = await configRef.get(); appConfig = savedConfig.data() || appConfig; loadedConfigDocument = DE06.fingerprint(appConfig);
 
-      await recordAuditLog('เพิ่มผู้ดูแลระบบ', 'เพิ่มนักศึกษา ' + studentId + ' (' + studentName + ') เป็นแอดมินร่วม');
+      await recordAuditLog('เพิ่มผู้ดูแลระบบ', 'เพิ่มนักศึกษา ' + studentId + ' ' + studentName + ' เป็นแอดมินร่วม');
 
-      showGlobalToast('เพิ่มนักศึกษาเป็นแอดมินเรียบร้อย', 'success');
+      showGlobalToast('เพิ่มแอดมินสำเร็จ', 'success');
       document.getElementById('newAdminStudentId').value = '';
       document.getElementById('newAdminStudentName').value = '';
       document.getElementById('newAdminLookupMsg').innerText = '';
@@ -5306,20 +5303,20 @@
   }
   async function perform_removeStudentAdmin(studentId) {
     if (currentAdminRole !== 'master') {
-      alert('เฉพาะแอดมินหลักเดิมเท่านั้นที่สามารถลบแอดมินได้');
+      alert('เฉพาะแอดมินหลักเท่านั้นที่ลบแอดมินได้');
       return;
     }
 
     const targetAdmin = (appConfig.ADMIN_STUDENTS || []).find(a => a.studentId === studentId);
     const targetName = targetAdmin ? targetAdmin.name : studentId;
 
-    if (!confirm('ยืนยันที่จะยกเลิกสิทธิ์แอดมินของ ' + studentId + ' (' + targetName + ') ใช่หรือไม่?')) {
+    if (!confirm('ยกเลิกสิทธิ์แอดมินของ ' + studentId + ' ' + targetName + ' หรือไม่?')) {
       return;
     }
 
 
 
-    showGlobalToast('กำลังยกเลิกสิทธิ์แอดมิน...', 'loading');
+    showGlobalToast('กำลังยกเลิกสิทธิ์...', 'loading');
     try {
       const configRef = db.collection('config').doc('main');
       await db.runTransaction(async transaction => {
@@ -5331,9 +5328,9 @@
       });
       const savedConfig = await configRef.get(); appConfig = savedConfig.data() || appConfig; loadedConfigDocument = DE06.fingerprint(appConfig);
 
-      await recordAuditLog('ลบผู้ดูแลระบบ', 'ยกเลิกสิทธิ์แอดมินของนักศึกษา ' + studentId + ' (' + targetName + ')');
+      await recordAuditLog('ลบผู้ดูแลระบบ', 'ยกเลิกสิทธิ์แอดมินของนักศึกษา ' + studentId + ' ' + targetName);
 
-      showGlobalToast('ยกเลิกสิทธิ์แอดมินเรียบร้อย', 'success');
+      showGlobalToast('ยกเลิกสิทธิ์สำเร็จ', 'success');
       renderStudentAdminsList();
     } catch (e) {
       alert('เกิดข้อผิดพลาด: ' + e.message);
@@ -5346,7 +5343,7 @@
 
     const list = appConfig.ADMIN_STUDENTS || [];
     if (list.length === 0) {
-      container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b; background:#f8fafc; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีนักศึกษาที่ได้รับสิทธิ์เป็นแอดมิน สามารถเพิ่มได้จากแบบฟอร์มด้านบน</div>';
+      container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b; background:#f8fafc; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีนักศึกษาผู้ดูแล</div>';
       return;
     }
 
@@ -5398,7 +5395,7 @@
     const container = document.getElementById('adminAuditLogsContainer');
     if (!container) return;
     if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
-    container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b;"><div class="loading-spinner" style="margin:0 auto 0.625rem auto; width:1.75rem; height:1.75rem; border-width:0.1875rem;"></div>กำลังดึงข้อมูลประวัติการแก้ไข...</div>';
+    container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b;"><div class="loading-spinner" style="margin:0 auto 0.625rem auto; width:1.75rem; height:1.75rem; border-width:0.1875rem;"></div>กำลังโหลดประวัติการแก้ไข...</div>';
 
     let allLogs = [];
 
@@ -5453,7 +5450,7 @@
 
     if (allLogs.length === 0) {
       if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
-      container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b; background:#f8fafc; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีประวัติการแก้ไขในระบบ</div>';
+      container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b; background:#f8fafc; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีประวัติการแก้ไข</div>';
       return;
     }
 
@@ -5513,7 +5510,7 @@
     const container = document.getElementById('adminLogsContainer');
     if (!container) return;
     if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
-    container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b;"><div class="loading-spinner" style="margin:0 auto 0.625rem auto; width:1.75rem; height:1.75rem; border-width:0.1875rem;"></div>กำลังดึงข้อมูลประวัติ...</div>';
+    container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b;"><div class="loading-spinner" style="margin:0 auto 0.625rem auto; width:1.75rem; height:1.75rem; border-width:0.1875rem;"></div>กำลังโหลดประวัติ...</div>';
 
     let allLogs = [];
 
@@ -5570,7 +5567,7 @@
 
     if (allLogs.length === 0) {
       if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
-      container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b; background:#f8fafc; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีประวัติการเข้าใช้งานในระบบ</div>';
+      container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b; background:#f8fafc; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีประวัติการเข้าสู่ระบบ</div>';
       return;
     }
 
@@ -5604,7 +5601,7 @@
             <th style="padding: 0.75rem 0.875rem; text-align: center; width: 3.125rem;">ลำดับ</th>
             <th style="padding: 0.75rem 0.875rem; width: 11.25rem;">วัน-เวลา</th>
             <th style="padding: 0.75rem 0.875rem; width: 9.375rem;">IP Address</th>
-            <th style="padding: 0.75rem 0.875rem;">ชื่อรุ่น / ชื่อเครื่อง / อุปกรณ์</th>
+            <th style="padding: 0.75rem 0.875rem;">อุปกรณ์</th>
             <th style="padding: 0.75rem 0.875rem; text-align: center; width: 8.125rem;">สถานะ</th>
           </tr>
         </thead>

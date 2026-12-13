@@ -69,7 +69,6 @@
     <div class="box-title">
       <span>เข้าสู่ระบบ Admin Dashboard</span>
     </div>
-    <p style="color: var(--text-muted); font-size: 0.875rem; margin: -0.5rem 0 1rem;">ระบบจัดการหลังบ้านและกิจกรรมนักศึกษา DE 06</p>
     <form id="adminLoginForm" onsubmit="event.preventDefault(); attemptLogin()">
       <label for="adminLoginInput">รหัสนักศึกษา</label>
       <input type="password" id="adminLoginInput" placeholder="รหัสนักศึกษา" autocomplete="current-password" required>
@@ -113,16 +112,12 @@
     <div id="tab-announcement" class="tab-pane">
       <div class="box">
         <div class="box-title">
-          <span>ตั้งค่าแถบแจ้งเตือนด่วนบนหน้าแรก</span>
+          <span>ประกาศด่วนหน้าหลัก</span>
         </div>
-        <p style="color: var(--text-muted); font-size: 0.8125rem; margin-top: -0.625rem; margin-bottom: 1.25rem;">
-          เมื่อเปิดใช้งาน แถบแจ้งเตือนนี้จะปรากฏเด่นชัดอยู่บนสุดของหน้า Home ในเว็บนักศึกษา
-        </p>
 
         <div class="announcement-toggle-card">
           <div>
-            <div style="font-weight: 600; color: var(--main-blue);">เปิดแสดงแถบแจ้งเตือนบนหน้าหลัก</div>
-            <div style="font-size: 0.75rem; color: var(--text-muted);">เปิดเพื่อให้ทุกคนที่เข้ามาเห็นประกาศนี้ทันที</div>
+            <div style="font-weight: 600; color: var(--main-blue);">แสดงแถบแจ้งเตือนบนหน้าหลัก</div>
           </div>
           <label class="switch" style="margin: 0;">
             <input type="checkbox" id="ann_enable">
@@ -134,12 +129,12 @@
           <input type="hidden" id="ann_icon" value="">
           <div>
             <label>หัวข้อประกาศด่วน</label>
-            <input type="text" id="ann_title" placeholder="เช่น ด่วน! แจ้งกำหนดการส่งงานวิชา...">
+            <input type="text" id="ann_title" placeholder="หัวข้อประกาศ">
           </div>
         </div>
 
-        <label>ข้อความ / รายละเอียดประกาศ</label>
-        <textarea id="ann_desc" placeholder="พิมพ์ข้อความที่ต้องการแจ้งเตือนให้นักศึกษาทราบ..."></textarea>
+        <label>รายละเอียดประกาศ</label>
+        <textarea id="ann_desc" placeholder="รายละเอียดประกาศ"></textarea>
 
         <div class="field-row">
           <div>
@@ -166,8 +161,8 @@
           <div>
             <label>ปุ่มลิงก์ไปยัง</label>
             <select id="ann_target_activity">
-              <option value="">-- ไม่ต้องมีปุ่มลิงก์ --</option>
-              <option value="booking-section">ไปที่หน้าระบบจองเสื้อช็อป</option>
+              <option value="">ไม่มีปุ่มลิงก์</option>
+              <option value="booking-section">หน้าจองเสื้อช็อป</option>
             </select>
           </div>
         </div>
@@ -183,22 +178,22 @@
         </div>
 
         <label for="push_title">หัวข้อแจ้งเตือน</label>
-        <input type="text" id="push_title" placeholder="เช่น แจ้งเตือนเช็คชื่อเข้าเรียน">
+        <input type="text" id="push_title" placeholder="หัวข้อแจ้งเตือน">
 
         <label for="push_body">ข้อความแจ้งเตือน</label>
-        <textarea id="push_body" placeholder="พิมพ์ข้อความสั้นกระชับสำหรับแสดงบนหน้าจอโทรศัพท์..."></textarea>
+        <textarea id="push_body" placeholder="ข้อความแจ้งเตือน"></textarea>
 
         <div class="field-row">
           <div>
             <label for="push_target">ลิงก์ปลายทาง</label>
             <select id="push_target">
               <option value="">หน้าหลักนักศึกษา</option>
-              <option value="booking-section">หน้าระบบจองเสื้อช็อป</option>
+              <option value="booking-section">หน้าจองเสื้อช็อป</option>
             </select>
           </div>
           <div>
             <label for="push_secret">รหัสส่งแจ้งเตือน</label>
-            <input type="password" id="push_secret" placeholder="รหัสยืนยันส่งแจ้งเตือน" autocomplete="off">
+            <input type="password" id="push_secret" placeholder="รหัสส่งแจ้งเตือน" autocomplete="off">
           </div>
         </div>
 
@@ -231,13 +226,13 @@
 
         <label for="responseActivitySelect">เลือกข้อมูลหรือกิจกรรม</label>
         <select id="responseActivitySelect" onchange="displaySelectedActivityResponses()">
-          <option value="">-- กรุณาเลือกกิจกรรม --</option>
+          <option value="">เลือกกิจกรรม</option>
         </select>
         <p id="sheetSyncStatus" class="data-status" aria-live="polite"></p>
 
         <div id="responsesContent" style="margin-top: 1.25rem;">
           <div style="text-align: center; color: var(--text-muted); padding: 1.875rem;">
-            กรุณาเลือกข้อมูลหรือกิจกรรมด้านบนเพื่อดูผลตอบรับและส่งออก
+            เลือกกิจกรรมด้านบนเพื่อดูผลตอบรับ
           </div>
         </div>
 
@@ -334,7 +329,7 @@
 
           <div class="field-row" style="margin-bottom: 0.875rem;">
             <div style="flex: 2;">
-              <input type="text" id="bookingSearchInput" placeholder="ค้นหารหัสนักศึกษา หรือ ชื่อ..." oninput="debounceFilterBookings()" style="margin-bottom: 0;">
+              <input type="text" id="bookingSearchInput" placeholder="ค้นหารหัสนักศึกษาหรือชื่อ" oninput="debounceFilterBookings()" style="margin-bottom: 0;">
             </div>
             <div style="flex: 1;">
               <select id="bookingStatusFilter" onchange="filterBookingsTable()" style="margin-bottom: 0;">
@@ -388,13 +383,10 @@
     <div id="tab-settings" class="tab-pane">
       <div class="box" id="masterPasswordConfigCard">
         <div class="box-title">
-          <span>ตั้งค่ารหัสผ่านเข้า Admin Dashboard</span>
+          <span>รหัสผ่าน Admin Dashboard</span>
         </div>
-        <p style="color: var(--text-muted); font-size: 0.8125rem; margin-top: -0.625rem; margin-bottom: 0.875rem;">
-          กำหนดรหัสผ่านสำหรับเข้าถึงและบันทึกการตั้งค่าหลังบ้านของแอดมินหลัก
-        </p>
-        <label for="cfg_adminPass">รหัสผ่านแอดมินเดิม</label>
-        <input type="password" id="cfg_adminPass" placeholder="ใส่รหัสผ่านแอดมินที่ต้องการ...">
+        <label for="cfg_adminPass">รหัสผ่านแอดมินหลัก</label>
+        <input type="password" id="cfg_adminPass" placeholder="รหัสผ่านแอดมิน">
       </div>
 
       <div class="box">
@@ -402,13 +394,13 @@
           <span>ตั้งค่าการรับชำระเงิน</span>
         </div>
         <label for="cfg_promptpay">เบอร์พร้อมเพย์รับเงินโอนค่าเสื้อ</label>
-        <input type="text" id="cfg_promptpay" placeholder="เช่น 0643040487">
+        <input type="text" id="cfg_promptpay" placeholder="เบอร์พร้อมเพย์">
 
         <label for="cfg_accountName">ชื่อบัญชีผู้รับเงิน</label>
-        <input type="text" id="cfg_accountName" placeholder="เช่น นายพิชยะ ประจิตต์">
+        <input type="text" id="cfg_accountName" placeholder="ชื่อบัญชีผู้รับเงิน">
 
         <label for="cfg_folder">Google Drive Folder ID สำหรับเก็บสลิป</label>
-        <input type="text" id="cfg_folder" placeholder="Folder ID จาก Google Drive">
+        <input type="text" id="cfg_folder" placeholder="Folder ID">
       </div>
 
       <div class="box">
@@ -438,9 +430,6 @@
         <div class="box-title">
           <span>จัดการผู้ดูแลระบบ</span>
         </div>
-        <p style="color: var(--text-muted); font-size: 0.8125rem; margin-top: -0.625rem; margin-bottom: 1.25rem;">
-          เฉพาะแอดมินหลักเดิมเท่านั้นที่สามารถเพิ่มหรือยกเลิกสิทธิ์ผู้ดูแลระบบที่เป็นนักศึกษาได้
-        </p>
 
         <!-- Form Add Student Admin -->
         <div style="background:#f8fafc; border:1px solid #dce2e8; border-radius:0.75rem; padding:1.125rem; margin-bottom:1.5rem;">
@@ -449,18 +438,18 @@
             <div style="flex:1;">
               <label for="newAdminStudentId">รหัสนักศึกษา</label>
               <div class="admin-lookup-row">
-                <input type="text" id="newAdminStudentId" placeholder="เช่น 6506021610011" oninput="lookupStudentNameForAdmin(this.value)">
+                <input type="text" id="newAdminStudentId" placeholder="รหัสนักศึกษา" oninput="lookupStudentNameForAdmin(this.value)">
                 <button type="button" class="btn-secondary btn-sm" onclick="lookupStudentNameForAdmin(document.getElementById('newAdminStudentId').value)">ค้นหาชื่อ</button>
               </div>
             </div>
             <div style="flex:1;">
               <label for="newAdminStudentName">ชื่อ-สกุล นักศึกษา</label>
-              <input type="text" id="newAdminStudentName" placeholder="ชื่อจะแสดงอัตโนมัติเมื่อพบในระบบ..." style="margin:0;">
+              <input type="text" id="newAdminStudentName" placeholder="ชื่อ-สกุล" style="margin:0;">
             </div>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.875rem; flex-wrap:wrap; gap:0.5rem;">
             <span id="newAdminLookupMsg" style="font-size:0.75rem; color:var(--text-muted);"></span>
-            <button type="button" class="btn-success btn-sm" onclick="addStudentAdmin()" style="padding:0.625rem 1.25rem; font-size:0.8125rem;">+ บันทึกเพิ่มเป็นแอดมิน</button>
+            <button type="button" class="btn-success btn-sm" onclick="addStudentAdmin()" style="padding:0.625rem 1.25rem; font-size:0.8125rem;">+ เพิ่มแอดมิน</button>
           </div>
         </div>
 
@@ -479,25 +468,19 @@
     <div id="tab-logs" class="tab-pane">
       <div class="box">
         <div class="box-title">
-          <span>ประวัติการแก้ไขและบันทึกการทำงาน</span>
+          <span>ประวัติการแก้ไข</span>
           <button type="button" class="btn-secondary btn-sm" onclick="loadAdminAuditLogs()">รีเฟรชประวัติ</button>
         </div>
-        <p style="color: var(--text-muted); font-size: 0.8125rem; margin-top: -0.625rem; margin-bottom: 1.25rem;">
-          บันทึกการแก้ไขข้อมูลและการทำงานทั้งหมดของผู้ดูแลระบบในแต่ละขั้นตอน
-        </p>
         <div id="adminAuditLogsContainer" style="overflow-x: auto; margin-bottom: 1.875rem;">
-          <div style="text-align:center; padding:1.875rem; color:#526173;">กำลังโหลดข้อมูลประวัติการแก้ไข...</div>
+          <div style="text-align:center; padding:1.875rem; color:#526173;">กำลังโหลดประวัติการแก้ไข...</div>
         </div>
 
         <div class="box-title" style="border-top:1px solid #dce2e8; padding-top:1.25rem; margin-top:1.25rem;">
           <span>ประวัติการเข้าสู่ระบบ</span>
           <button type="button" class="btn-secondary btn-sm" onclick="loadAdminLogs()">รีเฟรชข้อมูล</button>
         </div>
-        <p style="color: var(--text-muted); font-size: 0.8125rem; margin-top: -0.625rem; margin-bottom: 1.25rem;">
-          บันทึกเวลา ชื่อรุ่น อุปกรณ์ และ IP Address ของผู้ที่เข้าสู่ระบบหน้าแอดมิน 50 รายการล่าสุด
-        </p>
         <div id="adminLogsContainer" style="overflow-x: auto;">
-          <div style="text-align:center; padding:1.875rem; color:#526173;">กำลังโหลดข้อมูลประวัติ...</div>
+          <div style="text-align:center; padding:1.875rem; color:#526173;">กำลังโหลดประวัติ...</div>
         </div>
       </div>
     </div>

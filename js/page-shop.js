@@ -22,7 +22,7 @@ function renderShopSection() {
           '<span class="product-price-tag">300 - 330 บาท</span>' +
         '</div>' +
         '<h3 class="product-card-title">เสื้อช็อปสาขาวิชา DE 06</h3>' +
-        '<p class="product-card-desc">เสื้อช็อปทางการประจำสาขาวิชา Digital Entrepreneur ผ้าคอมทวิวเนื้อดี สวมใส่สบาย ปักโลโก้คมชัด</p>' +
+        '<p class="product-card-desc">ผ้าคอมทวิว ปักโลโก้สาขาวิชา Digital Entrepreneur</p>' +
       '</div>' +
       '<button type="button" class="btn-success product-card-btn" onclick="goToSection(\'booking-section\')">สั่งจองเสื้อช็อป →</button>' +
     '</div>' +
@@ -35,9 +35,9 @@ function renderShopSection() {
           '<span class="product-price-tag">199 บาท</span>' +
         '</div>' +
         '<h3 class="product-card-title">เสื้อยืดกิจกรรมสาขา DE 06</h3>' +
-        '<p class="product-card-desc">เสื้อยืดคอกลมผ้า Cotton 100% สำหรับใส่ร่วมกิจกรรมโครงการ สัมมนา และค่ายสานสัมพันธ์สาขาวิชา</p>' +
+        '<p class="product-card-desc">เสื้อยืดคอกลมผ้า Cotton 100% สำหรับใส่ร่วมกิจกรรมสาขา</p>' +
       '</div>' +
-      '<button type="button" class="btn-secondary product-card-btn" disabled>เตรียมเปิดสั่งจองเร็วๆ นี้</button>' +
+      '<button type="button" class="btn-secondary product-card-btn" disabled>เปิดจองเร็วๆ นี้</button>' +
     '</div>' +
 
     '<div class="product-card">' +
@@ -48,9 +48,9 @@ function renderShopSection() {
           '<span class="product-price-tag">59 บาท</span>' +
         '</div>' +
         '<h3 class="product-card-title">ของที่ระลึกและเข็มกลัด DE 06</h3>' +
-        '<p class="product-card-desc">ของที่ระลึก พวงกุญแจอะคริลิค และเข็มกลัดโลหะเคลือบเงา ลายเอกลักษณ์ประจำรุ่น Digital Entrepreneur 06</p>' +
+        '<p class="product-card-desc">พวงกุญแจอะคริลิคและเข็มกลัดโลหะลาย DE 06</p>' +
       '</div>' +
-      '<button type="button" class="btn-secondary product-card-btn" disabled>เตรียมเปิดสั่งจองเร็วๆ นี้</button>' +
+      '<button type="button" class="btn-secondary product-card-btn" disabled>เปิดจองเร็วๆ นี้</button>' +
     '</div>';
 
   var customHtml = customProducts.map(function(item) {
@@ -60,8 +60,8 @@ function renderShopSection() {
       ? Number(item.salePrice !== '' && item.salePrice != null && Number(item.salePrice) < Number(item.price) ? item.salePrice : item.price)
       : NaN;
     var priceLabel = item.type === 'product'
-      ? (Number.isFinite(rawPrice) ? rawPrice.toLocaleString('th-TH') + ' บาท' : 'ราคาพิเศษ')
-      : (item.price || 'ราคาพิเศษ');
+      ? (Number.isFinite(rawPrice) ? rawPrice.toLocaleString('th-TH') + ' บาท' : 'ไม่ระบุราคา')
+      : (item.price || 'ไม่ระบุราคา');
     return '<div class="product-card">' +
       '<div>' +
         '<img src="' + DE06.image(img) + '" class="product-thumb" loading="lazy" decoding="async" onclick="openLightbox(' + DE06.arg(img) + ')" alt="ภาพประกอบสินค้า DE 06" role="button" tabindex="0">' +

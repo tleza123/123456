@@ -55,31 +55,30 @@
   <div id="forms-section" class="section active">
     <div class="page-header">
       <h2>แบบฟอร์มและการสอบถาม</h2>
-      <p class="page-subtitle">ส่งคำถามถึงสาขาวิชาและร่วมตอบแบบสอบถามที่เปิดรับ</p>
     </div>
 
     <div class="inquiry-box">
       <h3 class="section-subhead">
         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-        ส่งข้อความสอบถามสาขาวิชา
+        ส่งข้อความสอบถาม
       </h3>
       <form id="inquiryForm" onsubmit="submitInquiry(event)">
         <div class="form-group-dynamic">
-          <label for="inquiryTopic">หัวข้อที่ต้องการสอบถาม <span class="required-mark">*</span></label>
+          <label for="inquiryTopic">หัวข้อ <span class="required-mark">*</span></label>
           <select id="inquiryTopic" required>
-            <option value="เสื้อช็อปและการชำระเงิน">สอบถามเรื่องการจองเสื้อช็อปและการชำระเงิน</option>
-            <option value="กิจกรรมและโพลล์">สอบถามเรื่องกิจกรรมและโพลล์สำรวจ</option>
-            <option value="ปัญหาการใช้งานระบบ">แจ้งปัญหาการใช้งานระบบเว็บไซต์</option>
-            <option value="ข้อเสนอแนะทั่วไป">ข้อเสนอแนะหรือเรื่องอื่นๆ</option>
+            <option value="เสื้อช็อปและการชำระเงิน">การจองเสื้อช็อปและการชำระเงิน</option>
+            <option value="กิจกรรมและโพลล์">กิจกรรมและโพลล์</option>
+            <option value="ปัญหาการใช้งานระบบ">ปัญหาการใช้งานระบบ</option>
+            <option value="ข้อเสนอแนะทั่วไป">ข้อเสนอแนะและอื่นๆ</option>
           </select>
         </div>
         <div class="form-group-dynamic">
-          <label for="inquiryMessage">รายละเอียดข้อความสอบถาม <span class="required-mark">*</span></label>
-          <textarea id="inquiryMessage" placeholder="พิมพ์ข้อความหรือคำถามของคุณที่นี่" required style="min-height: 6.25rem;"></textarea>
+          <label for="inquiryMessage">ข้อความ <span class="required-mark">*</span></label>
+          <textarea id="inquiryMessage" placeholder="พิมพ์ข้อความ" required style="min-height: 6.25rem;"></textarea>
         </div>
         <div class="form-group-dynamic">
-          <label for="inquiryContact">เบอร์โทรศัพท์ หรือ Line ID สำหรับติดต่อกลับ <span class="required-mark">*</span></label>
-          <input type="text" id="inquiryContact" placeholder="เช่น 0812345678 หรือ Line ID" required>
+          <label for="inquiryContact">ช่องทางติดต่อกลับ <span class="required-mark">*</span></label>
+          <input type="text" id="inquiryContact" placeholder="เบอร์โทร หรือ Line ID" required>
         </div>
         <button type="submit" class="btn-success" id="btnSubmitInquiry">ส่งข้อความสอบถาม →</button>
         <div id="inquiryMsg" class="form-feedback-msg" role="status" aria-live="polite"></div>
@@ -87,10 +86,10 @@
     </div>
 
     <div class="forms-list-header">
-      <h3>แบบสอบถามที่เปิดรับคำตอบ</h3>
+      <h3>แบบสอบถามที่เปิดรับ</h3>
     </div>
     <div id="active-forms-list-container">
-      <div class="empty-state-box">กำลังโหลดรายการแบบสอบถาม</div>
+      <div class="empty-state-box">กำลังโหลด...</div>
     </div>
 
     <div class="page-footer-nav">

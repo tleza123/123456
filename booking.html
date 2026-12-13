@@ -55,7 +55,7 @@
   <!-- STEP 1: SHIRT BOOKING SECTION -->
   <div id="booking-section" class="section active">
     <div class="page-header">
-      <h2>สั่งจองเสื้อช็อปสาขาวิชา</h2>
+      <h2>สั่งจองเสื้อช็อป</h2>
       <p class="page-subtitle">ผู้จอง <span id="studentName" class="student-name-accent"></span></p>
     </div>
 
@@ -68,7 +68,7 @@
         </div>
         <p class="booking-price-note">
           ราคาตัวละ <span id="show-price" class="booking-price-num">0</span> บาท
-          <span class="booking-discount-note">จอง 2 ตัวขึ้นไป ลดทันที 10 บาท</span>
+          <span class="booking-discount-note">จอง 2 ตัวขึ้นไป ลด 10 บาท</span>
         </p>
       </div>
 
@@ -83,16 +83,16 @@
         </div>
 
         <div class="custom-size-box">
-          <label for="qty-other-text" class="custom-size-label">ไซส์ 3XL ขึ้นไป บวกเพิ่ม 30 บาทต่อตัว</label>
+          <label for="qty-other-text" class="custom-size-label">ไซส์ 3XL ขึ้นไป เพิ่มตัวละ 30 บาท</label>
           <div class="custom-size-inputs">
-            <input type="text" id="qty-other-text" placeholder="ระบุไซส์ เช่น 3XL, 4XL">
+            <input type="text" id="qty-other-text" placeholder="เช่น 3XL, 4XL">
             <input type="number" id="qty-other-num" min="0" placeholder="จำนวน" oninput="calculateTotal()">
           </div>
         </div>
 
         <div class="price-box">
-          <div class="price-box-qty">จำนวนเสื้อรวมทั้งหมด <span id="total-qty">0</span> ตัว</div>
-          <div class="price-box-total">ยอดชำระทั้งสิ้น <span id="total-price">0</span> บาท</div>
+          <div class="price-box-qty">จำนวนรวม <span id="total-qty">0</span> ตัว</div>
+          <div class="price-box-total">ยอดชำระ <span id="total-price">0</span> บาท</div>
         </div>
 
         <div class="nav-group">
@@ -107,13 +107,12 @@
   <div id="upload-section" class="section">
     <div class="page-header">
       <h2>ชำระเงินผ่านบัญชีธนาคาร</h2>
-      <p class="page-subtitle">โอนชำระและแนบหลักฐานการโอนเงินเพื่อยืนยันคำสั่งจอง</p>
     </div>
 
     <div class="responsive-two-col">
       <div>
         <div class="payment-box">
-          <div class="payment-label">ยอดที่ต้องโอนชำระ</div>
+          <div class="payment-label">ยอดชำระ</div>
           <div class="payment-amount"><span id="pay-amount">0</span> บาท</div>
           <img src="IMG_3131.jpeg" width="885" height="1200" srcset="media/product-2-320.webp 320w, media/product-2-640.webp 640w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="shirt-preview payment-qr-img" loading="lazy" decoding="async" onclick="openLightbox('IMG_3131.jpeg')" alt="คิวอาร์โค้ดชำระเงิน DE 06" role="button" tabindex="0">
           <div class="payment-meta-row"><span>ชื่อบัญชี</span><span id="show-acc-name" class="payment-meta-val"></span></div>
@@ -125,8 +124,8 @@
 
       <div>
         <div class="contact-box">
-          <label for="contact-phone">ข้อมูลติดต่อกลับสำหรับส่งใบเสร็จยืนยัน</label>
-          <input type="tel" id="contact-phone" placeholder="เบอร์โทรศัพท์มือถือ" autocomplete="tel">
+          <label for="contact-phone">ข้อมูลติดต่อกลับ</label>
+          <input type="tel" id="contact-phone" placeholder="เบอร์โทรศัพท์" autocomplete="tel">
           <input type="email" id="contact-email" placeholder="อีเมล" autocomplete="email">
           <input type="hidden" id="transfer-date">
           <select id="transfer-hour" style="display:none;"><option value="">ชม.</option></select>
@@ -135,10 +134,9 @@
 
         <div class="slip-upload-card">
           <div class="slip-upload-head">
-            <label for="slipFileInput" class="slip-upload-title">แนบรูปภาพสลิปชำระเงิน</label>
+            <label for="slipFileInput" class="slip-upload-title">แนบสลิปชำระเงิน</label>
             <span class="slip-upload-tag">แนบได้หลายใบ</span>
           </div>
-          <p class="slip-upload-note">กรณีแบ่งโอนสามารถแนบได้หลายสลิปและระบุวันเวลาโอนของแต่ละใบ</p>
 
           <input type="file" id="slipFileInput" accept="image/*" multiple style="display:none;" onchange="handleFilesSelected(this)">
 
@@ -147,18 +145,18 @@
               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
               เลือกรูปสลิป
             </div>
-            <div class="slip-dropzone-sub">รองรับไฟล์ JPG, PNG, WEBP</div>
+            <div class="slip-dropzone-sub">JPG, PNG, WEBP</div>
           </div>
 
           <div id="slipPreviewContainer" class="slip-preview-list"></div>
 
           <button id="btnAddMoreSlip" type="button" class="btn-secondary slip-add-more-btn" onclick="document.getElementById('slipFileInput').click()">
-            + เพิ่มรูปสลิปอีกใบ
+            + เพิ่มสลิป
           </button>
         </div>
 
-        <button type="button" id="btnUpload" class="btn-success" onclick="finalizeOrderFast()" disabled>กรุณาเลือกรูปสลิปก่อน</button>
-        <button type="button" class="btn-secondary booking-back-step-btn" onclick="switchSection('booking-section')">← ย้อนกลับไปแก้ไขไซส์เสื้อช็อป</button>
+        <button type="button" id="btnUpload" class="btn-success" onclick="finalizeOrderFast()" disabled>แนบสลิปก่อนยืนยัน</button>
+        <button type="button" class="btn-secondary booking-back-step-btn" onclick="switchSection('booking-section')">← แก้ไขรายการจอง</button>
         <div id="uploadMsg" class="error booking-upload-msg"></div>
       </div>
     </div>
@@ -170,9 +168,8 @@
     <div class="done-icon-circle">
       <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
     </div>
-    <h2 class="done-heading">ทำรายการเรียบร้อย</h2>
-    <p>ระบบได้รับข้อมูลการสั่งจองและสลิปชำระเงินของคุณแล้ว</p>
-    <button type="button" class="btn-success" onclick="switchSection('home-section')">กลับสู่หน้าหลัก</button>
+    <h2 class="done-heading">บันทึกการจองและสลิปแล้ว</h2>
+    <button type="button" class="btn-success" onclick="switchSection('home-section')">กลับหน้าหลัก</button>
   </div>
 </div>
 

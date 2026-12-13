@@ -72,8 +72,8 @@ function formatBangkokNow(ms) {
 
 function serverTimeErrorHtml(retryFnCall) {
   return '<div class="checkin-status error" role="alert">' +
-    '<strong>ยืนยันเวลากลางไม่สำเร็จ</strong>' +
-    '<p>ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่</p>' +
+    '<strong>ตรวจสอบเวลาไม่สำเร็จ</strong>' +
+    '<p>ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้ กรุณาลองใหม่</p>' +
     '<button type="button" class="btn-secondary checkin-retry-btn" onclick="' + retryFnCall + '">ลองใหม่</button>' +
   '</div>';
 }
@@ -200,8 +200,8 @@ function handleActivityConfigReady() {
     host.setAttribute('aria-busy', 'false');
     host.innerHTML = '<div class="section active" style="max-width:34rem; margin:0 auto;">' +
       '<div class="checkin-status error" role="alert">' +
-        '<strong>ไม่พบกิจกรรมที่ต้องการ</strong>' +
-        '<p>กิจกรรมนี้อาจถูกลบหรือยังไม่ได้เปิดใช้งาน</p>' +
+        '<strong>ไม่พบกิจกรรม</strong>' +
+        '<p>กิจกรรมนี้อาจถูกลบหรือปิดใช้งานแล้ว</p>' +
       '</div>' +
     '</div>';
     return;
@@ -282,7 +282,6 @@ function renderActivityPage(task) {
       '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
       '<div class="checkin-status error" role="alert">' +
         '<strong>กิจกรรมนี้ปิดรับแล้ว</strong>' +
-        '<p>กิจกรรมนี้ไม่ได้เปิดให้ดำเนินการในขณะนี้</p>' +
       '</div>' +
     '</div>';
     host.replaceChildren(section);
@@ -314,7 +313,7 @@ function renderActivityPage(task) {
       (task.desc ? '<p class="checkin-desc" style="text-align:center;">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
       (task.htmlCode && task.htmlCode.trim() !== ''
         ? '<div id="form-' + escapeHtml(task.id) + '" style="width:100%; border-radius:0.75rem; overflow:hidden; background:#ffffff; border:1px solid #dce2e8;"></div>'
-        : '<div class="empty-state-box">ยังไม่มีเนื้อหา HTML สำหรับกิจกรรมนี้</div>') +
+        : '<div class="empty-state-box">ยังไม่มีเนื้อหา</div>') +
     '</div>';
   } else {
     bodyHtml = renderAnnouncementSectionBody(task, coverImgHtml);
@@ -400,9 +399,9 @@ function renderCommentSectionBody(task, coverImgHtml) {
         : '') +
       '<div class="comment-form-card">' +
         '<label for="comment-input-' + id + '" style="font-size:0.875rem; font-weight:600; color:var(--main-blue); margin-bottom:0.5rem; display:block;">' +
-          '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.message + ' แสดงความคิดเห็นของคุณ</span>' +
+          '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.message + ' แสดงความคิดเห็น</span>' +
         '</label>' +
-        '<textarea id="comment-input-' + id + '" placeholder="พิมพ์ความคิดเห็นหรือข้อเสนอแนะที่นี่..." style="min-height:5.625rem; margin-bottom:0.75rem;"></textarea>' +
+        '<textarea id="comment-input-' + id + '" placeholder="พิมพ์ความคิดเห็น..." style="min-height:5.625rem; margin-bottom:0.75rem;"></textarea>' +
         '<div style="display:' + (task.allowImageInComment === false ? 'none' : 'flex') + '; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-wrap:wrap; gap:0.5rem;">' +
           '<label class="checkin-upload-label" for="comment-file-' + id + '" style="margin:0; width:auto;">' +
             Icons.camera + ' <span>แนบรูปภาพ</span>' +
@@ -412,8 +411,8 @@ function renderCommentSectionBody(task, coverImgHtml) {
         '</div>' +
         '<div id="comment-img-preview-box-' + id + '" class="img-attach-preview-box">' +
           '<img id="comment-img-preview-' + id + '" class="img-attach-preview-thumb" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="ตัวอย่างรูปแนบ">' +
-          '<span style="font-size:0.8125rem; color:#334155; flex:1;">แนบรูปภาพพร้อมส่ง</span>' +
-          '<button type="button" class="comment-del-btn" onclick="clearCommentImage(' + DE06.arg(task.id) + ')"><span style="display:inline-flex; align-items:center; gap:0.125rem;">' + Icons.x + ' ยกเลิกรูป</span></button>' +
+          '<span style="font-size:0.8125rem; color:#334155; flex:1;">รูปภาพที่แนบ</span>' +
+          '<button type="button" class="comment-del-btn" onclick="clearCommentImage(' + DE06.arg(task.id) + ')"><span style="display:inline-flex; align-items:center; gap:0.125rem;">' + Icons.x + ' ลบรูป</span></button>' +
         '</div>' +
         '<button type="button" id="btn-post-comment-' + id + '" class="btn-success" style="margin-top:0;" onclick="postComment(' + DE06.arg(task.id) + ')">' +
           '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.send + ' ส่งความคิดเห็น</span>' +
@@ -454,15 +453,15 @@ function renderAnnouncementSectionBody(task, coverImgHtml) {
     '<div>' +
       '<div style="background:#ffffff; border:1px solid #dce2e8; border-radius:0.75rem; padding:1.25rem; text-align:left; margin-bottom:1rem;">' +
         '<div style="font-weight:600; color:var(--main-blue); margin-bottom:0.75rem; font-size:1rem; border-bottom:1px solid #dce2e8; padding-bottom:0.5rem;">' +
-          '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.file + ' รายละเอียดและกำหนดการ</span>' +
+          '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.file + ' รายละเอียด</span>' +
         '</div>' +
         '<div style="font-size:0.9375rem; color:#1e293b; line-height:1.65; white-space:pre-line;">' +
-          escapeHtml(stripEmojis(task.taskDetails || task.desc || 'ไม่มีรายละเอียดเพิ่มเติม')) +
+          escapeHtml(stripEmojis(task.taskDetails || task.desc || 'ไม่มีรายละเอียด')) +
         '</div>' +
       '</div>' +
       (task.actionUrl
         ? '<button type="button" class="btn-success" onclick="openExternal(' + DE06.arg(task.actionUrl) + ', ' + (task.openNewTab !== false) + ')" style="margin-top:0;">' +
-            '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.link + ' เปิดลิงก์ที่เกี่ยวข้อง</span>' +
+            '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.link + ' เปิดลิงก์</span>' +
           '</button>'
         : '') +
     '</div>' +
@@ -497,9 +496,8 @@ function renderLinkSectionBody(task, coverImgHtml) {
     (task.desc ? '<p class="checkin-desc" style="text-align:center;">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
     '<div style="background:#f8fafc; border:1px solid #dce2e8; border-radius:0.75rem; padding:1.75rem 1.25rem; text-align:center;">' +
       '<div style="margin-bottom:0.875rem; display:flex; justify-content:center; color:var(--main-blue);">' + Icons.globe + '</div>' +
-      '<p style="color:#475569; font-size:0.9375rem; margin-bottom:1.25rem;">กดปุ่มด้านล่างเพื่อเปิดหน้าเว็บหรือแบบฟอร์มที่เชื่อมโยง</p>' +
       '<button type="button" class="btn-success" onclick="openExternal(' + DE06.arg(task.targetUrl) + ', ' + (task.openNewTab !== false) + ')" style="margin-top:0; width:auto; padding:0.75rem 1.75rem;">' +
-        '<span style="display:inline-flex; align-items:center; gap:0.375rem;">เปิดลิงก์ภายนอก ' + Icons.link + '</span>' +
+        '<span style="display:inline-flex; align-items:center; gap:0.375rem;">เปิดลิงก์ ' + Icons.link + '</span>' +
       '</button>' +
     '</div>' +
   '</div>';
@@ -560,7 +558,7 @@ async function readPollSection(task, forceRefresh) {
   }
 
   var totalEl = document.getElementById('poll-total-' + task.id);
-  if (totalEl) totalEl.innerText = 'กำลังโหลดคะแนน...';
+  if (totalEl) totalEl.innerText = 'กำลังโหลด...';
 
   try {
     var votes = [];
@@ -596,7 +594,7 @@ function renderPollStats(task, votes, options) {
 
   var total = votes.length;
   var totalEl = document.getElementById('poll-total-' + task.id);
-  if (totalEl) totalEl.innerText = task.showResults === false ? 'ไม่เปิดแสดงผลคะแนน' : 'โหวตแล้วทั้งหมด ' + total + ' คน';
+  if (totalEl) totalEl.innerText = task.showResults === false ? 'ไม่เปิดแสดงผลคะแนน' : 'โหวตแล้ว ' + total + ' คน';
 
   options.forEach(function(_, i) {
     var count = counts[i] || 0;
@@ -614,12 +612,12 @@ function renderPollStats(task, votes, options) {
     studentCurrentVoteMap[task.id] = myVote.optionIndex;
     highlightSelectedPollCard(task.id, myVote.optionIndex);
     if (msgEl) {
-      msgEl.innerHTML = '<span style="color:#065f46; display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' คุณได้ลงคะแนนแล้ว ข้อ ' + (myVote.optionIndex + 1) + ': ' + escapeHtml(stripEmojis(myVote.optionText)) + '</span>';
+      msgEl.innerHTML = '<span style="color:#065f46; display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' คุณโหวตแล้ว ข้อ ' + (myVote.optionIndex + 1) + ': ' + escapeHtml(stripEmojis(myVote.optionText)) + '</span>';
     }
     if (btnVote) {
       btnVote.innerHTML = task.allowChangeVote !== false
-        ? '<span style="display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.refresh + ' เปลี่ยนแปลงการลงคะแนน</span>'
-        : '<span style="display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' คุณลงคะแนนเรียบร้อยแล้ว</span>';
+        ? '<span style="display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.refresh + ' เปลี่ยนผลโหวต</span>'
+        : '<span style="display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' ลงคะแนนแล้ว</span>';
       btnVote.disabled = task.allowChangeVote === false;
     }
   }
@@ -649,7 +647,7 @@ async function submitSelectedVote() {
   }
   var identity = currentStudentId;
   if (!identity) return;
-  if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
+  if (!navigator.onLine) return alert('ไม่มีสัญญาณอินเทอร์เน็ต กรุณาลองใหม่');
   var key = 'student:write:submitSelectedVote:' + identity + ':' + args.filter(function(a) { return typeof a === 'string'; }).join(':');
   if (!DE06.lock(key)) return;
   try {
@@ -667,24 +665,24 @@ async function perform_submitSelectedVote(actId) {
   var optIdx = selectedVoteOption[actId];
   if (optIdx === undefined) {
     if (studentCurrentVoteMap[actId] !== undefined) optIdx = studentCurrentVoteMap[actId];
-    else return alert('กรุณาเลือกตัวเลือกที่ต้องการโหวตก่อน');
+    else return alert('กรุณาเลือกตัวเลือกก่อนโหวต');
   }
 
   var task = (allTasks || []).find(function(t) { return t.id === actId; });
   if (!task) return;
-  if (task.allowChangeVote === false && studentCurrentVoteMap[actId] !== undefined) return alert('กิจกรรมนี้ไม่อนุญาตให้เปลี่ยนผลโหวต');
+  if (task.allowChangeVote === false && studentCurrentVoteMap[actId] !== undefined) return alert('ไม่อนุญาตให้เปลี่ยนผลโหวต');
   if (!Number.isInteger(optIdx) || !task.pollOptions || optIdx < 0 || optIdx >= task.pollOptions.length) return;
   var optText = task.pollOptions[optIdx] || '';
 
   var btn = document.getElementById('btn-vote-' + actId);
   var msgEl = document.getElementById('poll-msg-' + actId);
-  if (btn) { btn.disabled = true; btn.innerText = 'กำลังบันทึกผลโหวต...'; }
+  if (btn) { btn.disabled = true; btn.innerText = 'กำลังบันทึก...'; }
 
   try {
     var timeOk = await ensureServerTimeForTask(task);
     if (identity !== currentStudentId) return;
     if (!timeOk) {
-      if (msgEl) msgEl.innerHTML = '<span style="color:#991b1b;">ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่</span>';
+      if (msgEl) msgEl.innerHTML = '<span style="color:#991b1b;">ตรวจสอบเวลาจากเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่</span>';
       return;
     }
     if (!isActivityOpenNow(task)) {
@@ -731,7 +729,7 @@ async function perform_submitSelectedVote(actId) {
       renderPollStats(task, pollDataCache[cacheKey].data, task.pollOptions || ['เห็นด้วย', 'ไม่เห็นด้วย']);
     }
 
-    alert('บันทึกการลงคะแนนโหวตของคุณเรียบร้อยแล้ว');
+    alert('บันทึกผลโหวตแล้ว');
   } catch (err) {
     alert('เกิดข้อผิดพลาด: ' + err.message);
   } finally {
@@ -739,7 +737,7 @@ async function perform_submitSelectedVote(actId) {
       btn.disabled = task.allowChangeVote === false && studentCurrentVoteMap[actId] !== undefined;
       if (!btn.disabled) {
         btn.innerHTML = studentCurrentVoteMap[actId] !== undefined
-          ? '<span style="display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.refresh + ' เปลี่ยนแปลงการลงคะแนน</span>'
+          ? '<span style="display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.refresh + ' เปลี่ยนผลโหวต</span>'
           : '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.check + ' ยืนยันการลงคะแนนโหวต</span>';
       }
     }
@@ -803,7 +801,7 @@ async function readCommentSection(task, forceRefresh) {
     renderCommentList(task, comments);
   } catch (err) {
     console.warn('Comment load error:', err);
-    listEl.innerHTML = '<div style="text-align:center; padding:1.25rem; color:#dc2626;">โหลดความคิดเห็นไม่สำเร็จ กรุณาลองใหม่อีกครั้ง</div>';
+    listEl.innerHTML = '<div style="text-align:center; padding:1.25rem; color:#dc2626;">โหลดความคิดเห็นไม่สำเร็จ กรุณาลองใหม่</div>';
   }
 }
 
@@ -815,7 +813,7 @@ function renderCommentList(task, comments) {
   if (countEl) countEl.innerText = comments.length + ' ความคิดเห็น';
 
   if (comments.length === 0) {
-    listEl.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#526173; background:#ffffff; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีความคิดเห็น มาร่วมเป็นคนแรกที่แสดงความคิดเห็น</div>';
+    listEl.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#526173; background:#ffffff; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีความคิดเห็น</div>';
     return;
   }
 
@@ -886,7 +884,7 @@ async function postComment() {
   }
   var identity = currentStudentId;
   if (!identity) return;
-  if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
+  if (!navigator.onLine) return alert('ไม่มีสัญญาณอินเทอร์เน็ต กรุณาลองใหม่');
   var key = 'student:write:postComment:' + identity + ':' + args.filter(function(a) { return typeof a === 'string'; }).join(':');
   if (!DE06.lock(key)) return;
   try {
@@ -906,18 +904,18 @@ async function perform_postComment(actId) {
   var task = (allTasks || []).find(function(t) { return t.id === actId; });
   if (!task) return;
   var attachedImg = task.allowImageInComment === false ? '' : (commentImageBlobMap[actId] || '');
-  if (!text && !attachedImg) return alert('กรุณาพิมพ์ข้อความหรือแนบรูปภาพก่อนกดส่ง');
+  if (!text && !attachedImg) return alert('กรุณาพิมพ์ข้อความหรือแนบรูป');
 
   var btn = document.getElementById('btn-post-comment-' + actId);
   var msgEl = document.getElementById('comment-msg-' + actId);
   if (btn) btn.disabled = true;
-  if (msgEl) { msgEl.innerText = 'กำลังส่งความคิดเห็น...'; msgEl.style.color = '#92400e'; }
+  if (msgEl) { msgEl.innerText = 'กำลังส่ง...'; msgEl.style.color = '#92400e'; }
 
   try {
     var timeOk = await ensureServerTimeForTask(task);
     if (identity !== currentStudentId) return;
     if (!timeOk) {
-      if (msgEl) { msgEl.innerText = 'ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่'; msgEl.style.color = '#991b1b'; }
+      if (msgEl) { msgEl.innerText = 'ตรวจสอบเวลาจากเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่'; msgEl.style.color = '#991b1b'; }
       return;
     }
     if (!isActivityOpenNow(task)) {
@@ -959,7 +957,7 @@ async function perform_postComment(actId) {
     if (input) input.value = '';
     clearCommentImage(actId);
     if (msgEl) {
-      msgEl.innerHTML = '<span style="color:#065f46; display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' ส่งความคิดเห็นเรียบร้อย</span>';
+      msgEl.innerHTML = '<span style="color:#065f46; display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' ส่งความคิดเห็นแล้ว</span>';
       setTimeout(function() { if (msgEl) msgEl.innerText = ''; }, 3000);
     }
   } catch (err) {
@@ -973,7 +971,7 @@ async function deleteMyComment(docId, actId) {
   var identity = currentStudentId;
   var task = (allTasks || []).find(function(t) { return t.id === actId; });
   if (!identity || !task || task.allowDeleteOwn === false) return;
-  if (!confirm('ต้องการลบความคิดเห็นของคุณใช่หรือไม่?')) return;
+  if (!confirm('ลบความคิดเห็นนี้?')) return;
   try {
     try {
       var ref = db.collection('comments').doc(docId);
@@ -1067,7 +1065,7 @@ function renderFormQuestionHtml(actId, q, displayNum, st) {
   if (q.type === 'textarea') {
     controlHtml = '<textarea name="' + fieldName + '" data-qid="' + qid + '" placeholder="พิมพ์คำตอบ"' + reqAttr + ' style="min-height:5.625rem;" oninput="setFormAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value)">' + escapeHtml(val || '') + '</textarea>';
   } else if (q.type === 'number') {
-    controlHtml = '<input type="number" step="any" name="' + fieldName + '" data-qid="' + qid + '" placeholder="ระบุตัวเลข" value="' + escapeHtml(val == null ? '' : String(val)) + '"' + reqAttr + ' oninput="setFormAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value)">';
+    controlHtml = '<input type="number" step="any" name="' + fieldName + '" data-qid="' + qid + '" placeholder="ตัวเลข" value="' + escapeHtml(val == null ? '' : String(val)) + '"' + reqAttr + ' oninput="setFormAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value)">';
   } else if (q.type === 'date') {
     controlHtml = '<input type="date" name="' + fieldName + '" data-qid="' + qid + '" value="' + escapeHtml(val || '') + '"' + reqAttr + ' onchange="setFormAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value)">';
   } else if (q.type === 'time') {
@@ -1093,7 +1091,7 @@ function renderFormQuestionHtml(actId, q, displayNum, st) {
           '<input type="radio" name="' + fieldName + '" value="__other__"' + otherChecked + ' onchange="setFormAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', \'__other__\')">' +
           '<span>อื่นๆ</span>' +
         '</label>' +
-        '<input type="text" class="gform-other-input" name="' + fieldName + '__other" placeholder="ระบุคำตอบเพิ่มเติม" value="' + escapeHtml(otherVal) + '" oninput="setFormOtherAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value, \'radio\')">' +
+        '<input type="text" class="gform-other-input" name="' + fieldName + '__other" placeholder="ระบุเพิ่มเติม" value="' + escapeHtml(otherVal) + '" oninput="setFormOtherAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value, \'radio\')">' +
       '</div>';
     }
     controlHtml = '<div class="gform-choices" role="radiogroup">' + radioItems + '</div>';
@@ -1113,7 +1111,7 @@ function renderFormQuestionHtml(actId, q, displayNum, st) {
           '<input type="checkbox" name="' + fieldName + '" value="__other__"' + otherCbChecked + ' onchange="toggleFormCheckbox(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', \'__other__\', this.checked)">' +
           '<span>อื่นๆ</span>' +
         '</label>' +
-        '<input type="text" class="gform-other-input" name="' + fieldName + '__other" placeholder="ระบุคำตอบเพิ่มเติม" value="' + escapeHtml(otherVal) + '" oninput="setFormOtherAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value, \'checkbox\')">' +
+        '<input type="text" class="gform-other-input" name="' + fieldName + '__other" placeholder="ระบุเพิ่มเติม" value="' + escapeHtml(otherVal) + '" oninput="setFormOtherAnswer(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this.value, \'checkbox\')">' +
       '</div>';
     }
     controlHtml = '<div class="gform-choices">' + cbItems + '</div>';
@@ -1141,13 +1139,13 @@ function renderFormQuestionHtml(actId, q, displayNum, st) {
     var hasImg = typeof val === 'string' && val.length > 0;
     controlHtml = '<div class="gform-upload-wrap">' +
       '<label class="checkin-upload-label" for="form-file-' + escapeHtml(actId) + '-' + qid + '" tabindex="0" role="button">' +
-        Icons.camera + ' <span>เลือกรูปหรือถ่ายภาพ</span>' +
+        Icons.camera + ' <span>เลือกรูปภาพ</span>' +
       '</label>' +
       '<input type="file" id="form-file-' + escapeHtml(actId) + '-' + qid + '" class="checkin-file-input" accept="image/*" onchange="handleFormImageSelect(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ', this)">' +
-      '<div id="form-img-msg-' + escapeHtml(actId) + '-' + qid + '" class="checkin-feedback" aria-live="polite">' + (hasImg ? '<div class="checkin-status ok">' + Icons.check + ' แนบรูปภาพเรียบร้อยแล้ว</div>' : '') + '</div>' +
+      '<div id="form-img-msg-' + escapeHtml(actId) + '-' + qid + '" class="checkin-feedback" aria-live="polite">' + (hasImg ? '<div class="checkin-status ok">' + Icons.check + ' แนบรูปแล้ว</div>' : '') + '</div>' +
       '<div id="form-img-preview-box-' + escapeHtml(actId) + '-' + qid + '" class="checkin-photo-preview" style="display:' + (hasImg ? 'block' : 'none') + ';">' +
         '<img id="form-img-preview-' + escapeHtml(actId) + '-' + qid + '" src="' + (hasImg ? DE06.image(val) : 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7') + '" alt="ตัวอย่างภาพที่แนบ" role="button" tabindex="0" onclick="openFormImageLightbox(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ')">' +
-        '<button type="button" class="btn-secondary checkin-clear-photo-btn" onclick="clearFormImage(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ')">ลบรูปและเลือกใหม่</button>' +
+        '<button type="button" class="btn-secondary checkin-clear-photo-btn" onclick="clearFormImage(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ')">ลบรูป</button>' +
       '</div>' +
     '</div>';
   } else {
@@ -1180,7 +1178,7 @@ function buildFormSectionInnerHtml(task, st) {
     headerHtml += '<p class="gform-section-desc">' + escapeHtml(stripEmojis(sec.description)) + '</p>';
   }
   if (st.editingDocId) {
-    headerHtml += '<div class="checkin-status warn" style="margin-bottom:1rem;">กำลังแก้ไขคำตอบเดิมของคุณ</div>';
+    headerHtml += '<div class="checkin-status warn" style="margin-bottom:1rem;">กำลังแก้ไขคำตอบเดิม</div>';
   }
 
   var qOffset = 0;
@@ -1283,18 +1281,18 @@ async function handleFormImageSelect(actId, qId, input) {
     st.answers[qId] = '';
     input.value = '';
     if (previewBox) previewBox.style.display = 'none';
-    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">รองรับเฉพาะไฟล์ภาพ JPEG, PNG, WebP หรือ HEIC เท่านั้น</div>';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">รองรับเฉพาะไฟล์ JPEG, PNG, WebP หรือ HEIC</div>';
     return;
   }
   if (file.size > 12 * 1024 * 1024) {
     st.answers[qId] = '';
     input.value = '';
     if (previewBox) previewBox.style.display = 'none';
-    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไฟล์ภาพต้องมีขนาดไม่เกิน 12 MB</div>';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ขนาดไฟล์ต้องไม่เกิน 12 MB</div>';
     return;
   }
 
-  if (msgEl) msgEl.innerHTML = '<div class="checkin-status warn">กำลังเตรียมรูปภาพ...</div>';
+  if (msgEl) msgEl.innerHTML = '<div class="checkin-status warn">กำลังเตรียมรูป...</div>';
   try {
     var compressed = await DE06.compress(file, 800, 0.7);
     if (identity !== currentStudentId || st !== formEngineState[actId] || gen !== st.photoGen[qId]) return;
@@ -1308,13 +1306,13 @@ async function handleFormImageSelect(actId, qId, input) {
       previewImg.height = compressed.height;
     }
     if (previewBox) previewBox.style.display = 'block';
-    if (msgEl) msgEl.innerHTML = '<div class="checkin-status ok">' + Icons.check + ' แนบรูปภาพเรียบร้อยแล้ว</div>';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status ok">' + Icons.check + ' แนบรูปแล้ว</div>';
   } catch (err) {
     if (identity !== currentStudentId || st !== formEngineState[actId] || gen !== st.photoGen[qId]) return;
     st.answers[qId] = '';
     input.value = '';
     if (previewBox) previewBox.style.display = 'none';
-    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่สามารถอ่านไฟล์ภาพนี้ได้ หากเป็นไฟล์ HEIC จาก iPhone กรุณาบันทึกเป็น JPG หรือแคปหน้าจอแล้วเลือกใหม่</div>';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่สามารถอ่านไฟล์ภาพนี้ได้ หากเป็น HEIC กรุณาแปลงเป็น JPG แล้วลองใหม่</div>';
   }
 }
 
@@ -1428,7 +1426,7 @@ async function initFormSection(task) {
         var latestTime = docs[0] && docs[0].data && docs[0].data.submittedAt ? 'เมื่อ ' + escapeHtml(docs[0].data.submittedAt) : '';
         quotaBox.hidden = false;
         quotaBox.innerHTML =
-          '<div class="checkin-status ok"><strong>คุณเคยส่งคำตอบแล้ว ' + docs.length + ' ครั้ง</strong>' + (latestTime ? '<p class="gform-quota-meta">ส่งล่าสุด ' + latestTime + '</p>' : '') + '</div>' +
+          '<div class="checkin-status ok"><strong>ส่งคำตอบแล้ว ' + docs.length + ' ครั้ง</strong>' + (latestTime ? '<p class="gform-quota-meta">ส่งล่าสุด ' + latestTime + '</p>' : '') + '</div>' +
           '<button type="button" class="btn-secondary gform-edit-btn" onclick="startEditFormResponse(' + DE06.arg(task.id) + ')">แก้ไขคำตอบล่าสุด</button>';
       }
     }
@@ -1444,7 +1442,7 @@ function renderFormQuotaReached(task, st) {
   if (form) form.hidden = true;
   quotaBox.hidden = false;
 
-  var confirmMsg = String(task.formConfirmationMsg || '').trim() || 'บันทึกคำตอบของคุณเรียบร้อยแล้ว';
+  var confirmMsg = String(task.formConfirmationMsg || '').trim() || 'บันทึกคำตอบแล้ว';
   var latest = st.priorDocs[0] && st.priorDocs[0].data ? st.priorDocs[0].data : null;
   var timeLine = latest && latest.submittedAt ? '<p class="gform-quota-meta">ส่งล่าสุดเมื่อ ' + escapeHtml(latest.submittedAt) + '</p>' : '';
   var editBtn = task.formAllowEditResponse === true && st.priorDocs.length > 0
@@ -1454,7 +1452,7 @@ function renderFormQuotaReached(task, st) {
   quotaBox.innerHTML =
     '<div class="checkin-status ok">' +
       '<strong>' + Icons.check + ' ' + escapeHtml(stripEmojis(confirmMsg)) + '</strong>' +
-      '<p>คุณส่งแบบฟอร์มนี้ครบตามจำนวนที่กำหนดแล้ว</p>' +
+      '<p>ส่งแบบฟอร์มครบจำนวนครั้งที่กำหนดแล้ว</p>' +
       timeLine +
     '</div>' +
     editBtn;
@@ -1499,7 +1497,7 @@ async function handleDynamicFormSubmit(e, actId) {
   var identity = currentStudentId;
   var form = document.getElementById('custom-form-' + actId);
   if (!identity || (form && form.dataset.complete)) return;
-  if (!navigator.onLine) return alert('ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์');
+  if (!navigator.onLine) return alert('ไม่มีสัญญาณอินเทอร์เน็ต กรุณาลองใหม่');
   var key = 'student:write:handleDynamicFormSubmit:' + identity + ':' + String(actId || '');
   if (!DE06.lock(key)) return;
   try {
@@ -1533,14 +1531,14 @@ async function perform_handleDynamicFormSubmit(e, actId) {
 
   var btn = document.getElementById('btn-submit-form-' + actId) || document.getElementById('btn-next-form-' + actId);
   var originalBtnHtml = btn ? btn.innerHTML : '';
-  if (btn) { btn.disabled = true; btn.innerText = 'กำลังบันทึกข้อมูล...'; }
-  if (msgEl) msgEl.innerHTML = '<span style="color:#92400e;">กำลังบันทึกคำตอบของคุณ...</span>';
+  if (btn) { btn.disabled = true; btn.innerText = 'กำลังบันทึก...'; }
+  if (msgEl) msgEl.innerHTML = '<span style="color:#92400e;">กำลังบันทึก...</span>';
 
   try {
     var timeOk = await ensureServerTimeForTask(task);
     if (identity !== currentStudentId) return;
     if (!timeOk) {
-      if (msgEl) msgEl.innerHTML = '<span style="color:#991b1b;">ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่</span>';
+      if (msgEl) msgEl.innerHTML = '<span style="color:#991b1b;">ตรวจสอบเวลาจากเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่</span>';
       if (btn) { btn.disabled = false; btn.innerHTML = originalBtnHtml; }
       return;
     }
@@ -1615,7 +1613,7 @@ async function perform_handleDynamicFormSubmit(e, actId) {
 
     var payloadBytes = typeof Blob === 'function' ? new Blob([JSON.stringify(payload)]).size : JSON.stringify(payload).length;
     if (payloadBytes > 750 * 1024) {
-      throw new Error('ขนาดข้อมูลและรูปภาพรวมกันใหญ่เกินกำหนด กรุณาลดจำนวนหรือเปลี่ยนรูปภาพ');
+      throw new Error('ขนาดข้อมูลรวมใหญ่เกินกำหนด กรุณาลดขนาดหรือจำนวนรูปภาพ');
     }
 
     var docId = '';
@@ -1655,7 +1653,7 @@ async function perform_handleDynamicFormSubmit(e, actId) {
       return;
     }
 
-    var confirmMsg = String(task.formConfirmationMsg || '').trim() || 'บันทึกคำตอบของคุณเรียบร้อยแล้ว';
+    var confirmMsg = String(task.formConfirmationMsg || '').trim() || 'บันทึกคำตอบแล้ว';
     form.dataset.complete = 'true';
     if (btn) btn.textContent = 'บันทึกแล้ว';
     if (msgEl) msgEl.innerHTML = '<span style="color:#065f46; font-weight:600; display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' ' + escapeHtml(stripEmojis(confirmMsg)) + '</span>';
@@ -1717,7 +1715,7 @@ function renderProductOrder(task, cover) {
       '<label hidden>รายละเอียดไซส์พิเศษ<input name="customSize" maxlength="200"></label>' +
       '<label>จำนวน<input name="quantity" type="number" min="1" max="' + (Number(task.maxQuantity) || 99) + '" step="1" value="1" required oninput="updateProductTotal(' + DE06.arg(task.id) + ')"></label>' +
       '<p id="product-total-' + escapeHtml(task.id) + '" aria-live="polite" style="font-weight:600; color:var(--main-blue);">เลือกสินค้าเพื่อดูยอดสั่งซื้อ</p>' +
-      '<button type="submit" class="btn-success">ยืนยันการสั่งซื้อและไปหน้าชำระเงิน</button>' +
+      '<button type="submit" class="btn-success">สั่งซื้อและชำระเงิน</button>' +
       '<p id="product-message-' + escapeHtml(task.id) + '" role="status"></p>' +
     '</form>' +
   '</div>' +
@@ -1755,7 +1753,7 @@ async function submitProductOrder(id) {
   var message = document.getElementById('product-message-' + id);
   var button = form.querySelector('button[type="submit"]');
   if (!navigator.onLine) {
-    if (message) message.textContent = 'กรุณาลองใหม่เมื่อออนไลน์';
+    if (message) message.textContent = 'ไม่มีสัญญาณอินเทอร์เน็ต กรุณาลองใหม่';
     return;
   }
   var key = 'student:write:product:' + identity + ':' + id;
@@ -1766,7 +1764,7 @@ async function submitProductOrder(id) {
     var timeOk = await ensureServerTimeForTask(task);
     if (identity !== currentStudentId) return;
     if (!timeOk) {
-      if (message) message.textContent = 'ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่';
+      if (message) message.textContent = 'ตรวจสอบเวลาจากเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่';
       if (button) button.disabled = false;
       return;
     }
@@ -1848,8 +1846,8 @@ async function loadPendingProductOrder(actId) {
     productPaymentState[actId + ':pending'] = pending;
     banner.innerHTML =
       '<div class="checkin-status warn" style="margin-bottom:1rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem;">' +
-        '<div><strong>คุณมีรายการสั่งซื้อที่รอแนบสลิป</strong><p style="margin:0.25rem 0 0;">ยอดชำระ ' + escapeHtml(Number(total).toLocaleString('th-TH')) + ' บาท</p></div>' +
-        '<button type="button" class="btn-success btn-sm" style="width:auto; margin:0;" onclick="resumePendingProductPayment(' + DE06.arg(actId) + ')">ไปหน้าชำระเงินและแนบสลิป</button>' +
+        '<div><strong>รายการสั่งซื้อรอแนบสลิป</strong><p style="margin:0.25rem 0 0;">ยอดชำระ ' + escapeHtml(Number(total).toLocaleString('th-TH')) + ' บาท</p></div>' +
+        '<button type="button" class="btn-success btn-sm" style="width:auto; margin:0;" onclick="resumePendingProductPayment(' + DE06.arg(actId) + ')">ชำระเงินและแนบสลิป</button>' +
       '</div>';
   } catch (e) {}
 }
@@ -1890,7 +1888,6 @@ function openProductPaymentStep(actId, orderDocId, totalPrice, formData) {
   host.innerHTML =
     '<div class="page-header">' +
       '<h2>ชำระเงินผ่านบัญชีธนาคาร</h2>' +
-      '<p class="page-subtitle">โอนชำระและแนบหลักฐานการโอนเงินเพื่อยืนยันคำสั่งซื้อ</p>' +
     '</div>' +
     '<div class="checkin-status ok" style="margin-bottom:1rem;">' +
       '<strong>ยอดที่ต้องชำระ ' + escapeHtml((Number(totalPrice) || 0).toLocaleString('th-TH')) + ' บาท</strong>' +
@@ -1909,20 +1906,19 @@ function openProductPaymentStep(actId, orderDocId, totalPrice, formData) {
       '<div class="payment-form-col">' +
         '<div class="slip-upload-card">' +
           '<div class="slip-upload-head">' +
-            '<label for="product-slip-input-' + safeId + '" class="slip-upload-title">แนบรูปภาพสลิปชำระเงิน</label>' +
+            '<label for="product-slip-input-' + safeId + '" class="slip-upload-title">แนบสลิปชำระเงิน</label>' +
             '<span class="slip-upload-tag">แนบได้หลายใบ</span>' +
           '</div>' +
-          '<p class="slip-upload-note">กรณีแบ่งโอนสามารถแนบได้หลายสลิปและระบุวันเวลาโอนของแต่ละใบ</p>' +
           '<input type="file" id="product-slip-input-' + safeId + '" accept="image/*" multiple style="display:none;" onchange="handleProductSlipFiles(' + DE06.arg(actId) + ', this)">' +
           '<div class="slip-dropzone" role="button" tabindex="0" onclick="document.getElementById(\'product-slip-input-' + safeId + '\').click()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();document.getElementById(\'product-slip-input-' + safeId + '\').click();}">' +
             '<div class="slip-dropzone-title">เลือกรูปสลิป</div>' +
-            '<div class="slip-dropzone-sub">รองรับไฟล์ JPG, PNG, WEBP</div>' +
+            '<div class="slip-dropzone-sub">JPG, PNG, WEBP</div>' +
           '</div>' +
           '<div id="product-slip-list-' + safeId + '" class="slip-preview-list"></div>' +
-          '<label for="product-phone-' + safeId + '" style="margin-top:0.75rem;">เบอร์โทรศัพท์ติดต่อกลับ</label>' +
-          '<input type="tel" id="product-phone-' + safeId + '" placeholder="เช่น 0812345678" autocomplete="tel">' +
+          '<label for="product-phone-' + safeId + '" style="margin-top:0.75rem;">เบอร์โทรศัพท์</label>' +
+          '<input type="tel" id="product-phone-' + safeId + '" placeholder="0812345678" autocomplete="tel">' +
           '<p id="product-pay-msg-' + safeId + '" role="status" aria-live="polite" style="margin:0.5rem 0;"></p>' +
-          '<button type="button" id="btn-product-pay-' + safeId + '" class="btn-success" onclick="submitProductPaymentSlips(' + DE06.arg(actId) + ')" disabled>กรุณาเลือกรูปสลิปก่อน</button>' +
+          '<button type="button" id="btn-product-pay-' + safeId + '" class="btn-success" onclick="submitProductPaymentSlips(' + DE06.arg(actId) + ')" disabled>แนบสลิปก่อนยืนยัน</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -2042,7 +2038,7 @@ function renderProductSlipList(actId) {
   };
 
   listEl.innerHTML = st.slips.map(function(s, idx) {
-    var statusText = s.status === 'uploading' ? 'กำลังเตรียมรูปสลิป...' : (s.status === 'error' ? escapeHtml(s.error || 'อัปโหลดไม่สำเร็จ') : 'พร้อมส่งแล้ว');
+    var statusText = s.status === 'uploading' ? 'กำลังอัปโหลดสลิป...' : (s.status === 'error' ? escapeHtml(s.error || 'อัปโหลดไม่สำเร็จ') : 'พร้อมส่งแล้ว');
     return '<div class="slip-item-card" style="padding:0.75rem; border:1px solid #dce2e8; border-radius:0.75rem; background:#f8fafc; margin-top:0.625rem;">' +
       '<div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.5rem;">' +
         '<span style="font-weight:600; color:var(--main-blue);">สลิปที่ ' + (idx + 1) + ' · ' + statusText + '</span>' +
@@ -2063,16 +2059,16 @@ function renderProductSlipList(actId) {
   if (btn) {
     if (!st.slips.length) {
       btn.disabled = true;
-      btn.textContent = 'กรุณาเลือกรูปสลิปก่อน';
+      btn.textContent = 'แนบสลิปก่อนยืนยัน';
     } else if (uploading) {
       btn.disabled = true;
-      btn.textContent = 'กำลังเตรียมรูปสลิป...';
+      btn.textContent = 'กำลังอัปโหลดสลิป...';
     } else if (hasErr) {
       btn.disabled = true;
-      btn.textContent = 'มีรูปที่อัปโหลดไม่สำเร็จ กรุณาลบหรือเลือกใหม่';
+      btn.textContent = 'มีสลิปอัปโหลดไม่สำเร็จ กรุณาลบหรือเลือกใหม่';
     } else {
       btn.disabled = false;
-      btn.textContent = 'ยืนยันการชำระเงินและส่งสลิป · ' + doneCount + ' ใบ';
+      btn.textContent = 'ยืนยันการชำระเงิน · ' + doneCount + ' ใบ';
     }
   }
   if (msgEl) msgEl.textContent = '';
@@ -2086,11 +2082,11 @@ async function submitProductPaymentSlips(actId) {
   var msgEl = document.getElementById('product-pay-msg-' + actId);
   var btn = document.getElementById('btn-product-pay-' + actId);
   if (!doneSlips.length) {
-    if (msgEl) msgEl.textContent = 'กรุณาแนบรูปภาพสลิปอย่างน้อย 1 ใบ';
+    if (msgEl) msgEl.textContent = 'กรุณาแนบสลิปอย่างน้อย 1 ใบ';
     return;
   }
   if (!navigator.onLine) {
-    if (msgEl) msgEl.textContent = 'ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์';
+    if (msgEl) msgEl.textContent = 'ไม่มีสัญญาณอินเทอร์เน็ต กรุณาลองใหม่';
     return;
   }
   var lockKey = 'student:write:productpay:' + identity + ':' + st.orderDocId;
@@ -2130,9 +2126,9 @@ async function submitProductPaymentSlips(actId) {
     if (host) {
       host.innerHTML =
         '<div class="done-section" style="text-align:center; padding:1.5rem; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:1rem;">' +
-          '<h2 style="color:#065f46; margin-bottom:0.5rem;">บันทึกการชำระเงินเรียบร้อย</h2>' +
-          '<p style="color:#065f46; margin-bottom:1rem;">ระบบได้รับข้อมูลการสั่งซื้อและสลิปชำระเงินจำนวน ' + slipsData.length + ' ใบของคุณแล้ว</p>' +
-          '<button type="button" class="btn-success" onclick="switchSection(\'home-section\')">กลับสู่หน้าหลัก</button>' +
+          '<h2 style="color:#065f46; margin-bottom:0.5rem;">บันทึกการชำระเงินแล้ว</h2>' +
+          '<p style="color:#065f46; margin-bottom:1rem;">ได้รับข้อมูลคำสั่งซื้อและสลิป ' + slipsData.length + ' ใบแล้ว</p>' +
+          '<button type="button" class="btn-success" onclick="switchSection(\'home-section\')">กลับหน้าหลัก</button>' +
         '</div>';
     }
   } catch (err) {
@@ -2334,7 +2330,7 @@ async function initCheckinSection(task) {
       }
 
       if (!hasValidCheckinCoords(task)) {
-        box.innerHTML = '<div class="checkin-status error"><strong>ยังไม่ได้ตั้งค่าพิกัดจุดเช็คชื่อ</strong><p>กรุณาติดต่อผู้ดูแลระบบเพื่อตั้งค่าตำแหน่งของกิจกรรมนี้</p></div>';
+        box.innerHTML = '<div class="checkin-status error"><strong>ยังไม่ได้ตั้งค่าพิกัดจุดเช็คชื่อ</strong><p>กรุณาติดต่อผู้ดูแลระบบ</p></div>';
         return;
       }
 
@@ -2345,8 +2341,8 @@ async function initCheckinSection(task) {
       if (!box) return;
       box.setAttribute('aria-busy', 'false');
       var errDetail = isPermissionError(err)
-        ? 'ไม่มีสิทธิ์เข้าถึงข้อมูลเช็คชื่อ กรุณาแจ้งผู้ดูแลระบบอัปเดตกฎ Firestore'
-        : 'กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง';
+        ? 'ไม่มีสิทธิ์เข้าถึงข้อมูลเช็คชื่อ กรุณาติดต่อผู้ดูแลระบบ'
+        : 'ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่';
       box.innerHTML = '<div class="checkin-status error">' +
         '<strong>โหลดสถานะเช็คชื่อไม่สำเร็จ</strong>' +
         '<p>' + escapeHtml(errDetail) + '</p>' +
@@ -2398,7 +2394,7 @@ function renderCheckinConfirmed(box, task, rec) {
 function renderCheckinDeviceLocked(box) {
   box.innerHTML = '<div class="checkin-status error">' +
     '<strong>อุปกรณ์นี้ถูกใช้เช็คชื่อรอบนี้แล้ว</strong>' +
-    '<p>ไม่สามารถใช้เครื่องเดิมเช็คชื่อด้วยรหัสนักศึกษาอื่นได้ กรุณาใช้อุปกรณ์ของตนเอง</p>' +
+    '<p>กรุณาใช้เครื่องของตนเองในการเช็คชื่อ</p>' +
   '</div>';
 }
 
@@ -2413,7 +2409,6 @@ function renderCheckinWindowNotice(box, task, win) {
   } else {
     box.innerHTML = '<div class="checkin-status error">' +
       '<strong>ปิดรับเช็คชื่อแล้ว</strong>' +
-      '<p>กิจกรรมนี้สิ้นสุดเวลาเปิดรับเช็คชื่อแล้ว</p>' +
     '</div>';
   }
 }
@@ -2456,13 +2451,13 @@ function renderCheckinFlow(box, task) {
     '<div id="checkin-step-2-' + id + '" class="checkin-step' + (hasPhoto ? ' is-complete' : '') + '">' +
       '<div class="checkin-step-header"><span id="checkin-step-num-2-' + id + '" class="checkin-step-num">' + (hasPhoto ? Icons.check : '2') + '</span><span class="checkin-step-title">แนบรูปยืนยันตัวตน</span></div>' +
       '<label class="checkin-upload-label" for="checkin-file-' + id + '" tabindex="0" role="button">' +
-        Icons.camera + ' <span>เลือกรูปหรือถ่ายภาพ</span>' +
+        Icons.camera + ' <span>เลือกรูปภาพ</span>' +
       '</label>' +
       '<input type="file" id="checkin-file-' + id + '" class="checkin-file-input" accept="image/*" onchange="handleCheckinPhotoSelect(' + DE06.arg(task.id) + ', this)">' +
-      '<div id="checkin-photo-msg-' + id + '" class="checkin-feedback" aria-live="polite">' + (hasPhoto ? '<div class="checkin-status ok">' + Icons.check + ' แนบรูปภาพเรียบร้อยแล้ว</div>' : '') + '</div>' +
+      '<div id="checkin-photo-msg-' + id + '" class="checkin-feedback" aria-live="polite">' + (hasPhoto ? '<div class="checkin-status ok">' + Icons.check + ' แนบรูปแล้ว</div>' : '') + '</div>' +
       '<div id="checkin-photo-preview-box-' + id + '" class="checkin-photo-preview" style="display:' + (hasPhoto ? 'block' : 'none') + ';">' +
         '<img id="checkin-photo-preview-' + id + '" src="' + (hasPhoto ? DE06.image(st.photo.dataUrl) : '') + '"' + photoDims + ' alt="ตัวอย่างภาพยืนยันตัวตน" role="button" tabindex="0" onclick="openCheckinPhotoLightbox(' + DE06.arg(task.id) + ')">' +
-        '<button type="button" class="btn-secondary checkin-clear-photo-btn" onclick="clearCheckinPhoto(' + DE06.arg(task.id) + ')">ลบรูปและเลือกใหม่</button>' +
+        '<button type="button" class="btn-secondary checkin-clear-photo-btn" onclick="clearCheckinPhoto(' + DE06.arg(task.id) + ')">ลบรูป</button>' +
       '</div>' +
     '</div>' +
 
@@ -2522,7 +2517,7 @@ function probeCurrentPosition(actId, task, st, opts) {
     btn.disabled = true;
     btn.innerHTML = Icons.refresh + ' <span>กำลังตรวจสอบตำแหน่ง...</span>';
   }
-  if (statusEl) statusEl.innerHTML = '<div class="checkin-status warn">กำลังค้นหาพิกัด GPS กรุณารอสักครู่</div>';
+  if (statusEl) statusEl.innerHTML = '<div class="checkin-status warn">กำลังค้นหาตำแหน่ง...</div>';
   if (opts.onUpdate) opts.onUpdate();
 
   var radius = Number(task.checkinRadius) || 100;
@@ -2571,7 +2566,7 @@ function probeCurrentPosition(actId, task, st, opts) {
         st.location = null;
         var outsideBy = Math.max(0.1, Math.round((rawDist - radius) * 10) / 10);
         if (el) {
-          el.innerHTML = meterHtml + '<div class="checkin-status error">อยู่นอกพื้นที่เช็คชื่อ ห่างจากขอบเขต ' + escapeHtml(String(outsideBy)) + ' เมตร กรุณาเข้าใกล้จุดเช็คชื่อแล้วลองใหม่</div>';
+          el.innerHTML = meterHtml + '<div class="checkin-status error">อยู่นอกพื้นที่เช็คชื่อ ห่างจากขอบเขต ' + escapeHtml(String(outsideBy)) + ' เมตร</div>';
         }
       } else {
         st.location = { lat: lat, lng: lng, accuracy: accuracy, distance: distance, fetchedAt: serverNowMs() };
@@ -2586,10 +2581,10 @@ function probeCurrentPosition(actId, task, st, opts) {
       finishBtn();
       st.location = null;
       var el = document.getElementById(opts.statusId);
-      var msg = 'ตรวจสอบตำแหน่งไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
-      if (err && err.code === 1) msg = 'ไม่ได้รับอนุญาตเข้าถึงตำแหน่ง กรุณาเปิดสิทธิ์ตำแหน่งในเบราว์เซอร์แล้วลองใหม่';
-      else if (err && err.code === 2) msg = 'ไม่สามารถหาตำแหน่งได้ในขณะนี้ กรุณาเปิดบริการตำแหน่งแล้วลองใหม่';
-      else if (err && err.code === 3) msg = 'หมดเวลาการค้นหาตำแหน่ง กรุณาลองตรวจสอบตำแหน่งอีกครั้ง';
+      var msg = 'ตรวจสอบตำแหน่งไม่สำเร็จ ลองใหม่อีกครั้ง';
+      if (err && err.code === 1) msg = 'ไม่ได้รับสิทธิ์เข้าถึงตำแหน่ง กรุณาเปิดสิทธิ์ตำแหน่งแล้วลองใหม่';
+      else if (err && err.code === 2) msg = 'หาตำแหน่งไม่ได้ กรุณาเปิดบริการตำแหน่งแล้วลองใหม่';
+      else if (err && err.code === 3) msg = 'หมดเวลาค้นหาตำแหน่ง ลองตรวจสอบตำแหน่งอีกครั้ง';
       if (el) el.innerHTML = '<div class="checkin-status error">' + escapeHtml(msg) + '</div>';
       if (opts.onUpdate) opts.onUpdate();
     },
@@ -2644,7 +2639,7 @@ async function handleCheckinPhotoSelect(actId, input) {
     st.photo = null;
     input.value = '';
     if (previewBox) previewBox.style.display = 'none';
-    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">รองรับเฉพาะไฟล์ภาพ JPEG, PNG, WebP หรือ HEIC เท่านั้น</div>';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">รองรับเฉพาะไฟล์ JPEG, PNG, WebP หรือ HEIC</div>';
     updateCheckinSubmitState(actId);
     return;
   }
@@ -2653,12 +2648,12 @@ async function handleCheckinPhotoSelect(actId, input) {
     st.photo = null;
     input.value = '';
     if (previewBox) previewBox.style.display = 'none';
-    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไฟล์ภาพต้องมีขนาดไม่เกิน 12 MB</div>';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ขนาดไฟล์ต้องไม่เกิน 12 MB</div>';
     updateCheckinSubmitState(actId);
     return;
   }
 
-  if (msgEl) msgEl.innerHTML = '<div class="checkin-status warn">กำลังเตรียมรูปภาพ...</div>';
+  if (msgEl) msgEl.innerHTML = '<div class="checkin-status warn">กำลังเตรียมรูป...</div>';
 
   try {
     var compressed = await DE06.compress(file, 800, 0.7);
@@ -2677,7 +2672,7 @@ async function handleCheckinPhotoSelect(actId, input) {
       previewImg.height = compressed.height;
     }
     if (previewBox) previewBox.style.display = 'block';
-    if (msgEl) msgEl.innerHTML = '<div class="checkin-status ok">' + Icons.check + ' แนบรูปภาพเรียบร้อยแล้ว</div>';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status ok">' + Icons.check + ' แนบรูปแล้ว</div>';
     updateCheckinSubmitState(actId);
   } catch (err) {
     if (identity !== currentStudentId || st !== checkinState[actId] || photoGen !== st.photoGen) return;
@@ -2686,7 +2681,7 @@ async function handleCheckinPhotoSelect(actId, input) {
     previewBox = document.getElementById('checkin-photo-preview-box-' + actId);
     msgEl = document.getElementById('checkin-photo-msg-' + actId);
     if (previewBox) previewBox.style.display = 'none';
-    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่สามารถอ่านไฟล์ภาพนี้ได้ หากเป็นไฟล์ HEIC จาก iPhone กรุณาบันทึกเป็น JPG หรือแคปหน้าจอแล้วเลือกใหม่</div>';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่สามารถอ่านไฟล์ภาพนี้ได้ หากเป็น HEIC กรุณาแปลงเป็น JPG แล้วลองใหม่</div>';
     updateCheckinSubmitState(actId);
   }
 }
@@ -2722,7 +2717,7 @@ async function submitCheckin(actId) {
 
   var submitMsg = document.getElementById('checkin-submit-msg-' + actId);
   if (!navigator.onLine) {
-    if (submitMsg) submitMsg.innerHTML = '<div class="checkin-status error">ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์</div>';
+    if (submitMsg) submitMsg.innerHTML = '<div class="checkin-status error">ไม่มีสัญญาณอินเทอร์เน็ต กรุณาลองใหม่</div>';
     return;
   }
 
@@ -2743,7 +2738,7 @@ async function submitCheckin(actId) {
     box = document.getElementById('checkin-box-' + actId);
     submitMsg = document.getElementById('checkin-submit-msg-' + actId);
     if (!timeOk) {
-      if (submitMsg) submitMsg.innerHTML = '<div class="checkin-status error">ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้ กรุณาเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่</div>';
+      if (submitMsg) submitMsg.innerHTML = '<div class="checkin-status error">ตรวจสอบเวลาจากเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่</div>';
       return;
     }
 
@@ -2765,7 +2760,7 @@ async function submitCheckin(actId) {
     if (!st.location || (nowMs - st.location.fetchedAt > CHECKIN_LOCATION_TTL_MS)) {
       st.location = null;
       var locStatusEl = document.getElementById('checkin-loc-status-' + actId);
-      var expiredHtml = '<div class="checkin-status warn">ข้อมูลตำแหน่งหมดอายุเกิน 2 นาที กรุณากดตรวจสอบตำแหน่งใหม่</div>';
+      var expiredHtml = '<div class="checkin-status warn">ตำแหน่งหมดอายุ กรุณาตรวจสอบตำแหน่งใหม่</div>';
       if (locStatusEl) locStatusEl.innerHTML = expiredHtml;
       if (submitMsg) submitMsg.innerHTML = expiredHtml;
       updateCheckinSubmitState(actId);
@@ -2773,7 +2768,7 @@ async function submitCheckin(actId) {
     }
 
     if (!st.photo || !st.photo.dataUrl) {
-      if (submitMsg) submitMsg.innerHTML = '<div class="checkin-status warn">กรุณาแนบรูปยืนยันตัวตนก่อนยืนยันเช็คชื่อ</div>';
+      if (submitMsg) submitMsg.innerHTML = '<div class="checkin-status warn">กรุณาแนบรูปก่อนยืนยันเช็คชื่อ</div>';
       updateCheckinSubmitState(actId);
       return;
     }
@@ -2781,7 +2776,7 @@ async function submitCheckin(actId) {
     st.submitting = true;
     if (btn) {
       btn.disabled = true;
-      btn.innerHTML = Icons.refresh + ' <span>กำลังบันทึกการเช็คชื่อ...</span>';
+      btn.innerHTML = Icons.refresh + ' <span>กำลังบันทึก...</span>';
     }
     if (submitMsg) submitMsg.innerHTML = '';
 
@@ -2900,8 +2895,8 @@ async function submitCheckin(actId) {
 
     var errMsgEl = document.getElementById('checkin-submit-msg-' + actId);
     var submitErrText = isPermissionError(err)
-      ? 'ไม่มีสิทธิ์บันทึกข้อมูลเช็คชื่อ กรุณาแจ้งผู้ดูแลระบบอัปเดตกฎ Firestore'
-      : 'บันทึกการเช็คชื่อไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+      ? 'ไม่มีสิทธิ์บันทึกเช็คชื่อ กรุณาติดต่อผู้ดูแลระบบ'
+      : 'เช็คชื่อไม่สำเร็จ กรุณาลองใหม่';
     if (errMsgEl) errMsgEl.innerHTML = '<div class="checkin-status error">' + escapeHtml(submitErrText) + '</div>';
     btn = document.getElementById('btn-checkin-submit-' + actId);
     if (btn) btn.innerHTML = Icons.check + ' <span>ยืนยันเช็คชื่อ</span>';
@@ -3101,12 +3096,12 @@ async function initRegistrationSection(task) {
       }
 
       if (win === 'closed') {
-        box.innerHTML = seatRow + '<div class="checkin-status error"><strong>ปิดรับลงทะเบียนแล้ว</strong><p>กิจกรรมนี้สิ้นสุดเวลาลงทะเบียนแล้ว</p></div>';
+        box.innerHTML = seatRow + '<div class="checkin-status error"><strong>ปิดรับลงทะเบียนแล้ว</strong></div>';
         return;
       }
 
       if (remaining <= 0) {
-        box.innerHTML = seatRow + '<div class="checkin-status error"><strong>ที่นั่งเต็มแล้ว</strong><p>หมายเลขลงทะเบียนครบตามจำนวนที่กำหนดแล้ว</p></div>';
+        box.innerHTML = seatRow + '<div class="checkin-status error"><strong>ที่นั่งเต็มแล้ว</strong></div>';
         return;
       }
 
@@ -3123,7 +3118,7 @@ async function initRegistrationSection(task) {
       box.setAttribute('aria-busy', 'false');
       box.innerHTML = '<div class="checkin-status error">' +
         '<strong>โหลดข้อมูลลงทะเบียนไม่สำเร็จ</strong>' +
-        '<p>กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง</p>' +
+        '<p>ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่</p>' +
         '<button type="button" class="btn-secondary checkin-retry-btn" onclick="retryInitRegistration(' + DE06.arg(task.id) + ')">ลองใหม่</button>' +
       '</div>';
     }
@@ -3186,7 +3181,6 @@ function renderRegistrationPass(box, task, rec) {
       } else if (ciWin === 'closed') {
         checkinHtml = '<div class="reg-checkin-box"><div class="checkin-status error">' +
           '<strong>หมดเวลาเช็คอินแล้ว</strong>' +
-          '<p>กิจกรรมนี้สิ้นสุดเวลาเปิดเช็คอินแล้ว</p>' +
         '</div></div>';
       } else if (ciWin === 'open') {
         var st = getOrCreateRegState(task.id, currentStudentId);
@@ -3254,7 +3248,7 @@ async function submitRegistration(actId) {
 
   var msgEl = document.getElementById('reg-msg-' + actId);
   if (!navigator.onLine) {
-    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์</div>';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่มีสัญญาณอินเทอร์เน็ต กรุณาลองใหม่</div>';
     return;
   }
 
@@ -3358,7 +3352,7 @@ async function submitRegistration(actId) {
     }
     if (err && err.message === 'identity') return;
     var errEl = document.getElementById('reg-msg-' + actId);
-    if (errEl) errEl.innerHTML = '<div class="checkin-status error">ลงทะเบียนไม่สำเร็จ กรุณาลองใหม่อีกครั้ง</div>';
+    if (errEl) errEl.innerHTML = '<div class="checkin-status error">ลงทะเบียนไม่สำเร็จ กรุณาลองใหม่</div>';
     btn = document.getElementById('btn-reg-submit-' + actId);
     if (btn) { btn.disabled = false; btn.innerHTML = Icons.ticket + ' <span>ลงทะเบียนรับหมายเลข</span>'; }
   } finally {
@@ -3372,7 +3366,7 @@ async function submitRegistrationCheckin(actId) {
 
   var msgEl = document.getElementById('reg-checkin-msg-' + actId);
   if (!navigator.onLine) {
-    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่มีการเชื่อมต่ออินเทอร์เน็ต กรุณาลองใหม่เมื่อออนไลน์</div>';
+    if (msgEl) msgEl.innerHTML = '<div class="checkin-status error">ไม่มีสัญญาณอินเทอร์เน็ต กรุณาลองใหม่</div>';
     return;
   }
 
@@ -3403,7 +3397,7 @@ async function submitRegistrationCheckin(actId) {
     if (task.regCheckinRequireGeo && (!st.location || (serverNowMs() - st.location.fetchedAt > CHECKIN_LOCATION_TTL_MS))) {
       st.location = null;
       var locEl = document.getElementById('reg-loc-status-' + actId);
-      var expiredHtml = '<div class="checkin-status warn">ข้อมูลตำแหน่งหมดอายุเกิน 2 นาที กรุณากดตรวจสอบตำแหน่งใหม่</div>';
+      var expiredHtml = '<div class="checkin-status warn">ตำแหน่งหมดอายุ กรุณาตรวจสอบตำแหน่งใหม่</div>';
       if (locEl) locEl.innerHTML = expiredHtml;
       if (msgEl) msgEl.innerHTML = expiredHtml;
       updateRegCheckinSubmitState(actId);
@@ -3457,7 +3451,7 @@ async function submitRegistrationCheckin(actId) {
     }
     if (err && err.message === 'identity') return;
     var errEl = document.getElementById('reg-checkin-msg-' + actId);
-    if (errEl) errEl.innerHTML = '<div class="checkin-status error">เช็คอินไม่สำเร็จ กรุณาลองใหม่อีกครั้ง</div>';
+    if (errEl) errEl.innerHTML = '<div class="checkin-status error">เช็คอินไม่สำเร็จ กรุณาลองใหม่</div>';
     btn = document.getElementById('btn-reg-checkin-' + actId);
     if (btn) btn.innerHTML = Icons.check + ' <span>เช็คอินเข้าร่วมงาน</span>';
     updateRegCheckinSubmitState(actId);
