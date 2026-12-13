@@ -56,11 +56,11 @@ button, input, select, textarea, .task-card, .poll-option-card {
 .container {
   width: min(var(--frame-max, 76rem), 100%);
   max-width: var(--frame-max, 76rem);
-  margin-inline: auto;
+  margin-left: auto;
+  margin-right: auto;
   background: var(--surface);
   --surface-padding: var(--space-frame-desktop, 2rem);
-  padding-block: 2rem;
-  padding-inline: var(--space-frame-desktop, 2rem);
+  padding: 2rem var(--space-frame-desktop, 2rem);
   border-radius: var(--radius-md, 0.75rem);
   box-shadow: 0 0.0625rem 0.1875rem rgba(15, 23, 42, 0.05);
   border: 1px solid var(--border-subtle);
@@ -78,16 +78,14 @@ button, input, select, textarea, .task-card, .poll-option-card {
 @media (max-width: 1023px) {
   .container {
     --surface-padding: var(--space-frame-tablet, 1.5rem);
-    padding-block: 1.5rem;
-    padding-inline: var(--space-frame-tablet, 1.5rem);
+    padding: 1.5rem var(--space-frame-tablet, 1.5rem);
   }
 }
 
 @media (max-width: 767px) {
   .container {
     --surface-padding: var(--space-frame-mobile, 1.1rem);
-    padding-block: 1.25rem;
-    padding-inline: var(--space-frame-mobile, 1.1rem);
+    padding: 1.25rem var(--space-frame-mobile, 1.1rem);
   }
 }
 
@@ -1701,7 +1699,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   .container {
     margin-top: 0;
     margin-bottom: 1.5rem;
-    padding-block: 1rem;
+    padding-top: 1rem;
+    padding-bottom: 1rem;
   }
   .page-topbar {
     margin-bottom: 0.625rem;
@@ -1769,7 +1768,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 @media (max-width: 360px) {
   .container {
-    padding-block: 1rem;
+    padding-top: 1rem;
+    padding-bottom: 1rem;
   }
   h1 {
     font-size: 1.5rem;
