@@ -502,7 +502,9 @@
     document.addEventListener('keydown', event => {
       if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('img[role="button"], .poll-option-card[role="button"]')) { event.preventDefault(); event.target.click(); }
     });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && canSyncTime()) time.sync(); });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && canSyncTime() && (!timeSynced || (perfNow() - anchorPerfMs) >= 60000)) time.sync();
+    });
   }
   if (canSyncTime()) time.ready();
 })(typeof window !== 'undefined' ? window : globalThis);

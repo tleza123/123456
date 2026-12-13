@@ -488,6 +488,7 @@ async function loadConfigFromFirestore() {
       };
       DE06.write('de06_cached_config', publicConfig);
       DE06.write('de06_cached_acts', tasks);
+      lastConfigLoadedAt = Date.now();
       if (changed || !cachedActs) notifyConfigReady();
       if (status) status.textContent = '';
     } catch (error) {
@@ -504,9 +505,11 @@ async function loadConfigFromFirestore() {
   });
 }
 
+var lastConfigLoadedAt = 0;
+
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', function() {
-    if (!document.hidden && db) loadConfigFromFirestore();
+    if (!document.hidden && db && (Date.now() - lastConfigLoadedAt >= 60000)) loadConfigFromFirestore();
   });
 }
 

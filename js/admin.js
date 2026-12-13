@@ -250,6 +250,7 @@
     stopBookingsListeners();
     initialGeneration++; bookingsGeneration++; responsesGeneration++;
     DE06.invalidate('admin:'); allBookingsList = [];
+    cachedStudentsRoster = null; cachedStudentsRosterAt = 0;
     hasUnsavedActivityChanges = false;
     currentCheckinView = { actId: '', activityTitle: '', checkins: [], absent: [], search: '' };
     if (isAdminAuthenticated) {
@@ -366,6 +367,7 @@
     if (!isAdminAuthenticated) return;
     if (hasUnsavedActivityChanges && !confirm('มีการเปลี่ยนแปลงที่ยังไม่บันทึก ต้องการโหลดข้อมูลใหม่หรือไม่?')) return;
     DE06.invalidate('admin:');
+    cachedStudentsRoster = null; cachedStudentsRosterAt = 0;
     await loadInitialData();
     const active = document.querySelector('.tab-pane.active')?.id;
     if (active === 'tab-responses') await loadResponsesData();
@@ -2504,7 +2506,7 @@
         const [primaryRes, fallbackRes, studentsRes] = await Promise.allSettled([
           DE06.allDocuments(db.collection('checkins').where('activityId', '==', actId)),
           DE06.allDocuments(db.collection('dynamic_submissions').where('activityId', '==', actId)),
-          DE06.allDocuments(db.collection('students'))
+          loadStudentsRoster()
         ]);
         if (generation !== responsesGeneration || !isAdminAuthenticated || adminId !== currentAdminId || document.getElementById('responseActivitySelect').value !== actId) return;
 
@@ -2517,23 +2519,10 @@
         if (primaryRes.status === 'rejected' && fallbackRes.status === 'rejected') {
           throw (isPermissionError(primaryRes.reason) ? fallbackRes.reason : primaryRes.reason);
         }
-        if (studentsRes.status === 'rejected') {
-          console.warn('Students roster read notice:', studentsRes.reason.message);
-        }
 
-        const studentsList = [];
+        const studentsList = studentsRes.status === 'fulfilled' && Array.isArray(studentsRes.value) ? studentsRes.value : [];
         const studentNameMap = {};
-        if (studentsRes.status === 'fulfilled' && studentsRes.value) {
-          studentsRes.value.forEach(doc => {
-            const d = doc.data() || {};
-            const sid = String(d.studentId || doc.id);
-            const sname = String(d.name || d.studentName || '');
-            studentNameMap[sid] = sname;
-            allStudentsMap[sid] = sname;
-            studentsList.push({ studentId: sid, name: sname });
-          });
-        }
-        studentsList.sort((a, b) => a.studentId.localeCompare(b.studentId));
+        studentsList.forEach(s => { studentNameMap[s.studentId] = s.name; });
 
         const checkinsList = [];
         const checkinByStudent = new Map();
@@ -2706,24 +2695,14 @@
       else if (activity.type === 'registration') {
         const [subRes, studentsRes] = await Promise.allSettled([
           DE06.allDocuments(db.collection('dynamic_submissions').where('activityId', '==', actId)),
-          DE06.allDocuments(db.collection('students'))
+          loadStudentsRoster()
         ]);
         if (generation !== responsesGeneration || !isAdminAuthenticated || adminId !== currentAdminId || document.getElementById('responseActivitySelect').value !== actId) return;
         if (subRes.status === 'rejected') throw subRes.reason;
 
+        const regStudentsList = studentsRes.status === 'fulfilled' && Array.isArray(studentsRes.value) ? studentsRes.value : [];
         const studentNameMap = {};
-        const regStudentsList = [];
-        if (studentsRes.status === 'fulfilled' && studentsRes.value) {
-          studentsRes.value.forEach(doc => {
-            const d = doc.data() || {};
-            const sid = String(d.studentId || doc.id);
-            const sname = String(d.name || d.studentName || '');
-            studentNameMap[sid] = sname;
-            allStudentsMap[sid] = sname;
-            regStudentsList.push({ studentId: sid, name: sname });
-          });
-          regStudentsList.sort((a, b) => a.studentId.localeCompare(b.studentId));
-        }
+        regStudentsList.forEach(s => { studentNameMap[s.studentId] = s.name; });
 
         const regList = [];
         const seenStudents = new Set();
@@ -2855,8 +2834,13 @@
   }
 
   let currentParticipationView = { doneLabel: 'ทำแล้ว', pendingLabel: 'ยังไม่ทำ', done: [], pending: [], tab: 'done', search: '' };
+  let cachedStudentsRoster = null;
+  let cachedStudentsRosterAt = 0;
 
-  async function loadStudentsRoster() {
+  async function loadStudentsRoster(force) {
+    if (!force && Array.isArray(cachedStudentsRoster) && (Date.now() - cachedStudentsRosterAt) < 300000) {
+      return cachedStudentsRoster;
+    }
     try {
       const snap = await DE06.allDocuments(db.collection('students'));
       const list = [];
@@ -2869,10 +2853,12 @@
         list.push({ studentId: sid, name: sname });
       });
       list.sort((a, b) => a.studentId.localeCompare(b.studentId));
+      cachedStudentsRoster = list;
+      cachedStudentsRosterAt = Date.now();
       return list;
     } catch (err) {
       console.warn('Students roster read notice:', err.message);
-      return [];
+      return Array.isArray(cachedStudentsRoster) ? cachedStudentsRoster : [];
     }
   }
 

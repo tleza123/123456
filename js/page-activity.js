@@ -1814,12 +1814,12 @@ async function loadPendingProductOrder(actId) {
   var identity = currentStudentId;
   if (!identity || !actId) return;
   try {
-    var snap = await db.collection('dynamic_submissions').where('activityId', '==', actId).get();
+    var snap = await db.collection('dynamic_submissions').where('studentId', '==', identity).get();
     if (identity !== currentStudentId) return;
     var pending = null;
     snap.forEach(function(doc) {
       var d = doc.data() || {};
-      if (d.formType === 'product_order' && String(d.studentId || '') === identity && d.status !== 'paid') {
+      if (d.activityId === actId && d.formType === 'product_order' && d.status !== 'paid') {
         pending = { docId: doc.id, data: d };
       }
     });
