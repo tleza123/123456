@@ -74,7 +74,7 @@ function serverTimeErrorHtml(retryFnCall) {
   return '<div class="checkin-status error" role="alert">' +
     '<strong>ตรวจสอบเวลาไม่สำเร็จ</strong>' +
     '<p>ไม่สามารถยืนยันเวลากลางจากเซิร์ฟเวอร์ได้ กรุณาลองใหม่</p>' +
-    '<button type="button" class="btn-secondary checkin-retry-btn" onclick="' + retryFnCall + '">ลองใหม่</button>' +
+    '<button type="button" class="ui-btn ui-btn-secondary ui-btn-block checkin-retry-btn" onclick="' + retryFnCall + '">' + Icons.refresh + '<span>ลองใหม่</span></button>' +
   '</div>';
 }
 
@@ -198,7 +198,7 @@ function handleActivityConfigReady() {
     if (!configFreshLoaded) return;
     stopActivityListener();
     host.setAttribute('aria-busy', 'false');
-    host.innerHTML = '<div class="section active" style="max-width:34rem; margin:0 auto;">' +
+    host.innerHTML = '<div class="section active activity-center-wrap">' +
       '<div class="checkin-status error" role="alert">' +
         '<strong>ไม่พบกิจกรรม</strong>' +
         '<p>กิจกรรมนี้อาจถูกลบหรือปิดใช้งานแล้ว</p>' +
@@ -221,7 +221,7 @@ function handleActivityConfigReady() {
 async function retryServerTimeSync() {
   var host = document.getElementById('activity-host');
   var btn = host ? host.querySelector('.checkin-retry-btn') : null;
-  if (btn) btn.disabled = true;
+  if (btn) setButtonLoading(btn, true, 'กำลังตรวจสอบ...');
   try {
     var synced = (typeof DE06 !== 'undefined' && DE06.time && typeof DE06.time.sync === 'function')
       ? await DE06.time.sync()
@@ -233,7 +233,7 @@ async function retryServerTimeSync() {
       return;
     }
   } catch (e) {}
-  if (btn) btn.disabled = false;
+  if (btn) setButtonLoading(btn, false, undefined, Icons.refresh + '<span>ลองใหม่</span>');
 }
 
 function renderActivityPage(task) {
@@ -266,7 +266,7 @@ function renderActivityPage(task) {
 
   // Fail-closed for non-checkin/non-registration time-gated activities when server time is unavailable
   if (task.type !== 'checkin' && task.type !== 'registration' && isTimeGatedActivity(task) && !isServerTimeSynced()) {
-    section.innerHTML = '<div style="max-width:34rem; margin:0 auto;">' +
+    section.innerHTML = '<div class="activity-center-wrap">' +
       coverImgHtml +
       '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
       serverTimeErrorHtml('retryServerTimeSync()') +
@@ -277,7 +277,7 @@ function renderActivityPage(task) {
 
   // Closed check for non-checkin/non-registration activities
   if (task.type !== 'checkin' && task.type !== 'registration' && !isActivityOpenNow(task)) {
-    section.innerHTML = '<div style="max-width:34rem; margin:0 auto;">' +
+    section.innerHTML = '<div class="activity-center-wrap">' +
       coverImgHtml +
       '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
       '<div class="checkin-status error" role="alert">' +
@@ -307,12 +307,12 @@ function renderActivityPage(task) {
   } else if (task.type === 'link') {
     bodyHtml = renderLinkSectionBody(task, coverImgHtml);
   } else if (task.type === 'html' || (task.type !== 'registration' && task.htmlCode && task.htmlCode.trim() !== '')) {
-    bodyHtml = '<div style="max-width:48rem; margin:0 auto;">' +
+    bodyHtml = '<div class="activity-center-wide">' +
       coverImgHtml +
-      '<h2 class="checkin-title" style="text-align:center;">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
-      (task.desc ? '<p class="checkin-desc" style="text-align:center;">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
+      '<h2 class="checkin-title activity-center-text">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+      (task.desc ? '<p class="checkin-desc activity-center-text">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
       (task.htmlCode && task.htmlCode.trim() !== ''
-        ? '<div id="form-' + escapeHtml(task.id) + '" style="width:100%; border-radius:0.75rem; overflow:hidden; background:#ffffff; border:1px solid #dce2e8;"></div>'
+        ? '<div id="form-' + escapeHtml(task.id) + '" class="activity-html-frame"></div>'
         : '<div class="empty-state-box">ยังไม่มีเนื้อหา</div>') +
     '</div>';
   } else {
@@ -366,20 +366,20 @@ function renderPollSectionBody(task, coverImgHtml) {
     '</div>' +
     '<div>' +
       '<div class="poll-box" style="margin-top:0;">' +
-        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.875rem; flex-wrap:wrap; gap:0.5rem;">' +
-          '<span style="font-size:0.9375rem; font-weight:600; color:var(--main-blue); display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.poll + ' ตัวเลือกโหวต</span>' +
-          '<div style="display:flex; align-items:center; gap:0.5rem;">' +
-            '<span id="poll-total-' + id + '" style="font-size:0.8125rem; color:var(--text-muted); font-weight:400;">กำลังโหลด...</span>' +
-            '<button type="button" class="btn-secondary" style="width:auto; padding:0.5rem 0.875rem; font-size:0.8125rem; margin:0;" onclick="refreshPoll(' + DE06.arg(task.id) + ')">' + Icons.refresh + ' อัปเดตผล</button>' +
+        '<div class="activity-panel-head">' +
+          '<span class="activity-panel-title">' + Icons.poll + '<span>ตัวเลือกโหวต</span></span>' +
+          '<div class="activity-panel-meta">' +
+            '<span id="poll-total-' + id + '" class="activity-panel-count">กำลังโหลด...</span>' +
+            '<button type="button" id="btn-poll-refresh-' + id + '" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="refreshPoll(' + DE06.arg(task.id) + ')">' + Icons.refresh + '<span>อัปเดต</span></button>' +
           '</div>' +
         '</div>' +
         '<div id="poll-options-container-' + id + '"></div>' +
         '<div id="poll-action-box-' + id + '" style="margin-top:1rem;">' +
-          '<button type="button" id="btn-vote-' + id + '" class="btn-success" onclick="submitSelectedVote(' + DE06.arg(task.id) + ')" style="margin-top:0;">' +
-            '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.check + ' ยืนยันการลงคะแนนโหวต</span>' +
+          '<button type="button" id="btn-vote-' + id + '" class="ui-btn ui-btn-success ui-btn-block" onclick="submitSelectedVote(' + DE06.arg(task.id) + ')">' +
+            Icons.check + '<span>ยืนยันโหวต</span>' +
           '</button>' +
         '</div>' +
-        '<div id="poll-msg-' + id + '" style="font-size:0.875rem; font-weight:400; text-align:center; margin-top:0.75rem;"></div>' +
+        '<div id="poll-msg-' + id + '" class="activity-inline-msg" role="status" aria-live="polite"></div>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -393,42 +393,42 @@ function renderCommentSectionBody(task, coverImgHtml) {
       '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
       (task.desc ? '<p class="checkin-desc">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
       (task.commentGuidelines
-        ? '<div class="checkin-meta-card" style="margin-bottom:1rem; font-size:0.875rem; color:#1e293b; line-height:1.65;">' +
-            '<span style="font-weight:600; color:var(--main-blue); display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.info + ' ข้อตกลง:</span> ' + escapeHtml(stripEmojis(task.commentGuidelines)) +
+        ? '<div class="checkin-meta-card" style="padding:0.75rem 1rem; font-size:0.875rem; color:var(--text-body); line-height:1.65;">' +
+            '<span class="activity-panel-title" style="font-size:0.875rem;">' + Icons.info + '<span>ข้อตกลง</span></span> ' + escapeHtml(stripEmojis(task.commentGuidelines)) +
           '</div>'
         : '') +
       '<div class="comment-form-card">' +
-        '<label for="comment-input-' + id + '" style="font-size:0.875rem; font-weight:600; color:var(--main-blue); margin-bottom:0.5rem; display:block;">' +
-          '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.message + ' แสดงความคิดเห็น</span>' +
+        '<label for="comment-input-' + id + '" class="activity-panel-title" style="font-size:0.875rem; margin-bottom:0.5rem;">' +
+          Icons.message + '<span>แสดงความคิดเห็น</span>' +
         '</label>' +
         '<textarea id="comment-input-' + id + '" placeholder="พิมพ์ความคิดเห็น..." style="min-height:5.625rem; margin-bottom:0.75rem;"></textarea>' +
-        '<div style="display:' + (task.allowImageInComment === false ? 'none' : 'flex') + '; justify-content:space-between; align-items:center; margin-bottom:0.75rem; flex-wrap:wrap; gap:0.5rem;">' +
-          '<label class="checkin-upload-label" for="comment-file-' + id + '" style="margin:0; width:auto;">' +
-            Icons.camera + ' <span>แนบรูปภาพ</span>' +
+        '<div class="comment-attach-bar"' + (task.allowImageInComment === false ? ' hidden' : '') + '>' +
+          '<label class="checkin-upload-label" for="comment-file-' + id + '" tabindex="0" role="button" style="margin:0; width:auto;">' +
+            Icons.camera + '<span>แนบรูปภาพ</span>' +
           '</label>' +
           '<input type="file" id="comment-file-' + id + '" accept="image/*" style="display:none;" onchange="handleCommentImageSelect(' + DE06.arg(task.id) + ', this)">' +
-          '<span id="comment-img-label-' + id + '" style="font-size:0.75rem; color:var(--text-muted);"></span>' +
+          '<span id="comment-img-label-' + id + '" class="comment-img-note"></span>' +
         '</div>' +
         '<div id="comment-img-preview-box-' + id + '" class="img-attach-preview-box">' +
           '<img id="comment-img-preview-' + id + '" class="img-attach-preview-thumb" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="ตัวอย่างรูปแนบ">' +
-          '<span style="font-size:0.8125rem; color:#334155; flex:1;">รูปภาพที่แนบ</span>' +
-          '<button type="button" class="comment-del-btn" onclick="clearCommentImage(' + DE06.arg(task.id) + ')"><span style="display:inline-flex; align-items:center; gap:0.125rem;">' + Icons.x + ' ลบรูป</span></button>' +
+          '<span class="comment-attach-label">รูปภาพที่แนบ</span>' +
+          '<button type="button" class="ui-close-btn" aria-label="ลบรูปที่แนบ" title="ลบรูป" onclick="clearCommentImage(' + DE06.arg(task.id) + ')">' + Icons.x + '</button>' +
         '</div>' +
-        '<button type="button" id="btn-post-comment-' + id + '" class="btn-success" style="margin-top:0;" onclick="postComment(' + DE06.arg(task.id) + ')">' +
-          '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.send + ' ส่งความคิดเห็น</span>' +
+        '<button type="button" id="btn-post-comment-' + id + '" class="ui-btn ui-btn-success ui-btn-block" onclick="postComment(' + DE06.arg(task.id) + ')">' +
+          Icons.send + '<span>ส่งความคิดเห็น</span>' +
         '</button>' +
-        '<div id="comment-msg-' + id + '" style="font-size:0.875rem; margin-top:0.5rem; text-align:center;"></div>' +
+        '<div id="comment-msg-' + id + '" class="activity-inline-msg" role="status" aria-live="polite"></div>' +
       '</div>' +
     '</div>' +
     '<div>' +
-      '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.875rem; flex-wrap:wrap; gap:0.5rem;">' +
-        '<h3 style="margin:0; font-size:1rem; font-weight:600; color:var(--main-blue);">ข้อความทั้งหมด</h3>' +
-        '<div style="display:flex; align-items:center; gap:0.5rem;">' +
-          '<span id="comment-count-' + id + '" style="font-size:0.8125rem; color:var(--text-muted);">0 ความคิดเห็น</span>' +
-          '<button type="button" class="btn-secondary" style="width:auto; padding:0.5rem 0.875rem; font-size:0.8125rem; margin:0;" onclick="refreshComments(' + DE06.arg(task.id) + ')">' + Icons.refresh + ' รีเฟรช</button>' +
+      '<div class="activity-panel-head">' +
+        '<h3 class="activity-panel-title">ข้อความทั้งหมด</h3>' +
+        '<div class="activity-panel-meta">' +
+          '<span id="comment-count-' + id + '" class="activity-panel-count">0 ความคิดเห็น</span>' +
+          '<button type="button" id="btn-comment-refresh-' + id + '" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="refreshComments(' + DE06.arg(task.id) + ')">' + Icons.refresh + '<span>รีเฟรช</span></button>' +
         '</div>' +
       '</div>' +
-      '<div id="comment-list-' + id + '" style="max-height:37.5rem; overflow-y:auto; padding-right:0.25rem;"></div>' +
+      '<div id="comment-list-' + id + '" class="comment-list-scroll"></div>' +
     '</div>' +
   '</div>';
 }
@@ -443,25 +443,23 @@ function renderAnnouncementSectionBody(task, coverImgHtml) {
   return '<div class="responsive-two-col">' +
     '<div>' +
       coverImgHtml +
-      '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.625rem;">' +
-        '<span style="color:var(--main-blue); display:inline-flex; align-items:center;">' + Icons.announcement + '</span>' +
+      '<div class="activity-announce-top">' +
+        '<span class="activity-panel-title">' + Icons.announcement + '</span>' +
         priorityTag +
       '</div>' +
       '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
       (task.desc ? '<p class="checkin-desc">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
     '</div>' +
     '<div>' +
-      '<div style="background:#ffffff; border:1px solid #dce2e8; border-radius:0.75rem; padding:1.25rem; text-align:left; margin-bottom:1rem;">' +
-        '<div style="font-weight:600; color:var(--main-blue); margin-bottom:0.75rem; font-size:1rem; border-bottom:1px solid #dce2e8; padding-bottom:0.5rem;">' +
-          '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.file + ' รายละเอียด</span>' +
-        '</div>' +
-        '<div style="font-size:0.9375rem; color:#1e293b; line-height:1.65; white-space:pre-line;">' +
+      '<div class="activity-detail-card">' +
+        '<div class="activity-detail-head">' + Icons.file + '<span>รายละเอียด</span></div>' +
+        '<div class="activity-detail-body">' +
           escapeHtml(stripEmojis(task.taskDetails || task.desc || 'ไม่มีรายละเอียด')) +
         '</div>' +
       '</div>' +
       (task.actionUrl
-        ? '<button type="button" class="btn-success" onclick="openExternal(' + DE06.arg(task.actionUrl) + ', ' + (task.openNewTab !== false) + ')" style="margin-top:0;">' +
-            '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.link + ' เปิดลิงก์</span>' +
+        ? '<button type="button" class="ui-btn ui-btn-success ui-btn-block btn-success" onclick="openExternal(' + DE06.arg(task.actionUrl) + ', ' + (task.openNewTab !== false) + ')">' +
+            Icons.link + '<span>เปิดลิงก์</span>' +
           '</button>'
         : '') +
     '</div>' +
@@ -490,14 +488,14 @@ function renderFormSectionBody(task, coverImgHtml) {
 }
 
 function renderLinkSectionBody(task, coverImgHtml) {
-  return '<div style="max-width:36rem; margin:0 auto; text-align:center;">' +
+  return '<div class="activity-center-wrap activity-center-text">' +
     coverImgHtml +
-    '<h2 class="checkin-title" style="text-align:center;">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
-    (task.desc ? '<p class="checkin-desc" style="text-align:center;">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
-    '<div style="background:#f8fafc; border:1px solid #dce2e8; border-radius:0.75rem; padding:1.75rem 1.25rem; text-align:center;">' +
-      '<div style="margin-bottom:0.875rem; display:flex; justify-content:center; color:var(--main-blue);">' + Icons.globe + '</div>' +
-      '<button type="button" class="btn-success" onclick="openExternal(' + DE06.arg(task.targetUrl) + ', ' + (task.openNewTab !== false) + ')" style="margin-top:0; width:auto; padding:0.75rem 1.75rem;">' +
-        '<span style="display:inline-flex; align-items:center; gap:0.375rem;">เปิดลิงก์ ' + Icons.link + '</span>' +
+    '<h2 class="checkin-title activity-center-text">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
+    (task.desc ? '<p class="checkin-desc activity-center-text">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
+    '<div class="activity-link-card">' +
+      '<div class="activity-link-icon">' + Icons.globe + '</div>' +
+      '<button type="button" class="ui-btn ui-btn-success" onclick="openExternal(' + DE06.arg(task.targetUrl) + ', ' + (task.openNewTab !== false) + ')">' +
+        Icons.link + '<span>เปิดลิงก์</span>' +
       '</button>' +
     '</div>' +
   '</div>';
@@ -506,14 +504,28 @@ function renderLinkSectionBody(task, coverImgHtml) {
 // =============================================
 //  POLL / VOTING ENGINE
 // =============================================
-function refreshPoll(actId) {
+async function refreshPoll(actId) {
   var task = (allTasks || []).find(function(t) { return t.id === actId; });
-  if (task) initPollSection(task, true);
+  if (!task) return;
+  var btn = document.getElementById('btn-poll-refresh-' + actId);
+  setButtonLoading(btn, true);
+  try {
+    await initPollSection(task, true);
+  } finally {
+    setButtonLoading(btn, false);
+  }
 }
 
-function refreshComments(actId) {
+async function refreshComments(actId) {
   var task = (allTasks || []).find(function(t) { return t.id === actId; });
-  if (task) initCommentSection(task, true);
+  if (!task) return;
+  var btn = document.getElementById('btn-comment-refresh-' + actId);
+  setButtonLoading(btn, true);
+  try {
+    await initCommentSection(task, true);
+  } finally {
+    setButtonLoading(btn, false);
+  }
 }
 
 async function initPollSection(task, forceRefresh) {
@@ -539,9 +551,9 @@ async function readPollSection(task, forceRefresh) {
       return '<div id="poll-opt-' + escapeHtml(task.id) + '-' + idx + '" class="poll-option-card" role="button" tabindex="0" onclick="selectPollOption(' + DE06.arg(task.id) + ', ' + idx + ')">' +
         '<div id="poll-bar-' + escapeHtml(task.id) + '-' + idx + '"' + (task.showResults === false ? ' hidden' : '') + ' class="poll-bar-bg" style="width:100%; transform:scaleX(0);"></div>' +
         '<div class="poll-option-content">' +
-          '<span style="display:flex; align-items:center; gap:0.625rem;">' +
+          '<span class="poll-opt-label">' +
             (optImg ? '<img src="' + DE06.image(optImg) + '" class="poll-opt-thumb" loading="lazy" onclick="event.stopPropagation(); openLightbox(' + DE06.arg(optImg) + ')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">' : '') +
-            '<span style="color:#526173;">' + (idx + 1) + '.</span>' +
+            '<span class="poll-opt-num">' + (idx + 1) + '.</span>' +
             '<span>' + escapeHtml(stripEmojis(opt)) + '</span>' +
           '</span>' +
           '<span id="poll-stat-' + escapeHtml(task.id) + '-' + idx + '"' + (task.showResults === false ? ' hidden' : '') + ' class="poll-status-tag">0 โหวต</span>' +
@@ -612,12 +624,12 @@ function renderPollStats(task, votes, options) {
     studentCurrentVoteMap[task.id] = myVote.optionIndex;
     highlightSelectedPollCard(task.id, myVote.optionIndex);
     if (msgEl) {
-      msgEl.innerHTML = '<span style="color:#065f46; display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' คุณโหวตแล้ว ข้อ ' + (myVote.optionIndex + 1) + ': ' + escapeHtml(stripEmojis(myVote.optionText)) + '</span>';
+      msgEl.innerHTML = '<span class="activity-inline-ok">' + Icons.check + ' คุณโหวตแล้ว ข้อ ' + (myVote.optionIndex + 1) + ': ' + escapeHtml(stripEmojis(myVote.optionText)) + '</span>';
     }
     if (btnVote) {
       btnVote.innerHTML = task.allowChangeVote !== false
-        ? '<span style="display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.refresh + ' เปลี่ยนผลโหวต</span>'
-        : '<span style="display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' ลงคะแนนแล้ว</span>';
+        ? Icons.refresh + '<span>เปลี่ยนโหวต</span>'
+        : Icons.check + '<span>โหวตแล้ว</span>';
       btnVote.disabled = task.allowChangeVote === false;
     }
   }
@@ -676,7 +688,7 @@ async function perform_submitSelectedVote(actId) {
 
   var btn = document.getElementById('btn-vote-' + actId);
   var msgEl = document.getElementById('poll-msg-' + actId);
-  if (btn) { btn.disabled = true; btn.innerText = 'กำลังบันทึก...'; }
+  if (btn) setButtonLoading(btn, true, 'กำลังบันทึก...');
 
   try {
     var timeOk = await ensureServerTimeForTask(task);
@@ -734,12 +746,12 @@ async function perform_submitSelectedVote(actId) {
     alert('เกิดข้อผิดพลาด: ' + err.message);
   } finally {
     if (btn) {
-      btn.disabled = task.allowChangeVote === false && studentCurrentVoteMap[actId] !== undefined;
-      if (!btn.disabled) {
-        btn.innerHTML = studentCurrentVoteMap[actId] !== undefined
-          ? '<span style="display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.refresh + ' เปลี่ยนผลโหวต</span>'
-          : '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.check + ' ยืนยันการลงคะแนนโหวต</span>';
-      }
+      var lockedVote = task.allowChangeVote === false && studentCurrentVoteMap[actId] !== undefined;
+      var voteIdleHtml = studentCurrentVoteMap[actId] !== undefined
+        ? (lockedVote ? Icons.check + '<span>โหวตแล้ว</span>' : Icons.refresh + '<span>เปลี่ยนโหวต</span>')
+        : Icons.check + '<span>ยืนยันโหวต</span>';
+      setButtonLoading(btn, false, undefined, voteIdleHtml);
+      btn.disabled = lockedVote;
     }
   }
 }
@@ -813,14 +825,14 @@ function renderCommentList(task, comments) {
   if (countEl) countEl.innerText = comments.length + ' ความคิดเห็น';
 
   if (comments.length === 0) {
-    listEl.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#526173; background:#ffffff; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีความคิดเห็น</div>';
+    listEl.innerHTML = '<div class="empty-state-dashed">ยังไม่มีความคิดเห็น</div>';
     return;
   }
 
   listEl.innerHTML = comments.map(function(c) {
     var isMyComment = c.studentId === currentStudentId;
     var delBtn = (isMyComment && task.allowDeleteOwn !== false)
-      ? '<button type="button" class="comment-del-btn" onclick="deleteMyComment(' + DE06.arg(c.id) + ', ' + DE06.arg(task.id) + ')">ลบ</button>'
+      ? '<button type="button" class="ui-icon-btn ui-icon-btn-danger" aria-label="ลบความคิดเห็น" title="ลบ" onclick="deleteMyComment(' + DE06.arg(c.id) + ', ' + DE06.arg(task.id) + ')">' + Icons.trash + '</button>'
       : '';
     var imgHtml = c.imageUrl
       ? '<img src="' + DE06.image(c.imageUrl) + '" class="comment-img-attachment" loading="lazy" onclick="openLightbox(' + DE06.arg(c.imageUrl) + ')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">'
@@ -829,11 +841,11 @@ function renderCommentList(task, comments) {
     return '<div class="comment-card">' +
       '<div class="comment-header">' +
         '<div class="comment-user">' +
-          '<span style="width:1.5rem; height:1.5rem; border-radius:50%; background:#f0f6fc; color:var(--main-blue); display:inline-flex; align-items:center; justify-content:center;">' + Icons.user + '</span>' +
+          '<span class="comment-avatar">' + Icons.user + '</span>' +
           '<span>' + escapeHtml(stripEmojis(c.studentName || 'นักศึกษา')) + '</span>' +
-          (isMyComment ? '<span style="font-size:0.6875rem; background:#ecfdf5; color:#065f46; padding:0.125rem 0.375rem; border-radius:0.25rem;">คุณ</span>' : '') +
+          (isMyComment ? '<span class="comment-self-tag">คุณ</span>' : '') +
         '</div>' +
-        '<div style="display:flex; align-items:center; gap:0.375rem;">' +
+        '<div class="comment-header-actions">' +
           '<span class="comment-time">' + escapeHtml(c.formattedTime || '') + '</span>' +
           delBtn +
         '</div>' +
@@ -908,8 +920,8 @@ async function perform_postComment(actId) {
 
   var btn = document.getElementById('btn-post-comment-' + actId);
   var msgEl = document.getElementById('comment-msg-' + actId);
-  if (btn) btn.disabled = true;
-  if (msgEl) { msgEl.innerText = 'กำลังส่ง...'; msgEl.style.color = '#92400e'; }
+  if (btn) setButtonLoading(btn, true, 'กำลังส่ง...');
+  if (msgEl) msgEl.innerHTML = '<span class="activity-inline-warn">กำลังส่ง...</span>';
 
   try {
     var timeOk = await ensureServerTimeForTask(task);
@@ -957,13 +969,13 @@ async function perform_postComment(actId) {
     if (input) input.value = '';
     clearCommentImage(actId);
     if (msgEl) {
-      msgEl.innerHTML = '<span style="color:#065f46; display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' ส่งความคิดเห็นแล้ว</span>';
+      msgEl.innerHTML = '<span class="activity-inline-ok">' + Icons.check + ' ส่งความคิดเห็นแล้ว</span>';
       setTimeout(function() { if (msgEl) msgEl.innerText = ''; }, 3000);
     }
   } catch (err) {
-    if (msgEl) { msgEl.innerText = 'เกิดข้อผิดพลาด: ' + err.message; msgEl.style.color = '#dc2626'; }
+    if (msgEl) msgEl.innerHTML = '<span class="activity-inline-err">เกิดข้อผิดพลาด: ' + escapeHtml(err.message) + '</span>';
   } finally {
-    if (btn) btn.disabled = false;
+    if (btn) setButtonLoading(btn, false, undefined, Icons.send + '<span>ส่งความคิดเห็น</span>');
   }
 }
 
@@ -1145,7 +1157,7 @@ function renderFormQuestionHtml(actId, q, displayNum, st) {
       '<div id="form-img-msg-' + escapeHtml(actId) + '-' + qid + '" class="checkin-feedback" aria-live="polite">' + (hasImg ? '<div class="checkin-status ok">' + Icons.check + ' แนบรูปแล้ว</div>' : '') + '</div>' +
       '<div id="form-img-preview-box-' + escapeHtml(actId) + '-' + qid + '" class="checkin-photo-preview" style="display:' + (hasImg ? 'block' : 'none') + ';">' +
         '<img id="form-img-preview-' + escapeHtml(actId) + '-' + qid + '" src="' + (hasImg ? DE06.image(val) : 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7') + '" alt="ตัวอย่างภาพที่แนบ" role="button" tabindex="0" onclick="openFormImageLightbox(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ')">' +
-        '<button type="button" class="btn-secondary checkin-clear-photo-btn" onclick="clearFormImage(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ')">ลบรูป</button>' +
+        '<button type="button" class="ui-btn ui-btn-danger-soft ui-btn-sm checkin-clear-photo-btn" onclick="clearFormImage(' + DE06.arg(actId) + ', ' + DE06.arg(q.id) + ')">' + Icons.trash + '<span>ลบรูป</span></button>' +
       '</div>' +
     '</div>';
   } else {
@@ -1190,14 +1202,14 @@ function buildFormSectionInnerHtml(task, st) {
   var isLast = idx >= totalSections - 1;
   var actionsHtml = '<div class="gform-actions">';
   if (st.historyStack.length > 0) {
-    actionsHtml += '<button type="button" class="btn-secondary gform-prev-btn" onclick="prevFormSection(' + DE06.arg(task.id) + ')">← ย้อนกลับ</button>';
+    actionsHtml += '<button type="button" class="ui-btn ui-btn-secondary gform-prev-btn" onclick="prevFormSection(' + DE06.arg(task.id) + ')">' + Icons.arrowLeft + '<span>ย้อนกลับ</span></button>';
   }
   if (!isLast) {
-    actionsHtml += '<button type="button" id="btn-next-form-' + id + '" class="gform-next-btn" onclick="nextFormSection(' + DE06.arg(task.id) + ')">ถัดไป →</button>';
+    actionsHtml += '<button type="button" id="btn-next-form-' + id + '" class="ui-btn ui-btn-primary gform-next-btn" onclick="nextFormSection(' + DE06.arg(task.id) + ')"><span>ถัดไป</span>' + Icons.arrowRight + '</button>';
   } else {
-    var submitLabel = st.editingDocId ? 'บันทึกการแก้ไขคำตอบ' : 'ส่งข้อมูลแบบฟอร์ม';
-    actionsHtml += '<button id="btn-submit-form-' + id + '" type="submit" class="btn-success gform-submit-btn">' +
-      '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.send + ' ' + submitLabel + '</span>' +
+    var submitLabel = st.editingDocId ? 'บันทึกการแก้ไข' : 'ส่งแบบฟอร์ม';
+    actionsHtml += '<button id="btn-submit-form-' + id + '" type="submit" class="ui-btn ui-btn-success gform-submit-btn">' +
+      Icons.send + '<span>' + submitLabel + '</span>' +
     '</button>';
   }
   actionsHtml += '</div>';
@@ -1427,7 +1439,7 @@ async function initFormSection(task) {
         quotaBox.hidden = false;
         quotaBox.innerHTML =
           '<div class="checkin-status ok"><strong>ส่งคำตอบแล้ว ' + docs.length + ' ครั้ง</strong>' + (latestTime ? '<p class="gform-quota-meta">ส่งล่าสุด ' + latestTime + '</p>' : '') + '</div>' +
-          '<button type="button" class="btn-secondary gform-edit-btn" onclick="startEditFormResponse(' + DE06.arg(task.id) + ')">แก้ไขคำตอบล่าสุด</button>';
+          '<button type="button" class="ui-btn ui-btn-secondary ui-btn-block gform-edit-btn" onclick="startEditFormResponse(' + DE06.arg(task.id) + ')">' + Icons.edit + '<span>แก้ไขคำตอบ</span></button>';
       }
     }
   } catch (err) {
@@ -1446,7 +1458,7 @@ function renderFormQuotaReached(task, st) {
   var latest = st.priorDocs[0] && st.priorDocs[0].data ? st.priorDocs[0].data : null;
   var timeLine = latest && latest.submittedAt ? '<p class="gform-quota-meta">ส่งล่าสุดเมื่อ ' + escapeHtml(latest.submittedAt) + '</p>' : '';
   var editBtn = task.formAllowEditResponse === true && st.priorDocs.length > 0
-    ? '<button type="button" class="btn-secondary gform-edit-btn" onclick="startEditFormResponse(' + DE06.arg(task.id) + ')">แก้ไขคำตอบเดิม</button>'
+    ? '<button type="button" class="ui-btn ui-btn-secondary ui-btn-block gform-edit-btn" onclick="startEditFormResponse(' + DE06.arg(task.id) + ')">' + Icons.edit + '<span>แก้ไขคำตอบ</span></button>'
     : '';
 
   quotaBox.innerHTML =
@@ -1531,19 +1543,20 @@ async function perform_handleDynamicFormSubmit(e, actId) {
 
   var btn = document.getElementById('btn-submit-form-' + actId) || document.getElementById('btn-next-form-' + actId);
   var originalBtnHtml = btn ? btn.innerHTML : '';
-  if (btn) { btn.disabled = true; btn.innerText = 'กำลังบันทึก...'; }
-  if (msgEl) msgEl.innerHTML = '<span style="color:#92400e;">กำลังบันทึก...</span>';
+  if (btn) setButtonLoading(btn, true, 'กำลังบันทึก...');
+  if (msgEl) msgEl.innerHTML = '<span class="activity-inline-warn">กำลังบันทึก...</span>';
 
   try {
     var timeOk = await ensureServerTimeForTask(task);
     if (identity !== currentStudentId) return;
     if (!timeOk) {
-      if (msgEl) msgEl.innerHTML = '<span style="color:#991b1b;">ตรวจสอบเวลาจากเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่</span>';
-      if (btn) { btn.disabled = false; btn.innerHTML = originalBtnHtml; }
+      if (msgEl) msgEl.innerHTML = '<span class="activity-inline-err">ตรวจสอบเวลาจากเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่</span>';
+      if (btn) setButtonLoading(btn, false, undefined, originalBtnHtml);
       return;
     }
     if (!isActivityOpenNow(task)) {
-      if (msgEl) msgEl.innerHTML = '<span style="color:#991b1b;">กิจกรรมนี้ปิดรับแล้ว</span>';
+      if (msgEl) msgEl.innerHTML = '<span class="activity-inline-err">กิจกรรมนี้ปิดรับแล้ว</span>';
+      if (btn) setButtonLoading(btn, false, undefined, originalBtnHtml);
       alert('กิจกรรมนี้ปิดรับแล้ว');
       return;
     }
@@ -1655,8 +1668,12 @@ async function perform_handleDynamicFormSubmit(e, actId) {
 
     var confirmMsg = String(task.formConfirmationMsg || '').trim() || 'บันทึกคำตอบแล้ว';
     form.dataset.complete = 'true';
-    if (btn) btn.textContent = 'บันทึกแล้ว';
-    if (msgEl) msgEl.innerHTML = '<span style="color:#065f46; font-weight:600; display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' ' + escapeHtml(stripEmojis(confirmMsg)) + '</span>';
+    if (btn) {
+      btn.classList.remove('is-loading');
+      btn.removeAttribute('aria-busy');
+      btn.innerHTML = Icons.check + '<span>บันทึกแล้ว</span>';
+    }
+    if (msgEl) msgEl.innerHTML = '<span class="activity-inline-ok">' + Icons.check + ' ' + escapeHtml(stripEmojis(confirmMsg)) + '</span>';
     st.answers = {};
     st.currentSectionIdx = 0;
     st.historyStack = [];
@@ -1669,8 +1686,8 @@ async function perform_handleDynamicFormSubmit(e, actId) {
       renderFormQuotaReached(task, formEngineState[actId] || st);
       return;
     }
-    if (msgEl) msgEl.innerHTML = '<span style="color:#dc2626;">เกิดข้อผิดพลาด: ' + escapeHtml(err.message) + '</span>';
-    if (btn) { btn.disabled = false; btn.innerHTML = originalBtnHtml || ('<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.send + ' ส่งข้อมูลแบบฟอร์ม</span>'); }
+    if (msgEl) msgEl.innerHTML = '<span class="activity-inline-err">เกิดข้อผิดพลาด: ' + escapeHtml(err.message) + '</span>';
+    if (btn) setButtonLoading(btn, false, undefined, originalBtnHtml || (Icons.send + '<span>ส่งแบบฟอร์ม</span>'));
   }
 }
 
@@ -1679,7 +1696,7 @@ document.addEventListener('input', function(event) {
   if (!form || !form.dataset.complete) return;
   delete form.dataset.complete;
   var button = form.querySelector('button[type="submit"]');
-  if (button) { button.disabled = false; button.textContent = 'ส่งข้อมูลแบบฟอร์ม'; }
+  if (button) setButtonLoading(button, false, undefined, Icons.send + '<span>ส่งแบบฟอร์ม</span>');
   var message = form.querySelector('[id^="form-msg-"]');
   if (message) message.textContent = '';
 });
@@ -1687,6 +1704,18 @@ document.addEventListener('input', function(event) {
 // =============================================
 //  PRODUCT ORDER ENGINE
 // =============================================
+function stepProductQty(id, delta) {
+  var form = document.getElementById('product-order-' + id);
+  if (!form || !form.elements || !form.elements.quantity) return;
+  var input = form.elements.quantity;
+  var minVal = parseInt(input.min, 10) || 1;
+  var maxVal = parseInt(input.max, 10) || 99;
+  var cur = parseInt(input.value, 10);
+  if (!Number.isFinite(cur)) cur = minVal;
+  input.value = Math.max(minVal, Math.min(maxVal, cur + Number(delta || 0)));
+  updateProductTotal(id);
+}
+
 function renderProductOrder(task, cover) {
   var fields = [['designs', 'แบบสินค้า'], ['colors', 'สี'], ['sizes', 'ไซส์']].map(function(pair) {
     var key = pair[0], label = pair[1];
@@ -1697,29 +1726,37 @@ function renderProductOrder(task, cover) {
       : '';
   }).join('');
 
+  var safeId = escapeHtml(task.id);
   var hasSale = task.salePrice !== '' && task.salePrice != null && Number(task.salePrice) < Number(task.price);
   var displayPrice = hasSale ? Number(task.salePrice) : Number(task.price);
-  var priceHtml = '<p style="font-weight:600; color:var(--main-blue);">ราคา ' + escapeHtml(displayPrice.toLocaleString('th-TH')) + ' บาท' +
+  var priceHtml = '<p class="product-price-line">ราคา ' + escapeHtml(displayPrice.toLocaleString('th-TH')) + ' บาท' +
     (hasSale ? '<del class="product-price-old">' + escapeHtml(Number(task.price).toLocaleString('th-TH')) + ' บาท</del>' : '') + '</p>';
-  return '<div id="product-pending-banner-' + escapeHtml(task.id) + '"></div>' +
-    '<div id="product-step1-' + escapeHtml(task.id) + '" class="responsive-two-col">' +
+  return '<div id="product-pending-banner-' + safeId + '"></div>' +
+    '<div id="product-step1-' + safeId + '" class="responsive-two-col">' +
     '<div>' +
       cover +
       '<h2 class="checkin-title">' + escapeHtml(stripEmojis(task.title)) + '</h2>' +
       (task.desc ? '<p class="checkin-desc">' + escapeHtml(stripEmojis(task.desc)) + '</p>' : '') +
       priceHtml +
-      (task.productDetails ? '<p style="white-space:pre-wrap; line-height:1.65;">' + escapeHtml(stripEmojis(task.productDetails)) + '</p>' : '') +
+      (task.productDetails ? '<p class="product-details-text">' + escapeHtml(stripEmojis(task.productDetails)) + '</p>' : '') +
     '</div>' +
-    '<form id="product-order-' + escapeHtml(task.id) + '" class="product-order-card" onsubmit="event.preventDefault(); submitProductOrder(' + DE06.arg(task.id) + ')">' +
+    '<form id="product-order-' + safeId + '" class="product-order-card" onsubmit="event.preventDefault(); submitProductOrder(' + DE06.arg(task.id) + ')">' +
       fields +
       '<label hidden>รายละเอียดไซส์พิเศษ<input name="customSize" maxlength="200"></label>' +
-      '<label>จำนวน<input name="quantity" type="number" min="1" max="' + (Number(task.maxQuantity) || 99) + '" step="1" value="1" required oninput="updateProductTotal(' + DE06.arg(task.id) + ')"></label>' +
-      '<p id="product-total-' + escapeHtml(task.id) + '" aria-live="polite" style="font-weight:600; color:var(--main-blue);">เลือกสินค้าเพื่อดูยอดสั่งซื้อ</p>' +
-      '<button type="submit" class="btn-success">สั่งซื้อและชำระเงิน</button>' +
-      '<p id="product-message-' + escapeHtml(task.id) + '" role="status"></p>' +
+      '<div class="product-qty-field">' +
+        '<label for="product-qty-' + safeId + '">จำนวน</label>' +
+        '<div class="ui-stepper ui-stepper-block">' +
+          '<button type="button" class="ui-stepper-btn" aria-label="ลดจำนวนสินค้า" title="ลดจำนวน" onclick="stepProductQty(' + DE06.arg(task.id) + ', -1)">' + Icons.minus + '</button>' +
+          '<input id="product-qty-' + safeId + '" class="ui-stepper-val" name="quantity" type="number" min="1" max="' + (Number(task.maxQuantity) || 99) + '" step="1" value="1" required oninput="updateProductTotal(' + DE06.arg(task.id) + ')">' +
+          '<button type="button" class="ui-stepper-btn" aria-label="เพิ่มจำนวนสินค้า" title="เพิ่มจำนวน" onclick="stepProductQty(' + DE06.arg(task.id) + ', 1)">' + Icons.plus + '</button>' +
+        '</div>' +
+      '</div>' +
+      '<p id="product-total-' + safeId + '" aria-live="polite" class="product-total-line">เลือกสินค้าเพื่อดูยอดสั่งซื้อ</p>' +
+      '<button type="submit" class="ui-btn ui-btn-success ui-btn-block">' + Icons.check + '<span>สั่งซื้อและชำระเงิน</span></button>' +
+      '<p id="product-message-' + safeId + '" role="status" class="activity-inline-msg"></p>' +
     '</form>' +
   '</div>' +
-  '<div id="product-payment-' + escapeHtml(task.id) + '" hidden></div>';
+  '<div id="product-payment-' + safeId + '" hidden></div>';
 }
 
 function updateProductTotal(id) {
@@ -1758,19 +1795,19 @@ async function submitProductOrder(id) {
   }
   var key = 'student:write:product:' + identity + ':' + id;
   if (form.dataset.complete || !DE06.lock(key)) return;
-  if (button) button.disabled = true;
+  if (button) setButtonLoading(button, true, 'กำลังบันทึก...');
 
   try {
     var timeOk = await ensureServerTimeForTask(task);
     if (identity !== currentStudentId) return;
     if (!timeOk) {
       if (message) message.textContent = 'ตรวจสอบเวลาจากเซิร์ฟเวอร์ไม่ได้ กรุณาลองใหม่';
-      if (button) button.disabled = false;
+      if (button) setButtonLoading(button, false, undefined, Icons.check + '<span>สั่งซื้อและชำระเงิน</span>');
       return;
     }
     if (!isActivityOpenNow(task)) {
       if (message) message.textContent = 'สินค้านี้ปิดรับแล้ว';
-      if (button) button.disabled = false;
+      if (button) setButtonLoading(button, false, undefined, Icons.check + '<span>สั่งซื้อและชำระเงิน</span>');
       return;
     }
 
@@ -1803,12 +1840,16 @@ async function submitProductOrder(id) {
     if (identity !== currentStudentId) return;
     form.dataset.complete = 'true';
     if (message) message.textContent = 'บันทึกการสั่งซื้อแล้ว รอดำเนินการ';
-    if (button) button.textContent = 'บันทึกแล้ว';
+    if (button) {
+      button.classList.remove('is-loading');
+      button.removeAttribute('aria-busy');
+      button.innerHTML = Icons.check + '<span>บันทึกแล้ว</span>';
+    }
     openProductPaymentStep(id, orderRef && orderRef.id ? orderRef.id : '', quote.totalPrice, formData);
   } catch (error) {
     if (identity === currentStudentId) {
       if (message) message.textContent = error.message;
-      if (button) button.disabled = false;
+      if (button) setButtonLoading(button, false, undefined, Icons.check + '<span>สั่งซื้อและชำระเงิน</span>');
     }
   } finally {
     DE06.unlock(key);
@@ -1845,9 +1886,9 @@ async function loadPendingProductOrder(actId) {
     var total = (pending.data.productSnapshot && pending.data.productSnapshot.totalPrice) || (pending.data.formData && pending.data.formData['ยอดสั่งซื้อ']) || 0;
     productPaymentState[actId + ':pending'] = pending;
     banner.innerHTML =
-      '<div class="checkin-status warn" style="margin-bottom:1rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.75rem;">' +
-        '<div><strong>รายการสั่งซื้อรอแนบสลิป</strong><p style="margin:0.25rem 0 0;">ยอดชำระ ' + escapeHtml(Number(total).toLocaleString('th-TH')) + ' บาท</p></div>' +
-        '<button type="button" class="btn-success btn-sm" style="width:auto; margin:0;" onclick="resumePendingProductPayment(' + DE06.arg(actId) + ')">ชำระเงินและแนบสลิป</button>' +
+      '<div class="checkin-status warn product-pending-row">' +
+        '<div><strong>รายการสั่งซื้อรอแนบสลิป</strong><p>ยอดชำระ ' + escapeHtml(Number(total).toLocaleString('th-TH')) + ' บาท</p></div>' +
+        '<button type="button" class="ui-btn ui-btn-success ui-btn-sm" onclick="resumePendingProductPayment(' + DE06.arg(actId) + ')"><span>ชำระเงิน</span>' + Icons.arrowRight + '</button>' +
       '</div>';
   } catch (e) {}
 }
@@ -1900,7 +1941,7 @@ function openProductPaymentStep(actId, orderDocId, totalPrice, formData) {
           '<div class="payment-meta-row"><span>ชื่อบัญชี</span><span class="payment-meta-val">' + escapeHtml(accName) + '</span></div>' +
           '<div class="payment-meta-row"><span>เลขบัญชี / พร้อมเพย์</span><span id="product-pp-' + safeId + '" class="payment-meta-val">' + escapeHtml(ppNum) + '</span></div>' +
           '<div class="payment-meta-row"><span>ธนาคาร</span><span class="payment-meta-val">ธนาคารกสิกรไทย</span></div>' +
-          '<button type="button" class="btn-secondary payment-copy-btn" onclick="copyProductPromptPay(this, ' + DE06.arg(ppNum) + ')">คัดลอกเลขพร้อมเพย์</button>' +
+          '<button type="button" class="ui-btn ui-btn-secondary ui-btn-block payment-copy-btn" onclick="copyProductPromptPay(this, ' + DE06.arg(ppNum) + ')">' + Icons.copy + '<span>คัดลอกพร้อมเพย์</span></button>' +
         '</div>' +
       '</div>' +
       '<div class="payment-form-col">' +
@@ -1911,14 +1952,14 @@ function openProductPaymentStep(actId, orderDocId, totalPrice, formData) {
           '</div>' +
           '<input type="file" id="product-slip-input-' + safeId + '" accept="image/*" multiple style="display:none;" onchange="handleProductSlipFiles(' + DE06.arg(actId) + ', this)">' +
           '<div class="slip-dropzone" role="button" tabindex="0" onclick="document.getElementById(\'product-slip-input-' + safeId + '\').click()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();document.getElementById(\'product-slip-input-' + safeId + '\').click();}">' +
-            '<div class="slip-dropzone-title">เลือกรูปสลิป</div>' +
+            '<div class="slip-dropzone-title">' + Icons.upload + '<span>เลือกรูปสลิป</span></div>' +
             '<div class="slip-dropzone-sub">JPG, PNG, WEBP</div>' +
           '</div>' +
           '<div id="product-slip-list-' + safeId + '" class="slip-preview-list"></div>' +
-          '<label for="product-phone-' + safeId + '" style="margin-top:0.75rem;">เบอร์โทรศัพท์</label>' +
+          '<label for="product-phone-' + safeId + '" style="margin-top:0.75rem; display:block;">เบอร์โทรศัพท์</label>' +
           '<input type="tel" id="product-phone-' + safeId + '" placeholder="0812345678" autocomplete="tel">' +
-          '<p id="product-pay-msg-' + safeId + '" role="status" aria-live="polite" style="margin:0.5rem 0;"></p>' +
-          '<button type="button" id="btn-product-pay-' + safeId + '" class="btn-success" onclick="submitProductPaymentSlips(' + DE06.arg(actId) + ')" disabled>แนบสลิปก่อนยืนยัน</button>' +
+          '<p id="product-pay-msg-' + safeId + '" role="status" aria-live="polite" class="activity-inline-msg"></p>' +
+          '<button type="button" id="btn-product-pay-' + safeId + '" class="ui-btn ui-btn-success ui-btn-block" onclick="submitProductPaymentSlips(' + DE06.arg(actId) + ')" disabled>แนบสลิปก่อนยืนยัน</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -1940,11 +1981,12 @@ async function copyProductPromptPay(btn, ppNum) {
       document.body.removeChild(ta);
     }
     if (btn) {
-      btn.textContent = 'คัดลอกเลขพร้อมเพย์แล้ว';
-      setTimeout(function() { btn.textContent = 'คัดลอกเลขพร้อมเพย์'; }, 2200);
+      btn.innerHTML = Icons.check + '<span>คัดลอกแล้ว</span>';
+      clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(function() { btn.innerHTML = Icons.copy + '<span>คัดลอกพร้อมเพย์</span>'; }, 2200);
     }
   } catch (e) {
-    if (typeof prompt === 'function') prompt('คัดลอกเลขพร้อมเพย์', ppNum);
+    if (typeof prompt === 'function') prompt('คัดลอกพร้อมเพย์', ppNum);
   }
 }
 
@@ -2038,16 +2080,24 @@ function renderProductSlipList(actId) {
   };
 
   listEl.innerHTML = st.slips.map(function(s, idx) {
-    var statusText = s.status === 'uploading' ? 'กำลังอัปโหลดสลิป...' : (s.status === 'error' ? escapeHtml(s.error || 'อัปโหลดไม่สำเร็จ') : 'พร้อมส่งแล้ว');
-    return '<div class="slip-item-card" style="padding:0.75rem; border:1px solid #dce2e8; border-radius:0.75rem; background:#f8fafc; margin-top:0.625rem;">' +
-      '<div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.5rem;">' +
-        '<span style="font-weight:600; color:var(--main-blue);">สลิปที่ ' + (idx + 1) + ' · ' + statusText + '</span>' +
-        '<button type="button" class="btn-danger slip-remove-btn" onclick="removeProductSlip(' + DE06.arg(actId) + ', ' + DE06.arg(s.id) + ')">ลบ</button>' +
+    var statusBadge = s.status === 'uploading'
+      ? '<span class="slip-badge-uploading"><span class="ui-spinner ui-spinner-sm" aria-hidden="true"></span> กำลังอัปโหลด...</span>'
+      : (s.status === 'error'
+          ? '<span class="slip-badge-error">' + escapeHtml(s.error || 'อัปโหลดไม่สำเร็จ') + '</span>'
+          : '<span class="slip-badge-done">' + Icons.check + ' พร้อมส่งแล้ว</span>');
+    return '<div class="slip-item-card">' +
+      '<div class="slip-item-head">' +
+        '<div class="slip-item-meta">' +
+          '<span class="slip-item-index">สลิปที่ ' + (idx + 1) + '</span>' +
+          statusBadge +
+        '</div>' +
+        '<button type="button" class="ui-close-btn slip-remove-btn" aria-label="ลบสลิปที่ ' + (idx + 1) + '" title="ลบสลิป" onclick="removeProductSlip(' + DE06.arg(actId) + ', ' + DE06.arg(s.id) + ')">' + Icons.x + '</button>' +
       '</div>' +
-      (s.imageUrl ? '<img src="' + escapeHtml(s.imageUrl) + '" alt="ตัวอย่างสลิปที่ ' + (idx + 1) + '" style="max-width:100%; height:auto; max-height:14rem; border-radius:0.5rem; margin-bottom:0.5rem; cursor:pointer;" onclick="openLightbox(' + DE06.arg(s.imageUrl) + ')">' : '') +
+      (s.imageUrl ? '<img src="' + escapeHtml(s.imageUrl) + '" alt="ตัวอย่างสลิปที่ ' + (idx + 1) + '" class="slip-product-preview" onclick="openLightbox(' + DE06.arg(s.imageUrl) + ')" role="button" tabindex="0">' : '') +
       '<div class="slip-datetime-inputs">' +
         '<input type="date" aria-label="วันที่โอนสลิปที่ ' + (idx + 1) + '" value="' + escapeHtml(s.date) + '" onchange="updateProductSlipMeta(' + DE06.arg(actId) + ', ' + DE06.arg(s.id) + ', \'date\', this.value)">' +
         '<select aria-label="ชั่วโมงที่โอนสลิปที่ ' + (idx + 1) + '" onchange="updateProductSlipMeta(' + DE06.arg(actId) + ', ' + DE06.arg(s.id) + ', \'hour\', this.value)">' + hourOpts(s.hour) + '</select>' +
+        '<span class="slip-time-sep">:</span>' +
         '<select aria-label="นาทีที่โอนสลิปที่ ' + (idx + 1) + '" onchange="updateProductSlipMeta(' + DE06.arg(actId) + ', ' + DE06.arg(s.id) + ', \'minute\', this.value)">' + minOpts(s.minute) + '</select>' +
       '</div>' +
     '</div>';
@@ -2058,17 +2108,19 @@ function renderProductSlipList(actId) {
   var doneCount = st.slips.filter(function(s) { return s.status === 'done'; }).length;
   if (btn) {
     if (!st.slips.length) {
+      btn.classList.remove('is-loading');
+      btn.removeAttribute('aria-busy');
       btn.disabled = true;
       btn.textContent = 'แนบสลิปก่อนยืนยัน';
     } else if (uploading) {
-      btn.disabled = true;
-      btn.textContent = 'กำลังอัปโหลดสลิป...';
+      setButtonLoading(btn, true, 'กำลังอัปโหลดสลิป...');
     } else if (hasErr) {
+      btn.classList.remove('is-loading');
+      btn.removeAttribute('aria-busy');
       btn.disabled = true;
-      btn.textContent = 'มีสลิปอัปโหลดไม่สำเร็จ กรุณาลบหรือเลือกใหม่';
+      btn.textContent = 'สลิปไม่สำเร็จ กรุณาแก้ไข';
     } else {
-      btn.disabled = false;
-      btn.textContent = 'ยืนยันการชำระเงิน · ' + doneCount + ' ใบ';
+      setButtonLoading(btn, false, undefined, Icons.check + '<span>ยืนยันชำระเงิน · ' + doneCount + ' ใบ</span>');
     }
   }
   if (msgEl) msgEl.textContent = '';
@@ -2091,7 +2143,7 @@ async function submitProductPaymentSlips(actId) {
   }
   var lockKey = 'student:write:productpay:' + identity + ':' + st.orderDocId;
   if (!DE06.lock(lockKey)) return;
-  if (btn) { btn.disabled = true; btn.textContent = 'กำลังบันทึกสลิป...'; }
+  if (btn) setButtonLoading(btn, true, 'กำลังบันทึกสลิป...');
 
   try {
     var phoneInput = document.getElementById('product-phone-' + actId);
@@ -2125,15 +2177,15 @@ async function submitProductPaymentSlips(actId) {
     var host = document.getElementById('product-payment-' + actId);
     if (host) {
       host.innerHTML =
-        '<div class="done-section" style="text-align:center; padding:1.5rem; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:1rem;">' +
-          '<h2 style="color:#065f46; margin-bottom:0.5rem;">บันทึกการชำระเงินแล้ว</h2>' +
-          '<p style="color:#065f46; margin-bottom:1rem;">ได้รับข้อมูลคำสั่งซื้อและสลิป ' + slipsData.length + ' ใบแล้ว</p>' +
-          '<button type="button" class="btn-success" onclick="switchSection(\'home-section\')">กลับหน้าหลัก</button>' +
+        '<div class="product-done-card">' +
+          '<h2>บันทึกการชำระเงินแล้ว</h2>' +
+          '<p>ได้รับข้อมูลคำสั่งซื้อและสลิป ' + slipsData.length + ' ใบแล้ว</p>' +
+          '<button type="button" class="ui-btn ui-btn-success ui-btn-block" onclick="switchSection(\'home-section\')">กลับหน้าหลัก</button>' +
         '</div>';
     }
   } catch (err) {
     if (msgEl) msgEl.textContent = 'ไม่สามารถบันทึกสลิปได้: ' + (err && err.message ? err.message : 'กรุณาลองใหม่');
-    if (btn) { btn.disabled = false; btn.textContent = 'ลองส่งสลิปอีกครั้ง'; }
+    if (btn) setButtonLoading(btn, false, undefined, Icons.refresh + '<span>ลองส่งสลิปอีกครั้ง</span>');
   } finally {
     DE06.unlock(lockKey);
   }
@@ -2170,10 +2222,10 @@ function formatCheckinScheduleTime(str) {
 
 function checkinSkeletonHtml() {
   return '<div class="checkin-skeleton" aria-hidden="true">' +
-    '<div class="skeleton-line" style="width:55%; height:1.25rem;"></div>' +
-    '<div class="skeleton-line" style="width:100%; height:4.5rem; margin-top:0.75rem;"></div>' +
-    '<div class="skeleton-line" style="width:100%; height:4.5rem; margin-top:0.75rem;"></div>' +
-    '<div class="skeleton-line" style="width:100%; height:3rem; margin-top:0.75rem;"></div>' +
+    '<div class="ui-skeleton ui-skeleton-title" style="width:55%;"></div>' +
+    '<div class="ui-skeleton" style="width:100%; height:4.5rem; margin-top:0.75rem;"></div>' +
+    '<div class="ui-skeleton" style="width:100%; height:4.5rem; margin-top:0.75rem;"></div>' +
+    '<div class="ui-skeleton" style="width:100%; height:3rem; margin-top:0.75rem;"></div>' +
   '</div>';
 }
 
@@ -2346,7 +2398,7 @@ async function initCheckinSection(task) {
       box.innerHTML = '<div class="checkin-status error">' +
         '<strong>โหลดสถานะเช็คชื่อไม่สำเร็จ</strong>' +
         '<p>' + escapeHtml(errDetail) + '</p>' +
-        '<button type="button" class="btn-secondary checkin-retry-btn" onclick="retryInitCheckin(' + DE06.arg(task.id) + ')">ลองใหม่</button>' +
+        '<button type="button" class="ui-btn ui-btn-secondary ui-btn-block checkin-retry-btn" onclick="retryInitCheckin(' + DE06.arg(task.id) + ')">' + Icons.refresh + '<span>ลองใหม่</span></button>' +
       '</div>';
     }
   });
@@ -2404,7 +2456,7 @@ function renderCheckinWindowNotice(box, task, win) {
     box.innerHTML = '<div class="checkin-status warn">' +
       '<strong>ยังไม่ถึงเวลาเปิดรับเช็คชื่อ</strong>' +
       '<p>' + (openStr ? 'เปิดรับเช็คชื่อเวลา ' + escapeHtml(openStr) : 'กรุณารอจนถึงเวลาเปิดรับเช็คชื่อ') + '</p>' +
-      '<button type="button" class="btn-secondary checkin-retry-btn" onclick="retryInitCheckin(' + DE06.arg(task.id) + ')">ตรวจสอบเวลาอีกครั้ง</button>' +
+      '<button type="button" class="ui-btn ui-btn-secondary ui-btn-block checkin-retry-btn" onclick="retryInitCheckin(' + DE06.arg(task.id) + ')">' + Icons.refresh + '<span>ตรวจสอบเวลาอีกครั้ง</span></button>' +
     '</div>';
   } else {
     box.innerHTML = '<div class="checkin-status error">' +
@@ -2442,8 +2494,8 @@ function renderCheckinFlow(box, task) {
   box.innerHTML = '' +
     '<div id="checkin-step-1-' + id + '" class="checkin-step' + (hasFreshLoc ? ' is-complete' : '') + '">' +
       '<div class="checkin-step-header"><span id="checkin-step-num-1-' + id + '" class="checkin-step-num">' + (hasFreshLoc ? Icons.check : '1') + '</span><span class="checkin-step-title">ตรวจสอบตำแหน่ง</span></div>' +
-      '<button type="button" id="checkin-loc-btn-' + id + '" class="checkin-action-btn" onclick="locateForCheckin(' + DE06.arg(task.id) + ')">' +
-        Icons.mapPin + ' <span>' + (hasFreshLoc ? 'ตรวจสอบตำแหน่งอีกครั้ง' : 'ตรวจสอบตำแหน่ง') + '</span>' +
+      '<button type="button" id="checkin-loc-btn-' + id + '" class="ui-btn ui-btn-primary ui-btn-block checkin-action-btn" onclick="locateForCheckin(' + DE06.arg(task.id) + ')">' +
+        Icons.mapPin + '<span>' + (hasFreshLoc ? 'ตรวจสอบตำแหน่งอีกครั้ง' : 'ตรวจสอบตำแหน่ง') + '</span>' +
       '</button>' +
       '<div id="checkin-loc-status-' + id + '" class="checkin-feedback" aria-live="polite">' + initialLocHtml + '</div>' +
     '</div>' +
@@ -2451,20 +2503,20 @@ function renderCheckinFlow(box, task) {
     '<div id="checkin-step-2-' + id + '" class="checkin-step' + (hasPhoto ? ' is-complete' : '') + '">' +
       '<div class="checkin-step-header"><span id="checkin-step-num-2-' + id + '" class="checkin-step-num">' + (hasPhoto ? Icons.check : '2') + '</span><span class="checkin-step-title">แนบรูปยืนยันตัวตน</span></div>' +
       '<label class="checkin-upload-label" for="checkin-file-' + id + '" tabindex="0" role="button">' +
-        Icons.camera + ' <span>เลือกรูปภาพ</span>' +
+        Icons.camera + '<span>เลือกรูปภาพ</span>' +
       '</label>' +
       '<input type="file" id="checkin-file-' + id + '" class="checkin-file-input" accept="image/*" onchange="handleCheckinPhotoSelect(' + DE06.arg(task.id) + ', this)">' +
       '<div id="checkin-photo-msg-' + id + '" class="checkin-feedback" aria-live="polite">' + (hasPhoto ? '<div class="checkin-status ok">' + Icons.check + ' แนบรูปแล้ว</div>' : '') + '</div>' +
       '<div id="checkin-photo-preview-box-' + id + '" class="checkin-photo-preview" style="display:' + (hasPhoto ? 'block' : 'none') + ';">' +
         '<img id="checkin-photo-preview-' + id + '" src="' + (hasPhoto ? DE06.image(st.photo.dataUrl) : '') + '"' + photoDims + ' alt="ตัวอย่างภาพยืนยันตัวตน" role="button" tabindex="0" onclick="openCheckinPhotoLightbox(' + DE06.arg(task.id) + ')">' +
-        '<button type="button" class="btn-secondary checkin-clear-photo-btn" onclick="clearCheckinPhoto(' + DE06.arg(task.id) + ')">ลบรูป</button>' +
+        '<button type="button" class="ui-btn ui-btn-danger-soft ui-btn-sm checkin-clear-photo-btn" onclick="clearCheckinPhoto(' + DE06.arg(task.id) + ')">' + Icons.trash + '<span>ลบรูป</span></button>' +
       '</div>' +
     '</div>' +
 
     '<div id="checkin-step-3-' + id + '" class="checkin-step">' +
       '<div class="checkin-step-header"><span class="checkin-step-num">3</span><span class="checkin-step-title">ยืนยันเช็คชื่อ</span></div>' +
-      '<button type="button" id="btn-checkin-submit-' + id + '" class="btn-success checkin-submit-btn" onclick="submitCheckin(' + DE06.arg(task.id) + ')" disabled>' +
-        Icons.check + ' <span>ยืนยันเช็คชื่อ</span>' +
+      '<button type="button" id="btn-checkin-submit-' + id + '" class="ui-btn ui-btn-success ui-btn-block checkin-submit-btn" onclick="submitCheckin(' + DE06.arg(task.id) + ')" disabled>' +
+        Icons.check + '<span>ยืนยันเช็คชื่อ</span>' +
       '</button>' +
       '<div id="checkin-submit-msg-' + id + '" class="checkin-feedback" aria-live="polite"></div>' +
     '</div>';
@@ -2513,10 +2565,7 @@ function probeCurrentPosition(actId, task, st, opts) {
   }
 
   st.locating = true;
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = Icons.refresh + ' <span>กำลังตรวจสอบตำแหน่ง...</span>';
-  }
+  if (btn) setButtonLoading(btn, true, 'กำลังตรวจสอบตำแหน่ง...');
   if (statusEl) statusEl.innerHTML = '<div class="checkin-status warn">กำลังค้นหาตำแหน่ง...</div>';
   if (opts.onUpdate) opts.onUpdate();
 
@@ -2527,10 +2576,7 @@ function probeCurrentPosition(actId, task, st, opts) {
   function finishBtn() {
     st.locating = false;
     var b = document.getElementById(opts.btnId);
-    if (b) {
-      b.disabled = false;
-      b.innerHTML = Icons.mapPin + ' <span>ตรวจสอบตำแหน่งอีกครั้ง</span>';
-    }
+    if (b) setButtonLoading(b, false, undefined, Icons.mapPin + '<span>ตรวจสอบตำแหน่งอีกครั้ง</span>');
   }
 
   navigator.geolocation.getCurrentPosition(
@@ -2774,10 +2820,7 @@ async function submitCheckin(actId) {
     }
 
     st.submitting = true;
-    if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = Icons.refresh + ' <span>กำลังบันทึก...</span>';
-    }
+    if (btn) setButtonLoading(btn, true, 'กำลังบันทึก...');
     if (submitMsg) submitMsg.innerHTML = '';
 
     var status = DE06.geo.status(task, nowMs);
@@ -2899,7 +2942,7 @@ async function submitCheckin(actId) {
       : 'เช็คชื่อไม่สำเร็จ กรุณาลองใหม่';
     if (errMsgEl) errMsgEl.innerHTML = '<div class="checkin-status error">' + escapeHtml(submitErrText) + '</div>';
     btn = document.getElementById('btn-checkin-submit-' + actId);
-    if (btn) btn.innerHTML = Icons.check + ' <span>ยืนยันเช็คชื่อ</span>';
+    if (btn) setButtonLoading(btn, false, undefined, Icons.check + '<span>ยืนยันเช็คชื่อ</span>');
     updateCheckinSubmitState(actId);
   } finally {
     DE06.unlock(lockKey);
@@ -3090,7 +3133,7 @@ async function initRegistrationSection(task) {
         box.innerHTML = seatRow + '<div class="checkin-status warn">' +
           '<strong>ยังไม่ถึงเวลาเปิดรับลงทะเบียน</strong>' +
           '<p>' + (openStr ? 'เปิดลงทะเบียนเวลา ' + escapeHtml(openStr) : 'กรุณารอจนถึงเวลาเปิดลงทะเบียน') + '</p>' +
-          '<button type="button" class="btn-secondary checkin-retry-btn" onclick="retryInitRegistration(' + DE06.arg(task.id) + ')">ตรวจสอบเวลาอีกครั้ง</button>' +
+          '<button type="button" class="ui-btn ui-btn-secondary ui-btn-block checkin-retry-btn" onclick="retryInitRegistration(' + DE06.arg(task.id) + ')">' + Icons.refresh + '<span>ตรวจสอบเวลาอีกครั้ง</span></button>' +
         '</div>';
         return;
       }
@@ -3107,8 +3150,8 @@ async function initRegistrationSection(task) {
 
       var id = escapeHtml(task.id);
       box.innerHTML = seatRow +
-        '<button type="button" id="btn-reg-submit-' + id + '" class="btn-success" style="margin-top:0;" onclick="submitRegistration(' + DE06.arg(task.id) + ')">' +
-          Icons.ticket + ' <span>ลงทะเบียนรับหมายเลข</span>' +
+        '<button type="button" id="btn-reg-submit-' + id + '" class="ui-btn ui-btn-success ui-btn-block" onclick="submitRegistration(' + DE06.arg(task.id) + ')">' +
+          Icons.ticket + '<span>ลงทะเบียนรับหมายเลข</span>' +
         '</button>' +
         '<div id="reg-msg-' + id + '" class="checkin-feedback" aria-live="polite"></div>';
     } catch (err) {
@@ -3119,7 +3162,7 @@ async function initRegistrationSection(task) {
       box.innerHTML = '<div class="checkin-status error">' +
         '<strong>โหลดข้อมูลลงทะเบียนไม่สำเร็จ</strong>' +
         '<p>ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่</p>' +
-        '<button type="button" class="btn-secondary checkin-retry-btn" onclick="retryInitRegistration(' + DE06.arg(task.id) + ')">ลองใหม่</button>' +
+        '<button type="button" class="ui-btn ui-btn-secondary ui-btn-block checkin-retry-btn" onclick="retryInitRegistration(' + DE06.arg(task.id) + ')">' + Icons.refresh + '<span>ลองใหม่</span></button>' +
       '</div>';
     }
   });
@@ -3176,7 +3219,7 @@ function renderRegistrationPass(box, task, rec) {
         checkinHtml = '<div class="reg-checkin-box"><div class="checkin-status warn">' +
           '<strong>ยังไม่ถึงเวลาเปิดเช็คอิน</strong>' +
           '<p>' + (ciOpenStr ? 'เปิดเช็คอินเวลา ' + escapeHtml(ciOpenStr) : 'กรุณารอจนถึงเวลาเปิดเช็คอิน') + '</p>' +
-          '<button type="button" class="btn-secondary checkin-retry-btn" onclick="retryInitRegistration(' + DE06.arg(task.id) + ')">ตรวจสอบเวลาอีกครั้ง</button>' +
+          '<button type="button" class="ui-btn ui-btn-secondary ui-btn-block checkin-retry-btn" onclick="retryInitRegistration(' + DE06.arg(task.id) + ')">' + Icons.refresh + '<span>ตรวจสอบเวลาอีกครั้ง</span></button>' +
         '</div></div>';
       } else if (ciWin === 'closed') {
         checkinHtml = '<div class="reg-checkin-box"><div class="checkin-status error">' +
@@ -3193,16 +3236,16 @@ function renderRegistrationPass(box, task, rec) {
             ? renderCheckinMeterHtml(st.location.distance, radius) + '<div class="checkin-status ok">' + Icons.check + ' อยู่ในพื้นที่เช็คชื่อแล้ว</div>'
             : '';
           geoPart =
-            '<button type="button" id="reg-loc-btn-' + id + '" class="checkin-action-btn" style="margin-bottom:0.5rem;" onclick="locateForRegistrationCheckin(' + DE06.arg(task.id) + ')">' +
-              Icons.mapPin + ' <span>' + (hasFreshLoc ? 'ตรวจสอบตำแหน่งอีกครั้ง' : 'ตรวจสอบตำแหน่ง') + '</span>' +
+            '<button type="button" id="reg-loc-btn-' + id + '" class="ui-btn ui-btn-primary ui-btn-block checkin-action-btn" style="margin-bottom:0.5rem;" onclick="locateForRegistrationCheckin(' + DE06.arg(task.id) + ')">' +
+              Icons.mapPin + '<span>' + (hasFreshLoc ? 'ตรวจสอบตำแหน่งอีกครั้ง' : 'ตรวจสอบตำแหน่ง') + '</span>' +
             '</button>' +
             '<div id="reg-loc-status-' + id + '" class="checkin-feedback" aria-live="polite">' + locHtml + '</div>';
         }
         var disableSubmit = task.regCheckinRequireGeo && !hasFreshLoc;
         checkinHtml = '<div class="reg-checkin-box">' +
           geoPart +
-          '<button type="button" id="btn-reg-checkin-' + id + '" class="btn-success" style="margin-top:0.25rem;" onclick="submitRegistrationCheckin(' + DE06.arg(task.id) + ')"' + (disableSubmit ? ' disabled' : '') + '>' +
-            Icons.check + ' <span>เช็คอินเข้าร่วมงาน</span>' +
+          '<button type="button" id="btn-reg-checkin-' + id + '" class="ui-btn ui-btn-success ui-btn-block" style="margin-top:0.25rem;" onclick="submitRegistrationCheckin(' + DE06.arg(task.id) + ')"' + (disableSubmit ? ' disabled' : '') + '>' +
+            Icons.check + '<span>เช็คอินเข้าร่วมงาน</span>' +
           '</button>' +
           '<div id="reg-checkin-msg-' + id + '" class="checkin-feedback" aria-live="polite"></div>' +
         '</div>';
@@ -3259,7 +3302,7 @@ async function submitRegistration(actId) {
   try {
     var task = (allTasks || []).find(function(t) { return t.id === actId; });
     if (!task) return;
-    if (btn) { btn.disabled = true; btn.innerHTML = Icons.refresh + ' <span>กำลังลงทะเบียน...</span>'; }
+    if (btn) setButtonLoading(btn, true, 'กำลังลงทะเบียน...');
     if (msgEl) msgEl.innerHTML = '';
 
     var timeOk = await ensureServerTimeForTask(task);
@@ -3354,7 +3397,7 @@ async function submitRegistration(actId) {
     var errEl = document.getElementById('reg-msg-' + actId);
     if (errEl) errEl.innerHTML = '<div class="checkin-status error">ลงทะเบียนไม่สำเร็จ กรุณาลองใหม่</div>';
     btn = document.getElementById('btn-reg-submit-' + actId);
-    if (btn) { btn.disabled = false; btn.innerHTML = Icons.ticket + ' <span>ลงทะเบียนรับหมายเลข</span>'; }
+    if (btn) setButtonLoading(btn, false, undefined, Icons.ticket + '<span>ลงทะเบียนรับหมายเลข</span>');
   } finally {
     DE06.unlock(lockKey);
   }
@@ -3379,7 +3422,7 @@ async function submitRegistrationCheckin(actId) {
     var task = (allTasks || []).find(function(t) { return t.id === actId; });
     if (!task) return;
     st.submitting = true;
-    if (btn) { btn.disabled = true; btn.innerHTML = Icons.refresh + ' <span>กำลังเช็คอิน...</span>'; }
+    if (btn) setButtonLoading(btn, true, 'กำลังเช็คอิน...');
     if (msgEl) msgEl.innerHTML = '';
 
     var timeOk = await ensureServerTimeForTask(task);
@@ -3453,7 +3496,7 @@ async function submitRegistrationCheckin(actId) {
     var errEl = document.getElementById('reg-checkin-msg-' + actId);
     if (errEl) errEl.innerHTML = '<div class="checkin-status error">เช็คอินไม่สำเร็จ กรุณาลองใหม่</div>';
     btn = document.getElementById('btn-reg-checkin-' + actId);
-    if (btn) btn.innerHTML = Icons.check + ' <span>เช็คอินเข้าร่วมงาน</span>';
+    if (btn) setButtonLoading(btn, false, undefined, Icons.check + '<span>เช็คอินเข้าร่วมงาน</span>');
     updateRegCheckinSubmitState(actId);
   } finally {
     st.submitting = false;
@@ -3486,7 +3529,7 @@ async function shareCurrentActivityLink(btn) {
   if (!url) return;
   var task = (allTasks || []).find(function(t) { return t.id === actId; });
   var title = (task && stripEmojis(task.title || '').trim()) || 'DIGITAL ENTREPRENEUR';
-  var defaultHtml = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg><span>แชร์ลิงก์</span>';
+  var defaultHtml = Icons.share + '<span>แชร์ลิงก์</span>';
 
   if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
     try {

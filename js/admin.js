@@ -46,6 +46,67 @@
     pending: { xs: 0, s: 0, m: 0, l: 0, xl: 0, xxl: 0, other: 0, totalShirts: 0, totalIncome: 0, orders: 0, customMap: {} }
   };
 
+  // =============================================
+  //  Unified UI Control Helpers (matching css/shared.css)
+  // =============================================
+  function uiIcon(key, cls = 'ui-icon ui-icon-sm') {
+    const paths = {
+      plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+      minus: '<line x1="5" y1="12" x2="19" y2="12"/>',
+      x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+      trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+      refresh: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
+      download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+      upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+      eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+      mapPin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+      crosshair: '<circle cx="12" cy="12" r="10"/><line x1="22" y1="12" x2="18" y2="12"/><line x1="6" y1="12" x2="2" y2="12"/><line x1="12" y1="6" x2="12" y2="2"/><line x1="12" y1="22" x2="12" y2="18"/>',
+      check: '<polyline points="20 6 9 17 4 12"/>',
+      save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
+      chevronDown: '<polyline points="6 9 12 15 18 9"/>',
+      menu: '<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>',
+      externalLink: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+      shuffle: '<polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/>',
+      undo: '<polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>',
+      alertCircle: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>'
+    };
+    return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${paths[key] || ''}</svg>`;
+  }
+
+  function renderUiSwitch({ id, checked, onChange, label, success }) {
+    const idAttr = id ? ` id="${escapeHtml(id)}"` : '';
+    const cls = 'ui-switch' + (success ? ' ui-switch-success' : '');
+    const labelHtml = label ? `<span class="ui-switch-label">${escapeHtml(label)}</span>` : '';
+    return `<label class="${cls}"><input type="checkbox"${idAttr}${checked ? ' checked' : ''} onchange="${onChange}"><span class="ui-switch-track"></span>${labelHtml}</label>`;
+  }
+
+  function renderUiStepper({ id, ariaLabel, value, min, max, step, placeholder, onInput }) {
+    const idAttr = id ? ` id="${escapeHtml(id)}"` : '';
+    const ariaAttr = ariaLabel ? ` aria-label="${escapeHtml(ariaLabel)}"` : '';
+    const minAttr = min !== undefined && min !== '' ? ` min="${escapeHtml(String(min))}"` : '';
+    const maxAttr = max !== undefined && max !== '' ? ` max="${escapeHtml(String(max))}"` : '';
+    const stepVal = step !== undefined && step !== '' ? Number(step) : 1;
+    const phAttr = placeholder ? ` placeholder="${escapeHtml(placeholder)}"` : '';
+    return `<div class="ui-stepper ui-stepper-block field-stepper-wrap">`
+      + `<button type="button" class="ui-stepper-btn" aria-label="ลด${ariaLabel ? ' ' + escapeHtml(ariaLabel) : ''}" onclick="stepAdminNumber(this, -${stepVal})">${uiIcon('minus', 'ui-icon ui-icon-sm')}</button>`
+      + `<input type="number" class="ui-stepper-val"${idAttr}${ariaAttr}${minAttr}${maxAttr} step="${stepVal}"${phAttr} value="${escapeHtml(String(value ?? ''))}" oninput="${onInput}">`
+      + `<button type="button" class="ui-stepper-btn" aria-label="เพิ่ม${ariaLabel ? ' ' + escapeHtml(ariaLabel) : ''}" onclick="stepAdminNumber(this, ${stepVal})">${uiIcon('plus', 'ui-icon ui-icon-sm')}</button>`
+      + `</div>`;
+  }
+
+  function stepAdminNumber(btn, delta) {
+    const input = btn && btn.parentElement && btn.parentElement.querySelector('input.ui-stepper-val');
+    if (!input || input.disabled) return;
+    const min = input.min !== '' ? Number(input.min) : -Infinity;
+    const max = input.max !== '' ? Number(input.max) : Infinity;
+    const current = input.value === '' ? (Number.isFinite(min) ? min : 0) : Number(input.value);
+    const base = Number.isFinite(current) ? current : 0;
+    const next = Math.min(max, Math.max(min, Math.round((base + delta) * 1000) / 1000));
+    input.value = String(next);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
   function applyRolePermissionsToUI() {
     const adminTabBtn = document.getElementById('nav-tab-admins');
     const logsTabBtn = document.getElementById('nav-tab-logs');
@@ -198,6 +259,8 @@
   async function attemptLogin() {
     if (!DE06.lock('admin:login')) return;
     const msgEl = document.getElementById('loginMsg');
+    const loginBtn = document.getElementById('btnAdminLogin');
+    if (loginBtn) { loginBtn.disabled = true; loginBtn.classList.add('is-loading'); }
     msgEl.innerHTML = '<div class="msg-box msg-loading">กำลังตรวจสอบสิทธิ์...</div>';
 
     try {
@@ -245,7 +308,10 @@
       } else {
         msgEl.textContent = 'เกิดข้อผิดพลาดในการเชื่อมต่อ: ' + rawMsg;
       }
-    } finally { DE06.unlock('admin:login'); }
+    } finally {
+      if (loginBtn) { loginBtn.disabled = false; loginBtn.classList.remove('is-loading'); }
+      DE06.unlock('admin:login');
+    }
   }
 
   function logoutAdmin() {
@@ -372,13 +438,19 @@
   async function refreshData() {
     if (!isAdminAuthenticated) return;
     if (hasUnsavedActivityChanges && !confirm('มีข้อมูลที่ยังไม่บันทึก ต้องการโหลดใหม่หรือไม่?')) return;
-    DE06.invalidate('admin:');
-    cachedStudentsRoster = null; cachedStudentsRosterAt = 0;
-    await loadInitialData();
-    const active = document.querySelector('.tab-pane.active')?.id;
-    if (active === 'tab-responses') await loadResponsesData();
-    else if (active === 'tab-announcement') await loadPushSubscriberCount();
-    else if (active === 'tab-logs') await Promise.all([loadAdminAuditLogs(), loadAdminLogs()]);
+    const utilBtn = document.querySelector('#headerUtilityMenuWrap .am-btn');
+    if (utilBtn) utilBtn.classList.add('is-loading');
+    try {
+      DE06.invalidate('admin:');
+      cachedStudentsRoster = null; cachedStudentsRosterAt = 0;
+      await loadInitialData();
+      const active = document.querySelector('.tab-pane.active')?.id;
+      if (active === 'tab-responses') await loadResponsesData();
+      else if (active === 'tab-announcement') await loadPushSubscriberCount();
+      else if (active === 'tab-logs') await Promise.all([loadAdminAuditLogs(), loadAdminLogs()]);
+    } finally {
+      if (utilBtn) utilBtn.classList.remove('is-loading');
+    }
   }
 
   // =============================================
@@ -518,7 +590,7 @@
             ${cleanIcon ? `<span style="font-size: 1.125rem;">${escapeHtml(cleanIcon)}</span>` : ''}
             <span>กิจกรรมที่ ${index + 1}: ${escapeHtml(act.title || 'ไม่มีชื่อ')}</span>
             <span class="task-type-badge">${typeLabels[currentType] || currentType}</span>
-            <span class="task-type-badge" style="background:${!isHidden ? '#ecfdf5' : '#f1f5f9'}; color:${!isHidden ? '#065f46' : '#526173'}; border:1px solid ${!isHidden ? '#a7f3d0' : '#cbd5e1'};">
+            <span class="admin-badge ${!isHidden ? 'is-green' : 'is-neutral'}">
               ${!isHidden ? 'เปิดดำเนินการ' : 'ซ่อนอยู่'}
             </span>
           </div>
@@ -539,18 +611,20 @@
         </div>
 
         <details class="activity-editor" ${existing?.querySelector('.activity-editor')?.open || editingActivityId === act.id ? 'open' : ''} ontoggle="if(this.open) editingActivityId=appActivities[${index}].id">
-        <summary>แก้ไขรายละเอียด</summary>
+        <summary class="ui-disclosure-btn"><span>แก้ไขรายละเอียด</span>${uiIcon('chevronDown', 'ui-icon ui-icon-sm ui-chevron')}</summary>
         <div class="activity-editor-body">
         <div class="activity-status-banner${!isHidden ? ' is-active' : ''}">
           <div>
-            <span style="font-weight:600; font-size:0.875rem; color:${!isHidden ? '#065f46' : '#526173'};">
+            <span style="font-weight:600; font-size:0.875rem; color:${!isHidden ? 'var(--ui-text-success)' : 'var(--ui-text-secondary)'};">
               สถานะ: ${!isHidden ? 'แสดงที่หน้าหลัก' : 'ซ่อนจากหน้าหลัก'}
             </span>
           </div>
-          <label class="form-check-row" style="font-weight:600; font-size:0.8125rem; color:${!isHidden ? '#065f46' : '#526173'};">
-            <input type="checkbox" ${!isHidden ? 'checked' : ''} onchange="toggleActivityActive(${index}, this.checked)" style="accent-color:#047857;">
-            <span>${!isHidden ? 'เปิดให้เข้าร่วม' : 'ซ่อนอยู่'}</span>
-          </label>
+          ${renderUiSwitch({
+            checked: !isHidden,
+            onChange: `toggleActivityActive(${index}, this.checked)`,
+            label: !isHidden ? 'เปิดให้เข้าร่วม' : 'ซ่อนอยู่',
+            success: true
+          })}
         </div>
 
         <div class="field-row">
@@ -565,17 +639,18 @@
 
         <!-- Direct Image Upload for Activity Banner -->
         <label>รูปภาพกิจกรรม</label>
-        <div style="display:flex; gap:0.75rem; align-items:center; margin-bottom:0.875rem; background:#f8fafc; padding:0.625rem 0.875rem; border-radius:0.75rem; border:0.09375rem dashed #cbd5e1; flex-wrap:wrap;">
+        <div class="admin-upload-row">
           <label class="upload-btn-label">
+            ${uiIcon('upload')}
             <span>อัปโหลดรูปภาพ</span>
             <input type="file" accept="image/*" style="display:none;" onchange="handleActivityImageUpload(${index}, this)">
           </label>
           ${act.imageUrl ? `
-            <div style="display:flex; align-items:center; gap:0.5rem;">
-              <img src="${DE06.image(act.imageUrl)}" class="img-preview-thumb" loading="lazy" style="width:3rem; height:3rem;" onclick="openImageModal(${DE06.arg(act.imageUrl)}, ${DE06.arg(act.title)})" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
-              <button type="button" class="btn-danger btn-sm" onclick="removeActivityImage(${index})" style="padding:0.25rem 0.5rem; font-size:0.6875rem;">ลบรูป</button>
+            <div class="admin-thumb-group">
+              <img src="${DE06.image(act.imageUrl)}" class="img-preview-thumb" loading="lazy" onclick="openImageModal(${DE06.arg(act.imageUrl)}, ${DE06.arg(act.title)})" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
+              <button type="button" class="ui-icon-btn ui-icon-btn-danger-soft" onclick="removeActivityImage(${index})" aria-label="ลบรูปภาพกิจกรรม" title="ลบรูป">${uiIcon('trash')}</button>
             </div>
-          ` : '<span style="font-size:0.75rem; color:#94a3b8;">ไม่มีรูปภาพ</span>'}
+          ` : '<span class="admin-muted-text">ไม่มีรูปภาพ</span>'}
         </div>
 
         <div class="field-row">
@@ -640,16 +715,24 @@
     const accuracyHtml = includeAccuracy
       ? `<div>
            <label for="checkin-accuracy-${index}">ความแม่นยำสูงสุด ม.</label>
-           <input type="number" min="10" max="500" step="1" id="checkin-accuracy-${index}" aria-label="ความแม่นยำสูงสุด ม." value="${escapeHtml(String(act.checkinMaxAccuracy ?? 100))}" oninput="appActivities[${index}].checkinMaxAccuracy=this.value">
+           ${renderUiStepper({
+             id: 'checkin-accuracy-' + index,
+             ariaLabel: 'ความแม่นยำสูงสุด ม.',
+             value: act.checkinMaxAccuracy ?? 100,
+             min: 10,
+             max: 500,
+             step: 10,
+             onInput: `appActivities[${index}].checkinMaxAccuracy=this.value`
+           })}
          </div>`
       : '';
     return `
-      <label for="checkin-parse-input-${index}" style="color: var(--main-blue); font-size:0.875rem;">วางลิงก์ Google Maps หรือพิกัด</label>
+      <label for="checkin-parse-input-${index}" style="color: var(--ui-text-accent); font-size:0.875rem;">วางลิงก์ Google Maps หรือพิกัด</label>
       <div class="checkin-toolbar-row">
         <input type="text" id="checkin-parse-input-${index}" aria-label="วางลิงก์ Google Maps หรือพิกัด" placeholder="13.7563, 100.5018 หรือลิงก์ Google Maps" oninput="parseCheckinLocationInput(${index}, this.value, false)" onchange="parseCheckinLocationInput(${index}, this.value, true)">
-        <button type="button" class="btn-secondary btn-sm" onclick="parseCheckinLocationInput(${index}, document.getElementById('checkin-parse-input-${index}').value, true)">ดึงพิกัด</button>
-        <button type="button" class="btn-secondary btn-sm" onclick="useCurrentLocationForCheckin(${index})">ใช้ตำแหน่งปัจจุบัน</button>
-        <a id="checkin-map-link-${index}" class="btn-secondary btn-sm checkin-map-link" href="${escapeHtml(mapHref)}" target="_blank" rel="noopener noreferrer" style="${coords ? '' : 'display:none;'}">เปิดดูตำแหน่งบนแผนที่</a>
+        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="parseCheckinLocationInput(${index}, document.getElementById('checkin-parse-input-${index}').value, true)">${uiIcon('mapPin')}<span>ดึงพิกัด</span></button>
+        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="useCurrentLocationForCheckin(${index})">${uiIcon('crosshair')}<span>ใช้ตำแหน่งปัจจุบัน</span></button>
+        <a id="checkin-map-link-${index}" class="ui-btn ui-btn-secondary ui-btn-sm checkin-map-link" href="${escapeHtml(mapHref)}" target="_blank" rel="noopener noreferrer" style="${coords ? '' : 'display:none;'}">${uiIcon('externalLink')}<span>ดูแผนที่</span></a>
       </div>
       <p id="checkin-geo-msg-${index}" class="checkin-geo-status" aria-live="polite"></p>
 
@@ -670,7 +753,15 @@
       <div class="field-row">
         <div>
           <label for="checkin-radius-${index}">รัศมี ม.</label>
-          <input type="number" min="20" max="1000" step="1" id="checkin-radius-${index}" aria-label="รัศมี ม." value="${escapeHtml(String(act.checkinRadius ?? 100))}" oninput="appActivities[${index}].checkinRadius=this.value">
+          ${renderUiStepper({
+            id: 'checkin-radius-' + index,
+            ariaLabel: 'รัศมี ม.',
+            value: act.checkinRadius ?? 100,
+            min: 20,
+            max: 1000,
+            step: 10,
+            onInput: `appActivities[${index}].checkinRadius=this.value`
+          })}
         </div>
         ${accuracyHtml}
       </div>
@@ -719,10 +810,14 @@
               <input type="datetime-local" id="reg-checkin-end-${index}" aria-label="เวลาปิดรับเช็คอิน" value="${escapeHtml(act.regCheckinEnd || '')}" oninput="appActivities[${index}].regCheckinEnd=this.value; markActivityChanges()">
             </div>
           </div>
-          <label class="form-check-row" style="margin-top:0.625rem;">
-            <input type="checkbox" id="reg-checkin-geo-${index}" ${act.regCheckinRequireGeo ? 'checked' : ''} onchange="appActivities[${index}].regCheckinRequireGeo=this.checked; markActivityChanges(); document.getElementById('type-config-${index}').innerHTML=renderTypeSpecificControls(appActivities[${index}], ${index})">
-            <span>จำกัดพิกัดสถานที่เมื่อเช็คอิน</span>
-          </label>
+          <div style="margin-top:0.625rem;">
+            ${renderUiSwitch({
+              id: 'reg-checkin-geo-' + index,
+              checked: !!act.regCheckinRequireGeo,
+              onChange: `appActivities[${index}].regCheckinRequireGeo=this.checked; markActivityChanges(); document.getElementById('type-config-${index}').innerHTML=renderTypeSpecificControls(appActivities[${index}], ${index})`,
+              label: 'จำกัดพิกัดสถานที่เมื่อเช็คอิน'
+            })}
+          </div>
           ${act.regCheckinRequireGeo ? renderCheckinGeoControls(act, index, false) : ''}
         `
         : '';
@@ -755,11 +850,27 @@
           <div class="field-row">
             <div>
               <label for="reg-start-num-${index}">เลขเริ่มต้น</label>
-              <input type="number" min="0" max="999999" step="1" id="reg-start-num-${index}" aria-label="เลขเริ่มต้น" value="${escapeHtml(String(act.regStartNum ?? 1))}" oninput="updateRegField(${index}, 'regStartNum', this.value)">
+              ${renderUiStepper({
+                id: 'reg-start-num-' + index,
+                ariaLabel: 'เลขเริ่มต้น',
+                value: act.regStartNum ?? 1,
+                min: 0,
+                max: 999999,
+                step: 1,
+                onInput: `updateRegField(${index}, 'regStartNum', this.value)`
+              })}
             </div>
             <div>
               <label for="reg-end-num-${index}">เลขสิ้นสุด</label>
-              <input type="number" min="0" max="999999" step="1" id="reg-end-num-${index}" aria-label="เลขสิ้นสุด" value="${escapeHtml(String(act.regEndNum ?? 100))}" oninput="updateRegField(${index}, 'regEndNum', this.value)">
+              ${renderUiStepper({
+                id: 'reg-end-num-' + index,
+                ariaLabel: 'เลขสิ้นสุด',
+                value: act.regEndNum ?? 100,
+                min: 0,
+                max: 999999,
+                step: 1,
+                onInput: `updateRegField(${index}, 'regEndNum', this.value)`
+              })}
             </div>
           </div>
 
@@ -777,18 +888,22 @@
           </div>
 
           <div class="reg-section-block">
-            <label class="form-check-row">
-              <input type="checkbox" id="reg-group-enabled-${index}" ${act.regGroupEnabled ? 'checked' : ''} onchange="toggleRegGroupEnabled(${index}, this.checked)">
-              <span>เปิดระบบจับกลุ่ม</span>
-            </label>
+            ${renderUiSwitch({
+              id: 'reg-group-enabled-' + index,
+              checked: !!act.regGroupEnabled,
+              onChange: `toggleRegGroupEnabled(${index}, this.checked)`,
+              label: 'เปิดระบบจับกลุ่ม'
+            })}
             ${act.regGroupEnabled ? renderRegGroupsEditor(act, index) : ''}
           </div>
 
           <div class="reg-section-block">
-            <label class="form-check-row">
-              <input type="checkbox" id="reg-checkin-enabled-${index}" ${act.regCheckinEnabled ? 'checked' : ''} onchange="appActivities[${index}].regCheckinEnabled=this.checked; markActivityChanges(); document.getElementById('type-config-${index}').innerHTML=renderTypeSpecificControls(appActivities[${index}], ${index})">
-              <span>เปิดระบบเช็คอินสำหรับผู้ลงทะเบียนแล้ว</span>
-            </label>
+            ${renderUiSwitch({
+              id: 'reg-checkin-enabled-' + index,
+              checked: !!act.regCheckinEnabled,
+              onChange: `appActivities[${index}].regCheckinEnabled=this.checked; markActivityChanges(); document.getElementById('type-config-${index}').innerHTML=renderTypeSpecificControls(appActivities[${index}], ${index})`,
+              label: 'เปิดระบบเช็คอินสำหรับผู้ลงทะเบียนแล้ว'
+            })}
             ${checkinFieldsHtml}
           </div>
         </div>
@@ -801,9 +916,10 @@
       return `<div class="type-options-box"><div class="field-row">${number('price', 'ราคา บาท')}${number('salePrice', 'ราคาลด บาท', '')}</div>
         <div class="field-row">${options('designs', 'แบบสินค้า')}${options('colors', 'สี')}</div>
         <div class="field-row">${options('sizes', 'ไซส์')}${number('customSizePrice', 'ราคาเพิ่มสำหรับไซส์พิเศษ บาท')}</div>
-        <label><input type="checkbox" style="width:auto" ${act.hasCustomSize ? 'checked' : ''} onchange="appActivities[${index}].hasCustomSize=this.checked"> เปิดรับไซส์พิเศษ</label>
+        <div style="margin-bottom:0.75rem;">${renderUiSwitch({ checked: !!act.hasCustomSize, onChange: `appActivities[${index}].hasCustomSize=this.checked`, label: 'เปิดรับไซส์พิเศษ' })}</div>
         <label>รายละเอียดสินค้า</label><textarea oninput="appActivities[${index}].productDetails=this.value">${escapeHtml(act.productDetails || '')}</textarea>
-        <label>จำนวนสูงสุดต่อรายการ</label><input aria-label="จำนวนสูงสุดต่อรายการ" type="number" min="1" max="999" step="1" value="${escapeHtml(String(act.maxQuantity || 99))}" oninput="appActivities[${index}].maxQuantity=this.value">
+        <label>จำนวนสูงสุดต่อรายการ</label>
+        ${renderUiStepper({ ariaLabel: 'จำนวนสูงสุดต่อรายการ', value: act.maxQuantity || 99, min: 1, max: 999, step: 1, onInput: `appActivities[${index}].maxQuantity=this.value` })}
         </div>`;
     }
 
@@ -818,7 +934,7 @@
 
       return `
         <div class="type-options-box">
-          <label style="color: var(--main-blue); font-size:0.875rem; margin-bottom:0.625rem;">
+          <label style="color: var(--ui-text-accent); font-size:0.875rem; margin-bottom:0.625rem;">
              ตัวเลือกโหวต
           </label>
           <div id="poll-options-list-${index}">
@@ -827,39 +943,34 @@
               return `
                 <div class="poll-opt-row">
                   <div class="poll-opt-main-row">
-                    <span style="font-weight:600; color:#64748b; width:1.375rem;">${optIdx + 1}.</span>
+                    <span style="font-weight:600; color:var(--ui-text-secondary); width:1.375rem;">${optIdx + 1}.</span>
                     <input type="text" value="${escapeHtml(opt)}" oninput="appActivities[${index}].pollOptions[${optIdx}]=this.value" placeholder="ข้อความตัวเลือกที่ ${optIdx + 1}">
-                    <button type="button" class="btn-danger btn-sm" onclick="removePollOption(${index}, ${optIdx})" aria-label="ลบตัวเลือกที่ ${optIdx + 1}" style="padding:0.5rem 0.625rem;">ลบ</button>
+                    <button type="button" class="ui-icon-btn ui-icon-btn-danger" onclick="removePollOption(${index}, ${optIdx})" aria-label="ลบตัวเลือกที่ ${optIdx + 1}" title="ลบ">${uiIcon('trash')}</button>
                   </div>
                   <div class="poll-opt-upload-row">
-                    <label class="upload-btn-label" style="font-size:0.6875rem; padding:0.3125rem 0.625rem;">
-                      <span>อัปโหลดรูปตัวเลือกนี้</span>
+                    <label class="upload-btn-label">
+                      ${uiIcon('upload')}
+                      <span>อัปโหลดรูป</span>
                       <input type="file" accept="image/*" style="display:none;" onchange="handlePollOptionImageUpload(${index}, ${optIdx}, this)">
                     </label>
                     ${optImg ? `
-                      <div style="display:inline-flex; align-items:center; gap:0.375rem;">
-                        <img src="${DE06.image(optImg)}" class="img-preview-thumb" loading="lazy" style="width:2.125rem; height:2.125rem;" onclick="openImageModal(${DE06.arg(optImg)}, 'รูปตัวเลือกที่ ${optIdx+1}')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
-                        <button type="button" class="btn-danger btn-sm" onclick="removePollOptionImage(${index}, ${optIdx})" style="padding:0.1875rem 0.375rem; font-size:0.625rem;">ลบรูป</button>
+                      <div class="admin-thumb-group">
+                        <img src="${DE06.image(optImg)}" class="img-preview-thumb" loading="lazy" onclick="openImageModal(${DE06.arg(optImg)}, 'รูปตัวเลือกที่ ${optIdx+1}')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
+                        <button type="button" class="ui-icon-btn ui-icon-btn-danger-soft" onclick="removePollOptionImage(${index}, ${optIdx})" aria-label="ลบรูปตัวเลือกที่ ${optIdx + 1}" title="ลบรูป">${uiIcon('trash')}</button>
                       </div>
-                    ` : '<span style="font-size:0.6875rem; color:#94a3b8;">ยังไม่มีรูป</span>'}
+                    ` : '<span class="admin-muted-text">ยังไม่มีรูป</span>'}
                   </div>
                 </div>
               `;
             }).join('')}
           </div>
-          <button type="button" class="btn-secondary btn-sm" onclick="addPollOption(${index})" style="margin-top:0.375rem;">
-            + เพิ่มตัวเลือกโหวต
+          <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="addPollOption(${index})" style="margin-top:0.375rem;">
+            ${uiIcon('plus')}<span>เพิ่มตัวเลือกโหวต</span>
           </button>
 
-          <div style="display:flex; gap:1.25rem; margin-top:0.875rem; flex-wrap:wrap;">
-            <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
-              <input type="checkbox" ${act.allowChangeVote !== false ? 'checked' : ''} onchange="appActivities[${index}].allowChangeVote=this.checked" style="width:auto; margin:0;">
-              เปลี่ยนผลโหวตได้
-            </label>
-            <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
-              <input type="checkbox" ${act.showResults !== false ? 'checked' : ''} onchange="appActivities[${index}].showResults=this.checked" style="width:auto; margin:0;">
-              แสดงผลโหวตทันที
-            </label>
+          <div class="admin-toggle-group">
+            ${renderUiSwitch({ checked: act.allowChangeVote !== false, onChange: `appActivities[${index}].allowChangeVote=this.checked`, label: 'เปลี่ยนผลโหวตได้' })}
+            ${renderUiSwitch({ checked: act.showResults !== false, onChange: `appActivities[${index}].showResults=this.checked`, label: 'แสดงผลโหวตทันที' })}
           </div>
         </div>
       `;
@@ -869,17 +980,11 @@
     if (type === 'comment') {
       return `
         <div class="type-options-box">
-          <label style="color: var(--main-blue); font-size:0.875rem;">กติกาการแสดงความคิดเห็น</label>
+          <label style="color: var(--ui-text-accent); font-size:0.875rem;">กติกาการแสดงความคิดเห็น</label>
           <textarea oninput="appActivities[${index}].commentGuidelines=this.value" placeholder="กติกาหรือคำชี้แจง">${escapeHtml(act.commentGuidelines || '')}</textarea>
-          <div style="display:flex; gap:1.25rem; margin-top:0.375rem; flex-wrap:wrap;">
-            <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
-              <input type="checkbox" ${act.allowDeleteOwn !== false ? 'checked' : ''} onchange="appActivities[${index}].allowDeleteOwn=this.checked" style="width:auto; margin:0;">
-              ลบความคิดเห็นของตัวเองได้
-            </label>
-            <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
-              <input type="checkbox" ${act.allowImageInComment !== false ? 'checked' : ''} onchange="appActivities[${index}].allowImageInComment=this.checked" style="width:auto; margin:0;">
-              แนบรูปภาพในความคิดเห็นได้
-            </label>
+          <div class="admin-toggle-group">
+            ${renderUiSwitch({ checked: act.allowDeleteOwn !== false, onChange: `appActivities[${index}].allowDeleteOwn=this.checked`, label: 'ลบความคิดเห็นของตัวเองได้' })}
+            ${renderUiSwitch({ checked: act.allowImageInComment !== false, onChange: `appActivities[${index}].allowImageInComment=this.checked`, label: 'แนบรูปภาพในความคิดเห็นได้' })}
           </div>
         </div>
       `;
@@ -889,7 +994,7 @@
     if (type === 'announcement') {
       return `
         <div class="type-options-box">
-          <label style="color: var(--main-blue); font-size:0.875rem;">รายละเอียดประกาศ</label>
+          <label style="color: var(--ui-text-accent); font-size:0.875rem;">รายละเอียดประกาศ</label>
           <textarea oninput="appActivities[${index}].taskDetails=this.value" placeholder="รายละเอียดหรือกำหนดการ">${escapeHtml(act.taskDetails || '')}</textarea>
 
           <div class="field-row" style="margin-top:0.625rem;">
@@ -934,20 +1039,28 @@
             <div class="field-row">
               <div>
                 <label>จำนวนครั้งที่ตอบได้ต่อคน</label>
-                <input type="number" min="0" step="1" aria-label="จำนวนครั้งที่ตอบได้ต่อคน" value="${escapeHtml(String(maxResp))}" placeholder="0 คือไม่จำกัด" oninput="updateFormSetting(${index}, 'formMaxResponsesPerStudent', this.value)" style="margin-bottom:0.375rem;">
+                ${renderUiStepper({
+                  ariaLabel: 'จำนวนครั้งที่ตอบได้ต่อคน',
+                  value: maxResp,
+                  min: 0,
+                  step: 1,
+                  placeholder: '0 คือไม่จำกัด',
+                  onInput: `updateFormSetting(${index}, 'formMaxResponsesPerStudent', this.value)`
+                })}
               </div>
               <div>
                 <label>ข้อความยืนยันหลังส่ง</label>
                 <input type="text" aria-label="ข้อความยืนยันหลังส่ง" value="${escapeHtml(act.formConfirmationMsg || '')}" placeholder="บันทึกคำตอบเรียบร้อยแล้ว" oninput="updateFormSetting(${index}, 'formConfirmationMsg', this.value)" style="margin-bottom:0.375rem;">
               </div>
             </div>
-            <label style="display:inline-flex; align-items:center; gap:0.5rem; margin:0.25rem 0 0 0; cursor:pointer;">
-              <input type="checkbox" ${act.formAllowEditResponse ? 'checked' : ''} onchange="updateFormSetting(${index}, 'formAllowEditResponse', this.checked)" style="width:auto; margin:0;">
-              แก้ไขคำตอบเดิมได้
-            </label>
+            ${renderUiSwitch({
+              checked: !!act.formAllowEditResponse,
+              onChange: `updateFormSetting(${index}, 'formAllowEditResponse', this.checked)`,
+              label: 'แก้ไขคำตอบเดิมได้'
+            })}
           </div>
 
-          <label style="color: var(--main-blue); font-size:0.875rem; font-weight:600; margin-bottom:0.625rem;">ข้อคำถามและส่วนแบ่งหน้า</label>
+          <label style="color: var(--ui-text-accent); font-size:0.875rem; font-weight:600; margin-bottom:0.625rem;">ข้อคำถามและส่วนแบ่งหน้า</label>
           <div id="form-questions-list-${index}">
             ${act.formQuestions.map((q, qIdx) => {
               const qType = q.type || 'text';
@@ -1004,21 +1117,22 @@
                   <input type="text" value="${escapeHtml(q.description || '')}" oninput="updateFormQuestionField(${index}, ${qIdx}, 'description', this.value)" placeholder="คำอธิบายเพิ่มเติม" style="margin-bottom:0.5rem;">
 
                   ${!isSection ? `
-                    <div style="display:flex; align-items:center; gap:0.625rem; flex-wrap:wrap; margin-bottom:0.5rem;">
-                      <label class="upload-btn-label" style="font-size:0.75rem; padding:0.375rem 0.625rem;">
-                        <span>แนบรูปประกอบคำถาม</span>
+                    <div class="admin-thumb-group" style="flex-wrap:wrap; margin-bottom:0.625rem;">
+                      <label class="upload-btn-label">
+                        ${uiIcon('upload')}
+                        <span>แนบรูปประกอบ</span>
                         <input type="file" accept="image/*" style="display:none;" onchange="handleFormQuestionImageUpload(${index}, ${qIdx}, this)">
                       </label>
                       ${q.imageUrl ? `
-                        <img src="${DE06.image(q.imageUrl)}" class="img-preview-thumb" loading="lazy" style="width:2.5rem; height:2.5rem;" onclick="openImageModal(${DE06.arg(q.imageUrl)}, ${DE06.arg(q.label || 'รูปประกอบคำถาม')})" alt="รูปประกอบคำถาม" role="button" tabindex="0">
-                        <button type="button" class="btn-danger btn-sm" onclick="removeFormQuestionImage(${index}, ${qIdx})">ลบรูป</button>
+                        <img src="${DE06.image(q.imageUrl)}" class="img-preview-thumb" loading="lazy" onclick="openImageModal(${DE06.arg(q.imageUrl)}, ${DE06.arg(q.label || 'รูปประกอบคำถาม')})" alt="รูปประกอบคำถาม" role="button" tabindex="0">
+                        <button type="button" class="ui-icon-btn ui-icon-btn-danger-soft" onclick="removeFormQuestionImage(${index}, ${qIdx})" aria-label="ลบรูปประกอบคำถาม" title="ลบรูป">${uiIcon('trash')}</button>
                       ` : ''}
                     </div>
                   ` : ''}
 
                   ${hasOptions ? `
-                    <div style="background:#f8fafc; border:1px solid #dce2e8; border-radius:0.5rem; padding:0.625rem; margin-bottom:0.5rem;">
-                      <label style="color:var(--main-blue); font-weight:600;">รายการตัวเลือก</label>
+                    <div class="admin-form-opt-box">
+                      <label style="color:var(--ui-text-accent); font-weight:600;">รายการตัวเลือก</label>
                       ${opts.map((optText, optIdx) => `
                         <div class="form-opt-row">
                           <input type="text" value="${escapeHtml(optText)}" oninput="updateFormOption(${index}, ${qIdx}, ${optIdx}, this.value)" placeholder="ตัวเลือกที่ ${optIdx + 1}">
@@ -1029,17 +1143,16 @@
                               <option value="__submit__" ${branches[String(optIdx)] === '__submit__' ? 'selected' : ''}>ส่งแบบฟอร์มทันที</option>
                             </select>
                           ` : ''}
-                          <button type="button" class="btn-danger btn-sm" onclick="removeFormOption(${index}, ${qIdx}, ${optIdx})">ลบ</button>
+                          <button type="button" class="ui-icon-btn ui-icon-btn-danger" onclick="removeFormOption(${index}, ${qIdx}, ${optIdx})" aria-label="ลบตัวเลือกที่ ${optIdx + 1}" title="ลบ">${uiIcon('trash')}</button>
                         </div>
                       `).join('')}
-                      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-top:0.375rem;">
-                        <button type="button" class="btn-secondary btn-sm" onclick="addFormOption(${index}, ${qIdx})">+ เพิ่มตัวเลือก</button>
-                        ${qType !== 'select' ? `
-                          <label style="display:inline-flex; align-items:center; gap:0.375rem; margin:0; cursor:pointer;">
-                            <input type="checkbox" ${q.allowOther ? 'checked' : ''} onchange="updateFormQuestionField(${index}, ${qIdx}, 'allowOther', this.checked)" style="width:auto; margin:0;">
-                            เพิ่มช่อง อื่นๆ
-                          </label>
-                        ` : ''}
+                      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-top:0.5rem;">
+                        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="addFormOption(${index}, ${qIdx})">${uiIcon('plus')}<span>เพิ่มตัวเลือก</span></button>
+                        ${qType !== 'select' ? renderUiSwitch({
+                          checked: !!q.allowOther,
+                          onChange: `updateFormQuestionField(${index}, ${qIdx}, 'allowOther', this.checked)`,
+                          label: 'เพิ่มช่อง อื่นๆ'
+                        }) : ''}
                       </div>
                     </div>
                   ` : ''}
@@ -1048,11 +1161,25 @@
                     <div class="field-row" style="margin-bottom:0.375rem;">
                       <div>
                         <label>ค่าต่ำสุด</label>
-                        <input type="number" min="0" max="5" value="${escapeHtml(String(q.scaleMin ?? 1))}" oninput="updateFormQuestionField(${index}, ${qIdx}, 'scaleMin', Number(this.value))" style="margin-bottom:0.375rem;">
+                        ${renderUiStepper({
+                          ariaLabel: 'ค่าต่ำสุด',
+                          value: q.scaleMin ?? 1,
+                          min: 0,
+                          max: 5,
+                          step: 1,
+                          onInput: `updateFormQuestionField(${index}, ${qIdx}, 'scaleMin', Number(this.value))`
+                        })}
                       </div>
                       <div>
                         <label>ค่าสูงสุด</label>
-                        <input type="number" min="2" max="10" value="${escapeHtml(String(q.scaleMax ?? 5))}" oninput="updateFormQuestionField(${index}, ${qIdx}, 'scaleMax', Number(this.value))" style="margin-bottom:0.375rem;">
+                        ${renderUiStepper({
+                          ariaLabel: 'ค่าสูงสุด',
+                          value: q.scaleMax ?? 5,
+                          min: 2,
+                          max: 10,
+                          step: 1,
+                          onInput: `updateFormQuestionField(${index}, ${qIdx}, 'scaleMax', Number(this.value))`
+                        })}
                       </div>
                     </div>
                     <div class="field-row" style="margin-bottom:0.375rem;">
@@ -1069,9 +1196,11 @@
 
                   ${!isSection ? `
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.25rem;">
-                      <label style="display:inline-flex; align-items:center; gap:0.375rem; margin:0; font-size:0.8125rem; cursor:pointer;">
-                        <input type="checkbox" ${q.required !== false ? 'checked' : ''} onchange="updateFormQuestionField(${index}, ${qIdx}, 'required', this.checked)" style="width:auto; margin:0;"> บังคับตอบ
-                      </label>
+                      ${renderUiSwitch({
+                        checked: q.required !== false,
+                        onChange: `updateFormQuestionField(${index}, ${qIdx}, 'required', this.checked)`,
+                        label: 'บังคับตอบ'
+                      })}
                     </div>
                   ` : ''}
                 </div>
@@ -1079,8 +1208,8 @@
             }).join('')}
           </div>
           <div class="checkin-action-group" style="margin-top:0.5rem;">
-            <button type="button" class="btn-secondary btn-sm" onclick="addFormQuestion(${index})">+ เพิ่มคำถามใหม่</button>
-            <button type="button" class="btn-secondary btn-sm" onclick="addFormSection(${index})">+ เพิ่มส่วนแบ่งหน้า</button>
+            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="addFormQuestion(${index})">+ เพิ่มคำถามใหม่</button>
+            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="addFormSection(${index})">${uiIcon('plus')}<span>เพิ่มส่วนแบ่งหน้า</span></button>
           </div>
         </div>
       `;
@@ -1090,12 +1219,15 @@
     if (type === 'link') {
       return `
         <div class="type-options-box">
-          <label style="color: var(--main-blue); font-size:0.875rem;">URL ปลายทาง</label>
+          <label style="color: var(--ui-text-accent); font-size:0.875rem;">URL ปลายทาง</label>
           <input type="text" value="${escapeHtml(act.targetUrl || '')}" oninput="appActivities[${index}].targetUrl=this.value" placeholder="https://...">
-          <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer; margin-top:0.375rem;">
-            <input type="checkbox" ${act.openNewTab !== false ? 'checked' : ''} onchange="appActivities[${index}].openNewTab=this.checked" style="width:auto; margin:0;">
-            เปิดในแท็บใหม่
-          </label>
+          <div style="margin-top:0.25rem;">
+            ${renderUiSwitch({
+              checked: act.openNewTab !== false,
+              onChange: `appActivities[${index}].openNewTab=this.checked`,
+              label: 'เปิดในแท็บใหม่'
+            })}
+          </div>
         </div>
       `;
     }
@@ -1247,7 +1379,7 @@
   }
 
   function renderActionMenu({ id, label, buttonText, align, items }) {
-    const menuIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>';
+    const menuIcon = uiIcon('menu');
     const itemsHtml = (items || []).map(item => {
       if (!item) return '';
       if (item.divider) return '<div class="am-divider" role="separator"></div>';
@@ -1259,9 +1391,10 @@
     }).join('');
     const alignCls = align === 'left' ? ' am-left' : '';
     const trigIdAttr = id ? ` id="${escapeHtml(id)}"` : '';
+    const titleAttr = !buttonText ? ` title="${escapeHtml(label || 'ตัวเลือก')}"` : '';
     return `
       <div class="am-wrap${alignCls}">
-        <button type="button"${trigIdAttr} class="am-btn btn-sm" aria-label="${escapeHtml(label || 'ตัวเลือก')}" aria-haspopup="menu" aria-expanded="false" onclick="toggleActionMenu(this)">
+        <button type="button"${trigIdAttr} class="am-btn${buttonText ? ' btn-sm' : ' ui-icon-btn'}" aria-label="${escapeHtml(label || 'ตัวเลือก')}"${titleAttr} aria-haspopup="menu" aria-expanded="false" onclick="toggleActionMenu(this)">
           ${menuIcon}${buttonText ? `<span>${escapeHtml(buttonText)}</span>` : ''}
         </button>
         <div class="am-menu" role="menu">${itemsHtml}</div>
@@ -1403,7 +1536,7 @@
             ${isTextOnly ? '' : `<span id="reg-group-icon-${index}-${gIdx}" class="reg-group-icon-preview">${DE06.registration.groupIcon({ shape: safeShape, color: safeColor }, 24)}</span>`}
             <input type="text" class="reg-group-name" aria-label="ชื่อกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeName)}" placeholder="${display === 'icon' ? 'ชื่ออ้างอิงหลังบ้าน' : 'ชื่อกลุ่ม'}" oninput="updateRegGroupField(${index}, ${gIdx}, 'name', this.value)">
             ${isTextOnly ? '' : `${shapePicker}<input type="color" class="reg-group-color" aria-label="สีกลุ่มที่ ${gIdx + 1}" value="${escapeHtml(safeColor)}" oninput="updateRegGroupField(${index}, ${gIdx}, 'color', this.value)">`}
-            <button type="button" class="btn-danger btn-sm" onclick="removeRegGroup(${index}, ${gIdx})" ${groups.length <= 1 ? 'disabled' : ''}>ลบ</button>
+            <button type="button" class="ui-icon-btn ui-icon-btn-danger" onclick="removeRegGroup(${index}, ${gIdx})" aria-label="ลบกลุ่มที่ ${gIdx + 1}" title="ลบ" ${groups.length <= 1 ? 'disabled' : ''}>${uiIcon('trash')}</button>
           </div>
           <input type="text" class="reg-group-locked" aria-label="รหัสนักศึกษาที่ล็อกเข้ากลุ่มที่ ${gIdx + 1}" value="${escapeHtml(lockedText)}" placeholder="ล็อกรหัสนักศึกษา คั่นด้วยจุลภาค" oninput="updateRegGroupField(${index}, ${gIdx}, 'lockedIds', this.value)">
         </div>
@@ -1443,7 +1576,7 @@
           </div>
         </div>
         ${rows}
-        <button type="button" class="btn-secondary btn-sm" style="margin-top:0.5rem;" onclick="addRegGroup(${index})">+ เพิ่มกลุ่ม</button>
+        <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" style="margin-top:0.5rem;" onclick="addRegGroup(${index})">${uiIcon('plus')}<span>เพิ่มกลุ่ม</span></button>
       </div>
     `;
   }
@@ -2373,7 +2506,7 @@
               <span class="resp-count-pill">โหวตทั้งหมด ${totalVotes} คน</span>
             </div>
             <div class="export-actions-bar">
-              <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออก CSV</button>
+              <button type="button" class="ui-btn ui-btn-success ui-btn-sm" onclick="exportCurrentResponsesToCSV()">${uiIcon('download')}<span>ส่งออก CSV</span></button>
               ${renderActionMenu({
                 label: 'ตัวเลือกผลโหวต',
                 buttonText: 'ตัวเลือก',
@@ -2386,7 +2519,7 @@
 
           ${participation.summaryHtml}
 
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:0.875rem; padding:1.125rem; margin-bottom:1.25rem;">
+          <div class="admin-poll-results">
 
             ${(activity.pollOptions || []).map((opt, idx) => {
               const count = counts[idx] || 0;
@@ -2394,12 +2527,12 @@
               const optImg = (activity.pollOptionImages && activity.pollOptionImages[idx]) || '';
               return `
                 <div style="margin-bottom:0.875rem;">
-                  <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.875rem; font-weight: 400; margin-bottom:0.25rem;">
+                  <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.875rem; font-weight: 400; margin-bottom:0.25rem; gap:0.5rem;">
                     <span style="display:flex; align-items:center; gap:0.5rem;">
-                      ${optImg ? `<img src="${DE06.image(optImg)}" class="img-preview-thumb" loading="lazy" style="width:1.75rem; height:1.75rem;" onclick="openImageModal(${DE06.arg(optImg)}, ${DE06.arg(opt)})" alt="ภาพประกอบ DE 06" role="button" tabindex="0">` : ''}
+                      ${optImg ? `<img src="${DE06.image(optImg)}" class="img-preview-thumb" loading="lazy" onclick="openImageModal(${DE06.arg(optImg)}, ${DE06.arg(opt)})" alt="ภาพประกอบ DE 06" role="button" tabindex="0">` : ''}
                       <span>${idx + 1}. ${escapeHtml(opt)}</span>
                     </span>
-                    <span style="color:var(--main-blue);">${count} โหวต · ${pct}%</span>
+                    <span style="color:var(--ui-text-accent); white-space:nowrap;">${count} โหวต · ${pct}%</span>
                   </div>
                   <div class="poll-bar-track">
                     <div class="poll-bar-fill" style="width: ${pct}%;"></div>
@@ -2481,7 +2614,7 @@
               <span class="resp-count-pill">${comments.length} ข้อความ</span>
             </div>
             <div class="export-actions-bar">
-              <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออก CSV</button>
+              <button type="button" class="ui-btn ui-btn-success ui-btn-sm" onclick="exportCurrentResponsesToCSV()">${uiIcon('download')}<span>ส่งออก CSV</span></button>
               ${renderActionMenu({
                 label: 'ตัวเลือกความคิดเห็น',
                 buttonText: 'ตัวเลือก',
@@ -2495,25 +2628,25 @@
           ${participation.summaryHtml}
 
           <div id="commentsListContainer" style="display:flex; flex-direction:column; gap:0.75rem;">
-            ${comments.length === 0 ? '<div style="text-align:center; padding:1.875rem; color:gray;">ยังไม่มีความคิดเห็น</div>' :
+            ${comments.length === 0 ? '<div class="admin-empty-state">ยังไม่มีความคิดเห็น</div>' :
               comments.map(c => `
-                <div style="background:white; border:1px solid #e2e8f0; border-radius:0.875rem; padding:1rem; box-shadow:0 0.125rem 0.375rem rgba(0,0,0,0.03);">
-                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem; flex-wrap:wrap; gap:0.5rem;">
+                <div class="admin-comment-card">
+                  <div class="admin-comment-head">
                     <div>
-                      <span style="font-weight:600; color:var(--main-blue); font-size:0.9375rem;">${escapeHtml(c.studentName || 'นักศึกษา')}</span>
-                      ${c.studentId ? `<span style="color:#64748b; font-size:0.75rem; margin-left:0.5rem;">· ${escapeHtml(c.studentId)}</span>` : ''}
+                      <span class="admin-table-primary" style="font-size:0.9375rem;">${escapeHtml(c.studentName || 'นักศึกษา')}</span>
+                      ${c.studentId ? `<span class="admin-muted-text" style="margin-left:0.5rem;">· ${escapeHtml(c.studentId)}</span>` : ''}
                     </div>
-                    <div style="display:flex; align-items:center; gap:0.625rem;">
-                      <span style="color:#94a3b8; font-size:0.75rem;">${escapeHtml(c.formattedTime || c.createdAt || '')}</span>
-                      <button class="btn-danger btn-sm" onclick="adminDeleteComment(${DE06.arg(c.docId)})" style="padding:0.25rem 0.5rem; font-size:0.6875rem;">ลบข้อความ</button>
+                    <div style="display:flex; align-items:center; gap:0.5rem;">
+                      <span class="admin-muted-text">${escapeHtml(c.formattedTime || c.createdAt || '')}</span>
+                      <button type="button" class="ui-icon-btn ui-icon-btn-danger" onclick="adminDeleteComment(${DE06.arg(c.docId)})" aria-label="ลบข้อความ" title="ลบข้อความ">${uiIcon('trash')}</button>
                     </div>
                   </div>
-                  <div style="font-size:0.875rem; color:#334155; line-height: 1.6; background:#f8fafc; padding:0.625rem 0.875rem; border-radius:0.625rem;">
+                  <div class="admin-comment-body">
                     ${escapeHtml(c.message || '')}
                   </div>
                   ${c.imageUrl ? `
                     <div style="margin-top:0.625rem;">
-                      <img src="${DE06.image(c.imageUrl)}" style="max-width:8.75rem; max-height:8.75rem; border-radius:0.5rem; border:1px solid #cbd5e1; cursor:pointer;" loading="lazy" onclick="openImageModal(${DE06.arg(c.imageUrl)}, ${DE06.arg("รูปแนบจาก: " + c.studentName)})" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
+                      <img src="${DE06.image(c.imageUrl)}" class="admin-comment-thumb" loading="lazy" onclick="openImageModal(${DE06.arg(c.imageUrl)}, ${DE06.arg("รูปแนบจาก: " + c.studentName)})" alt="ภาพประกอบ DE 06" role="button" tabindex="0">
                     </div>
                   ` : ''}
                 </div>
@@ -2596,7 +2729,7 @@
                     if (!pSlips.length) return '<td>-</td>';
                     return `<td><div class="checkin-action-group">${pSlips.map((sl, si) => {
                       const src = sl.imageUrl || sl.fileUrl || '';
-                      return src ? `<button type="button" class="btn-secondary btn-sm" onclick="openImageModal(${DE06.arg(src)}, ${DE06.arg('สลิปที่ ' + (si + 1) + ' - ' + (s.studentName || s.studentId || ''))})">ดูสลิป ${pSlips.length > 1 ? (si + 1) : ''}</button>` : '';
+                      return src ? `<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="openImageModal(${DE06.arg(src)}, ${DE06.arg('สลิปที่ ' + (si + 1) + ' - ' + (s.studentName || s.studentId || ''))})">${uiIcon('eye')}<span>ดูสลิป${pSlips.length > 1 ? ' ' + (si + 1) : ''}</span></button>` : '';
                     }).join('')}</div></td>`;
                   }
                   return `<td>${idx === 0 ? `<b>${escapeHtml(cell)}</b>` : escapeHtml(cell)}</td>`;
@@ -2606,7 +2739,7 @@
                 if (q.type === 'image_upload') {
                   const imgSrc = extractFormImageSrc(extractFormSubmissionValue(s, q));
                   if (imgSrc) {
-                    return `<td><button type="button" class="btn-secondary btn-sm" onclick="openImageModal(${DE06.arg(imgSrc)}, ${DE06.arg(q.label + ' - ' + (s.studentName || s.studentId || ''))})">ดูรูป</button></td>`;
+                    return `<td><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="openImageModal(${DE06.arg(imgSrc)}, ${DE06.arg(q.label + ' - ' + (s.studentName || s.studentId || ''))})">${uiIcon('eye')}<span>ดูรูป</span></button></td>`;
                   }
                   return '<td>-</td>';
                 }
@@ -2629,7 +2762,7 @@
               <span class="resp-count-pill">${subs.length} รายการ</span>
             </div>
             <div class="export-actions-bar">
-              <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออก CSV</button>
+              <button type="button" class="ui-btn ui-btn-success ui-btn-sm" onclick="exportCurrentResponsesToCSV()">${uiIcon('download')}<span>ส่งออก CSV</span></button>
               ${renderActionMenu({
                 label: 'ตัวเลือกแบบฟอร์ม',
                 buttonText: 'ตัวเลือก',
@@ -2779,12 +2912,12 @@
               const accText = rec.accuracy != null && rec.accuracy !== '' ? escapeHtml(String(rec.accuracy)) : '-';
               const coords = hasValidCheckinCoords(rec.lat, rec.lng);
               const photoBtn = !rec.isManual
-                ? `<button type="button" class="btn-secondary btn-sm" onclick="viewCheckinPhoto(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.studentName)})">ดูรูป</button>`
+                ? `<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="viewCheckinPhoto(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.studentName)})">${uiIcon('eye')}<span>ดูรูป</span></button>`
                 : '';
               const mapBtn = coords
-                ? `<a class="btn-secondary btn-sm checkin-action-link" href="https://www.google.com/maps?q=${encodeURIComponent(coords.lat + ',' + coords.lng)}" target="_blank" rel="noopener noreferrer">แผนที่</a>`
+                ? `<a class="ui-btn ui-btn-secondary ui-btn-sm checkin-action-link" href="https://www.google.com/maps?q=${encodeURIComponent(coords.lat + ',' + coords.lng)}" target="_blank" rel="noopener noreferrer">${uiIcon('mapPin')}<span>แผนที่</span></a>`
                 : '';
-              const cancelBtn = `<button type="button" class="btn-danger btn-sm" onclick="cancelStudentCheckin(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, ${DE06.arg(rec.deviceId || '')}, ${DE06.arg(rec.studentName)})">ยกเลิก</button>`;
+              const cancelBtn = `<button type="button" class="ui-btn ui-btn-danger-soft ui-btn-sm" onclick="cancelStudentCheckin(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, ${DE06.arg(rec.deviceId || '')}, ${DE06.arg(rec.studentName)})">${uiIcon('x')}<span>ยกเลิก</span></button>`;
               return `
                 <tr>
                   <td><b>${escapeHtml(rec.studentId)}</b></td>
@@ -2806,7 +2939,7 @@
               <span class="resp-count-pill">${checkinsList.length} / ${totalCount} คน</span>
             </div>
             <div class="export-actions-bar">
-              <button type="button" class="btn-sheets btn-sm" onclick="exportCurrentResponsesToCSV()">ส่งออก CSV</button>
+              <button type="button" class="ui-btn ui-btn-success ui-btn-sm" onclick="exportCurrentResponsesToCSV()">${uiIcon('download')}<span>ส่งออก CSV</span></button>
               ${renderActionMenu({
                 label: 'ตัวเลือกเช็คชื่อ',
                 buttonText: 'ตัวเลือก',
@@ -2952,7 +3085,7 @@
               <span class="resp-count-pill">${regCount} คน</span>
             </div>
             <div class="export-actions-bar">
-              <button type="button" id="btnRegRandomizeUnassigned" class="${unassignedGroupCount > 0 && availRegGroups.length > 0 ? 'btn-sm' : 'btn-secondary btn-sm'}" onclick="adminRegRandomizeUnassigned(${DE06.arg(actId)}, false)" ${availRegGroups.length > 0 && unassignedGroupCount === 0 ? 'disabled' : ''}>สุ่มกลุ่มให้คนที่ยังไม่มีกลุ่ม ${unassignedGroupCount} คน</button>
+              <button type="button" id="btnRegRandomizeUnassigned" class="${unassignedGroupCount > 0 && availRegGroups.length > 0 ? 'ui-btn ui-btn-primary ui-btn-sm' : 'ui-btn ui-btn-secondary ui-btn-sm'}" onclick="adminRegRandomizeUnassigned(${DE06.arg(actId)}, false)" ${availRegGroups.length > 0 && unassignedGroupCount === 0 ? 'disabled' : ''}>${uiIcon('shuffle')}<span>สุ่มกลุ่มให้คนที่ยังไม่มีกลุ่ม ${unassignedGroupCount} คน</span></button>
               ${renderActionMenu({
                 id: 'regActionsMenuBtn',
                 label: 'ตัวเลือกการลงทะเบียน',
@@ -3188,9 +3321,9 @@
             ? `<div style="color:#64748b; white-space:nowrap;">${escapeHtml(rec.checkedInAt || '-')}</div><div style="margin-top:0.25rem;">${methodHtml}</div>`
             : '-';
           const toggleBtn = rec.checkedIn
-            ? `<button type="button" class="btn-warning btn-sm" onclick="adminRegCheckinToggle(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, false, ${DE06.arg(rec.studentName)})">ยกเลิกเช็คอิน</button>`
-            : `<button type="button" class="btn-success btn-sm" onclick="adminRegCheckinToggle(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, true, ${DE06.arg(rec.studentName)})">เช็คอิน</button>`;
-          const delBtn = `<button type="button" class="btn-danger btn-sm" onclick="adminRegDelete(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, ${DE06.arg(rec.studentName)})">ลบ</button>`;
+            ? `<button type="button" class="ui-btn ui-btn-warning ui-btn-sm" onclick="adminRegCheckinToggle(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, false, ${DE06.arg(rec.studentName)})">${uiIcon('undo')}<span>ยกเลิกเช็คอิน</span></button>`
+            : `<button type="button" class="ui-btn ui-btn-success ui-btn-sm" onclick="adminRegCheckinToggle(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, true, ${DE06.arg(rec.studentName)})">${uiIcon('check')}<span>เช็คอิน</span></button>`;
+          const delBtn = `<button type="button" class="ui-btn ui-btn-danger-soft ui-btn-sm" onclick="adminRegDelete(${DE06.arg(actId)}, ${DE06.arg(rec.studentId)}, ${DE06.arg(rec.docId)}, ${DE06.arg(rec.studentName)})">${uiIcon('trash')}<span>ลบ</span></button>`;
           return `
             <tr>
               <td><span class="checkin-badge checkin-badge-geo">${escapeHtml(rec.regCode || '-')}</span></td>
@@ -3432,8 +3565,8 @@
             <td><span class="checkin-badge checkin-badge-absent">ขาด</span></td>
             <td>
               <div class="checkin-action-group">
-                <button type="button" class="btn-success btn-sm" onclick="manualCheckinStudent(${DE06.arg(actId)}, ${DE06.arg(s.studentId)}, ${DE06.arg(s.name)}, 'ontime')">เช็คชื่อ ตรงเวลา</button>
-                <button type="button" class="btn-warning btn-sm" onclick="manualCheckinStudent(${DE06.arg(actId)}, ${DE06.arg(s.studentId)}, ${DE06.arg(s.name)}, 'late')">เช็คชื่อ มาสาย</button>
+                <button type="button" class="ui-btn ui-btn-success ui-btn-sm" onclick="manualCheckinStudent(${DE06.arg(actId)}, ${DE06.arg(s.studentId)}, ${DE06.arg(s.name)}, 'ontime')">${uiIcon('check')}<span>เช็คชื่อ ตรงเวลา</span></button>
+                <button type="button" class="ui-btn ui-btn-warning ui-btn-sm" onclick="manualCheckinStudent(${DE06.arg(actId)}, ${DE06.arg(s.studentId)}, ${DE06.arg(s.name)}, 'late')">${uiIcon('alertCircle')}<span>เช็คชื่อ มาสาย</span></button>
               </div>
             </td>
           </tr>
@@ -4207,29 +4340,29 @@
     bookingsPage = Math.min(bookingsPage, pageCount - 1);
     const pager = document.getElementById('bookings-pager'); pager.replaceChildren();
     if (filtered.length > 50) {
-      const previous = document.createElement('button'); previous.type = 'button'; previous.className = 'btn-secondary'; previous.textContent = 'ก่อนหน้า'; previous.disabled = bookingsPage === 0; previous.onclick = () => { bookingsPage--; filterBookingsTable(); };
+      const previous = document.createElement('button'); previous.type = 'button'; previous.className = 'ui-btn ui-btn-secondary ui-btn-sm'; previous.textContent = 'ก่อนหน้า'; previous.disabled = bookingsPage === 0; previous.onclick = () => { bookingsPage--; filterBookingsTable(); };
       const label = document.createElement('span'); label.textContent = 'หน้า ' + (bookingsPage + 1) + ' / ' + pageCount + ' · ' + filtered.length + ' รายการ';
-      const next = document.createElement('button'); next.type = 'button'; next.className = 'btn-secondary'; next.textContent = 'ถัดไป'; next.disabled = bookingsPage === pageCount - 1; next.onclick = () => { bookingsPage++; filterBookingsTable(); };
+      const next = document.createElement('button'); next.type = 'button'; next.className = 'ui-btn ui-btn-secondary ui-btn-sm'; next.textContent = 'ถัดไป'; next.disabled = bookingsPage === pageCount - 1; next.onclick = () => { bookingsPage++; filterBookingsTable(); };
       pager.append(previous, label, next);
     }
     if (filtered.length === 0) {
-      tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:gray; padding:1.875rem;">ไม่พบรายการที่ค้นหา</td></tr>';
+      tableBody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--ui-text-secondary); padding:1.875rem;">ไม่พบรายการที่ค้นหา</td></tr>';
       return;
     }
 
     tableBody.innerHTML = filtered.slice(bookingsPage * 50, bookingsPage * 50 + 50).map(b => {
       const isPaid = b.status === 'paid';
       const statusBadge = isPaid ?
-        '<span style="color:#16a34a; background:#dcfce7; padding:0.25rem 0.5rem; border-radius:0.375rem; font-weight:600; font-size:0.6875rem;">ชำระแล้ว</span>' :
-        '<span style="color:#d97706; background:#fef3c7; padding:0.25rem 0.5rem; border-radius:0.375rem; font-weight:600; font-size:0.6875rem;">รอชำระ</span>';
+        '<span class="admin-badge is-green">ชำระแล้ว</span>' :
+        '<span class="admin-badge is-amber">รอชำระ</span>';
 
-      let slipBtn = '<span style="color:#94a3b8; font-size:0.75rem;">ไม่มีสลิป</span>';
+      let slipBtn = '<span class="admin-muted-text">ไม่มีสลิป</span>';
       if (b.slipUrls && b.slipUrls.length === 1) {
-        slipBtn = `<button class="btn-secondary btn-sm" onclick="openSlipModal(${DE06.arg(b.studentId)})">ดูสลิป</button>`;
+        slipBtn = `<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="openSlipModal(${DE06.arg(b.studentId)})">${uiIcon('eye')}<span>ดูสลิป</span></button>`;
       } else if (b.slipUrls && b.slipUrls.length > 1) {
-        slipBtn = `<button class="btn-secondary btn-sm" style="background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; font-weight: 400;" onclick="openSlipModal(${DE06.arg(b.studentId)})">ดูสลิป ${b.slipUrls.length} ใบ</button>`;
+        slipBtn = `<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="openSlipModal(${DE06.arg(b.studentId)})">${uiIcon('eye')}<span>ดูสลิป ${b.slipUrls.length} ใบ</span></button>`;
       } else if (b.slipUrl) {
-        slipBtn = `<button class="btn-secondary btn-sm" onclick="openImageModal(${DE06.arg(b.slipUrl)}, ${DE06.arg("สลิปของ: " + b.name)})">ดูสลิป</button>`;
+        slipBtn = `<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="openImageModal(${DE06.arg(b.slipUrl)}, ${DE06.arg("สลิปของ: " + b.name)})">${uiIcon('eye')}<span>ดูสลิป</span></button>`;
       }
 
       const qty = b.sizes ? b.sizes.totalQty : 1;
@@ -4238,19 +4371,19 @@
         <tr>
           <td><b>${escapeHtml(b.studentId)}</b></td>
           <td>
-            <div style="font-weight: 400; color:var(--main-blue);">${escapeHtml(b.name)}</div>
-            <div style="font-size:0.6875rem; color:#64748b;">${escapeHtml(b.phone || '')} ${b.email ? '• ' + escapeHtml(b.email) : ''}</div>
+            <div class="admin-table-primary">${escapeHtml(b.name)}</div>
+            <div class="admin-table-sub">${escapeHtml(b.phone || '')} ${b.email ? '• ' + escapeHtml(b.email) : ''}</div>
           </td>
           <td><span style="font-size:0.75rem; font-weight: 400;">${escapeHtml(b.summary)}</span></td>
-          <td style="text-align:center;"><span style="background:#f1f5f9; color:#1e293b; font-weight:600; padding:0.25rem 0.625rem; border-radius:0.75rem; font-size:0.75rem; border:1px solid #e2e8f0;">${qty} ตัว</span></td>
+          <td class="admin-cell-center"><span class="admin-badge is-neutral is-pill">${qty} ตัว</span></td>
           <td><b>${b.totalPrice.toLocaleString()} ฿</b></td>
           <td>${statusBadge}</td>
-          <td style="font-size:0.75rem; color:#64748b;">
+          <td class="admin-table-sub">
             ${(function(){
               if (b.slips && b.slips.length > 1) {
                 return b.slips.map((s, idx) => {
                   const t = s.transferDateTime || b.transferDateTime || '-';
-                  return `<div style="font-size:0.6875rem; line-height: 1.6; margin-bottom:0.125rem;"><span style="font-weight: 400; color:#1e293b;">สลิป ${idx + 1}:</span> ${escapeHtml(t)}</div>`;
+                  return `<div style="font-size:0.75rem; line-height: 1.6; margin-bottom:0.125rem;"><span style="color:var(--ui-text-body);">สลิป ${idx + 1}:</span> ${escapeHtml(t)}</div>`;
                 }).join('');
               }
               return escapeHtml(b.transferDateTime);
@@ -4272,11 +4405,13 @@
     const safeUrl = DE06.safeUrl(url, true);
     modalTitle.innerText = title || 'ดูรูปภาพ';
     const fullLinkHtml = (safeUrl && !safeUrl.startsWith('data:'))
-      ? `<div style="margin-top:0.875rem;"><a href="${DE06.escape(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn-site-link" style="background:var(--main-blue); color:white; border:none; display:inline-block;">เปิดดูรูปขนาดเต็ม</a></div>`
+      ? `<a href="${DE06.escape(safeUrl)}" target="_blank" rel="noopener noreferrer" class="ui-btn ui-btn-primary ui-btn-sm">${uiIcon('externalLink')}<span>เปิดรูปขนาดเต็ม</span></a>`
       : '';
     body.innerHTML = `
-      <img src="${DE06.image(url)}" loading="lazy" style="height:auto; max-width:100%; max-height:65dvh; border-radius:0.75rem; border:1px solid #dce2e8;">
-      ${fullLinkHtml}
+      <div class="admin-slip-preview">
+        <img src="${DE06.image(url)}" loading="lazy" alt="${escapeHtml(title || 'รูปภาพ')}">
+        ${fullLinkHtml}
+      </div>
     `;
     modal.style.display = 'flex';
   }
@@ -4300,14 +4435,15 @@
     const selection = document.createElement('select'); selection.setAttribute('aria-label', 'เลือกสลิป');
     slipsList.forEach((slip, i) => { const option = document.createElement('option'); option.value = i; option.textContent = 'สลิป ' + (i + 1) + ' / ' + slipsList.length; selection.appendChild(option); });
     const preview = document.createElement('div');
+    preview.className = 'admin-slip-preview';
     function showSlip() {
       const slip = slipsList[Number(selection.value)] || {};
       preview.replaceChildren();
-      const time = document.createElement('p'); time.textContent = slip.transferDateTime || b.transferDateTime || 'ไม่มีเวลาโอนที่บันทึกไว้';
+      const time = document.createElement('p'); time.className = 'admin-muted-text'; time.style.margin = '0'; time.textContent = slip.transferDateTime || b.transferDateTime || 'ไม่มีเวลาโอนที่บันทึกไว้';
       const image = document.createElement('img');
       if (DE06.dimensions(slip.width, slip.height)) { image.width = Number(slip.width); image.height = Number(slip.height); }
       image.src = DE06.safeUrl(slip.imageUrl || slip.fileUrl, true); image.alt = 'สลิปชำระเงิน'; image.decoding = 'async'; image.style.height = 'auto'; image.style.maxWidth = '100%';
-      const link = document.createElement('a'); link.href = DE06.safeUrl(slip.fileUrl || slip.imageUrl, true); link.target = '_blank'; link.rel = 'noopener'; link.className = 'btn-site-link'; link.textContent = 'เปิดรูปขนาดเต็ม';
+      const link = document.createElement('a'); link.href = DE06.safeUrl(slip.fileUrl || slip.imageUrl, true); link.target = '_blank'; link.rel = 'noopener noreferrer'; link.className = 'ui-btn ui-btn-primary ui-btn-sm'; link.innerHTML = uiIcon('externalLink') + '<span>เปิดรูปขนาดเต็ม</span>';
       preview.append(time, image, link);
     }
     selection.onchange = showSlip; body.replaceChildren(selection, preview); showSlip();
@@ -4689,7 +4825,7 @@
       if (!headers.length) return showGlobalToast('กรุณารอโหลดผลตอบกลับให้เสร็จก่อนซิงค์', 'error');
     }
 
-    if (syncBtn) syncBtn.disabled = true;
+    if (syncBtn) { syncBtn.disabled = true; syncBtn.classList.add('is-loading'); }
     if (statusEl) statusEl.textContent = 'กำลังซิงค์เข้า Google Sheets...';
     showGlobalToast('กำลังซิงค์เข้า Google Sheets...', 'loading');
 
@@ -4746,7 +4882,7 @@
       if (statusEl) statusEl.textContent = errMsg;
       showGlobalToast(errMsg, 'error');
     } finally {
-      if (syncBtn) syncBtn.disabled = false;
+      if (syncBtn) { syncBtn.disabled = false; syncBtn.classList.remove('is-loading'); }
     }
   }
 
@@ -4756,8 +4892,10 @@
   async function loadPushSubscriberCount() {
     if (!isAdminAuthenticated) return;
     const countEl = document.getElementById('pushSubCount');
+    const refreshBtn = document.getElementById('btnRefreshPushCount');
     if (!countEl) return;
     countEl.textContent = 'กำลังตรวจสอบ...';
+    if (refreshBtn) refreshBtn.classList.add('is-loading');
 
     const endpoints = new Set();
     try {
@@ -4777,6 +4915,8 @@
       });
     } catch (errFb) {
       if (!isPermissionError(errFb)) console.warn('Push subscriptions fallback notice:', errFb.message);
+    } finally {
+      if (refreshBtn) refreshBtn.classList.remove('is-loading');
     }
     countEl.textContent = `อุปกรณ์รับแจ้งเตือน ${endpoints.size} เครื่อง`;
   }
@@ -4811,7 +4951,7 @@
     DE06.session.setItem('de06_push_secret', secret);
     const targetUrl = resolvePushTargetUrl(targetVal);
 
-    if (sendBtn) sendBtn.disabled = true;
+    if (sendBtn) { sendBtn.disabled = true; sendBtn.classList.add('is-loading'); }
     if (statusEl) statusEl.textContent = 'กำลังส่งแจ้งเตือน...';
     showGlobalToast('กำลังส่งแจ้งเตือน...', 'loading');
 
@@ -4839,7 +4979,7 @@
       if (statusEl) statusEl.textContent = errText;
       showGlobalToast(errText, 'error');
     } finally {
-      if (sendBtn) sendBtn.disabled = false;
+      if (sendBtn) { sendBtn.disabled = false; sendBtn.classList.remove('is-loading'); }
     }
   }
 
@@ -4864,15 +5004,17 @@
 
     if (state === 'loading') {
       btn.disabled = true;
+      btn.classList.add('is-loading');
       btn.dataset.saveState = 'loading';
-      btn.textContent = 'กำลังบันทึก...';
+      btn.innerHTML = '<span class="ui-spinner ui-spinner-sm" aria-hidden="true"></span><span>กำลังบันทึก...</span>';
       return;
     }
 
     btn.disabled = false;
+    btn.classList.remove('is-loading');
     if (state === 'success') {
       btn.dataset.saveState = 'success';
-      btn.textContent = 'บันทึกเรียบร้อย';
+      btn.innerHTML = uiIcon('check') + '<span>บันทึกเรียบร้อย</span>';
       saveBtnResetTimer = setTimeout(() => {
         if (btn.dataset.saveState === 'success') setSaveAllButtonState('idle');
       }, 4000);
@@ -4881,7 +5023,7 @@
 
     if (state === 'error') {
       btn.dataset.saveState = 'error';
-      btn.textContent = 'บันทึกไม่สำเร็จ ลองอีกครั้ง';
+      btn.innerHTML = uiIcon('alertCircle') + '<span>บันทึกไม่สำเร็จ ลองอีกครั้ง</span>';
       saveBtnResetTimer = setTimeout(() => {
         if (btn.dataset.saveState === 'error') setSaveAllButtonState('idle');
       }, 5000);
@@ -4889,7 +5031,7 @@
     }
 
     delete btn.dataset.saveState;
-    btn.textContent = 'บันทึกข้อมูลทั้งหมด';
+    btn.innerHTML = uiIcon('save') + '<span>บันทึกข้อมูลทั้งหมด</span>';
   }
 
   function showGlobalToast(msg, type) {
@@ -5055,7 +5197,7 @@
     const container = document.getElementById('inquiriesContainer');
     if (!container) return;
     if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
-    container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b;"><div class="loading-spinner" style="margin:0 auto 0.625rem auto; width:1.75rem; height:1.75rem; border-width:0.1875rem;"></div>กำลังโหลดข้อความ...</div>';
+    container.innerHTML = '<div class="admin-loading-state"><span class="ui-spinner ui-spinner-lg" aria-hidden="true"></span><span>กำลังโหลดข้อความ...</span></div>';
 
     try {
       let inqList = [];
@@ -5093,7 +5235,7 @@
 
       if (allInquiriesList.length === 0) {
         if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
-        container.innerHTML = '<div style="text-align:center; padding:2.25rem; color:#64748b; background:#f8fafc; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีข้อความสอบถาม</div>';
+        container.innerHTML = '<div class="admin-empty-state">ยังไม่มีข้อความสอบถาม</div>';
         return;
       }
 
@@ -5102,31 +5244,31 @@
         const timeStr = inq.createdAtStr || (inq.createdAt ? (inq.createdAt.toDate ? inq.createdAt.toDate().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' }) : inq.createdAt) : '-');
         const isResolved = inq.status === 'resolved';
         const statusBadge = isResolved ?
-          '<span style="background:#dcfce7; color:#15803d; padding:0.1875rem 0.5rem; border-radius:0.375rem; font-size:0.75rem; font-weight: 400;">ตอบแล้ว</span>' :
-          '<span style="background:#fef3c7; color:#b45309; padding:0.1875rem 0.5rem; border-radius:0.375rem; font-size:0.75rem; font-weight: 400;">รอดำเนินการ</span>';
+          '<span class="admin-badge is-green">ตอบแล้ว</span>' :
+          '<span class="admin-badge is-amber">รอดำเนินการ</span>';
 
         const toggleBtn = isResolved ?
-          `<button class="btn-secondary btn-sm" onclick="setInquiryStatus(${DE06.arg(inq.id)}, 'pending')" style="padding:0.1875rem 0.5rem; font-size:0.6875rem;">ตั้งเป็นรอดำเนินการ</button>` :
-          `<button class="btn-success btn-sm" onclick="setInquiryStatus(${DE06.arg(inq.id)}, 'resolved')" style="padding:0.1875rem 0.5rem; font-size:0.6875rem;">ทำเครื่องหมายว่าตอบแล้ว</button>`;
+          `<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="setInquiryStatus(${DE06.arg(inq.id)}, 'pending')">${uiIcon('undo')}<span>รอดำเนินการ</span></button>` :
+          `<button type="button" class="ui-btn ui-btn-success ui-btn-sm" onclick="setInquiryStatus(${DE06.arg(inq.id)}, 'resolved')">${uiIcon('check')}<span>ตอบแล้ว</span></button>`;
 
         rows += `
-          <tr style="border-bottom: 1px solid #e2e8f0;">
-            <td style="padding: 0.75rem 0.875rem; text-align: center; color: #64748b;">${idx + 1}</td>
-            <td style="padding: 0.75rem 0.875rem; font-weight: 400; color: #1e293b; white-space: nowrap;">${escapeHtml(timeStr)}</td>
-            <td style="padding: 0.75rem 0.875rem; white-space: nowrap;">
-              <div style="font-weight:600; color:var(--main-blue);">${escapeHtml(inq.studentName || 'นักศึกษา')}</div>
-              <div style="font-size:0.75rem; color:#64748b;">${escapeHtml(inq.studentId || '-')}</div>
+          <tr>
+            <td class="admin-cell-center admin-table-sub">${idx + 1}</td>
+            <td class="admin-cell-nowrap">${escapeHtml(timeStr)}</td>
+            <td class="admin-cell-nowrap">
+              <div class="admin-table-primary">${escapeHtml(inq.studentName || 'นักศึกษา')}</div>
+              <div class="admin-table-sub">${escapeHtml(inq.studentId || '-')}</div>
             </td>
-            <td style="padding: 0.75rem 0.875rem; font-weight: 400; color: #334155;">${escapeHtml(inq.topic || 'สอบถามทั่วไป')}</td>
-            <td style="padding: 0.75rem 0.875rem; color: #1e293b; max-width: 20rem; line-height: 1.6; background: #fafafa; border-radius: 0.5rem;">
+            <td>${escapeHtml(inq.topic || 'สอบถามทั่วไป')}</td>
+            <td style="max-width: 20rem; line-height: 1.6;">
               ${escapeHtml(inq.message || '')}
-              ${inq.contact ? `<div style="font-size:0.75rem; color:#64748b; margin-top:0.25rem;"><b>ติดต่อ:</b> ${escapeHtml(inq.contact)}</div>` : ''}
+              ${inq.contact ? `<div class="admin-table-sub" style="margin-top:0.25rem;"><b>ติดต่อ:</b> ${escapeHtml(inq.contact)}</div>` : ''}
             </td>
-            <td style="padding: 0.75rem 0.875rem; text-align: center;">${statusBadge}</td>
-            <td style="padding: 0.75rem 0.875rem; text-align: center; white-space: nowrap;">
-              <div style="display:flex; flex-direction:column; gap:0.25rem; align-items:center;">
+            <td class="admin-cell-center">${statusBadge}</td>
+            <td class="admin-cell-nowrap">
+              <div class="checkin-action-group">
                 ${toggleBtn}
-                <button class="btn-danger btn-sm" onclick="deleteInquiry(${DE06.arg(inq.id)})" style="padding:0.1875rem 0.5rem; font-size:0.6875rem;">ลบ</button>
+                <button type="button" class="ui-icon-btn ui-icon-btn-danger" onclick="deleteInquiry(${DE06.arg(inq.id)})" aria-label="ลบข้อความสอบถาม" title="ลบ">${uiIcon('trash')}</button>
               </div>
             </td>
           </tr>
@@ -5136,22 +5278,24 @@
       if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
 
       container.innerHTML = `
-        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem; background: white; border-radius: 0.75rem; overflow: hidden; border: 1px solid #e2e8f0;">
-          <thead>
-            <tr style="background: #f8fafc; color: #475569; font-weight: 600; border-bottom: 0.125rem solid #e2e8f0;">
-              <th style="padding: 0.75rem 0.875rem; text-align: center; width: 2.5rem;">ลำดับ</th>
-              <th style="padding: 0.75rem 0.875rem; width: 8.75rem;">วัน-เวลา</th>
-              <th style="padding: 0.75rem 0.875rem; width: 10rem;">ผู้สอบถาม</th>
-              <th style="padding: 0.75rem 0.875rem; width: 9.375rem;">หัวข้อ</th>
-              <th style="padding: 0.75rem 0.875rem;">ข้อความสอบถาม</th>
-              <th style="padding: 0.75rem 0.875rem; text-align: center; width: 8.75rem;">สถานะ</th>
-              <th style="padding: 0.75rem 0.875rem; text-align: center; width: 8.125rem;">จัดการ</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows}
-          </tbody>
-        </table>
+        <div class="data-table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="admin-cell-center" style="width: 3rem;">ลำดับ</th>
+                <th>วัน-เวลา</th>
+                <th>ผู้สอบถาม</th>
+                <th>หัวข้อ</th>
+                <th>ข้อความสอบถาม</th>
+                <th class="admin-cell-center">สถานะ</th>
+                <th class="admin-cell-center">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows}
+            </tbody>
+          </table>
+        </div>
       `;
       DE06.paginate(container);
     } catch(err) {
@@ -5403,37 +5547,37 @@
 
     const list = appConfig.ADMIN_STUDENTS || [];
     if (list.length === 0) {
-      container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b; background:#f8fafc; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีนักศึกษาผู้ดูแล</div>';
+      container.innerHTML = '<div class="admin-empty-state">ยังไม่มีนักศึกษาผู้ดูแล</div>';
       return;
     }
 
     let rows = '';
     list.forEach((admin, idx) => {
       rows += `
-        <tr style="border-bottom: 1px solid #e2e8f0;">
-          <td style="padding: 0.75rem 0.875rem; text-align: center; color: #64748b;">${idx + 1}</td>
-          <td style="padding: 0.75rem 0.875rem; font-weight: 600; color: var(--main-blue); white-space: nowrap;">${escapeHtml(admin.studentId)}</td>
-          <td style="padding: 0.75rem 0.875rem; font-weight: 400; color: #1e293b;">${escapeHtml(admin.name)}</td>
-          <td style="padding: 0.75rem 0.875rem; color: #64748b; font-size: 0.8125rem; white-space: nowrap;">${escapeHtml(admin.addedAt || '-')}</td>
-          <td style="padding: 0.75rem 0.875rem; color: #64748b; font-size: 0.8125rem;">${escapeHtml(admin.addedBy || 'แอดมินหลัก')}</td>
-          <td style="padding: 0.75rem 0.875rem; text-align: center;">
-            <button class="btn-danger btn-sm" onclick="removeStudentAdmin(${DE06.arg(admin.studentId)})">ยกเลิกสิทธิ์</button>
+        <tr>
+          <td class="admin-cell-center admin-table-sub">${idx + 1}</td>
+          <td class="admin-table-primary admin-cell-nowrap">${escapeHtml(admin.studentId)}</td>
+          <td>${escapeHtml(admin.name)}</td>
+          <td class="admin-table-sub admin-cell-nowrap">${escapeHtml(admin.addedAt || '-')}</td>
+          <td class="admin-table-sub">${escapeHtml(admin.addedBy || 'แอดมินหลัก')}</td>
+          <td class="admin-cell-center">
+            <button type="button" class="ui-btn ui-btn-danger-soft ui-btn-sm" onclick="removeStudentAdmin(${DE06.arg(admin.studentId)})">${uiIcon('trash')}<span>ยกเลิกสิทธิ์</span></button>
           </td>
         </tr>
       `;
     });
 
     container.innerHTML = `
-      <div style="overflow-x: auto;">
-        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem; background: white; border-radius: 0.75rem; overflow: hidden; border: 1px solid #e2e8f0;">
+      <div class="data-table-container">
+        <table class="data-table">
           <thead>
-            <tr style="background: #f8fafc; color: #475569; font-weight: 600; border-bottom: 0.125rem solid #e2e8f0;">
-              <th style="padding: 0.75rem 0.875rem; text-align: center; width: 3.125rem;">ลำดับ</th>
-              <th style="padding: 0.75rem 0.875rem; width: 10rem;">รหัสนักศึกษา</th>
-              <th style="padding: 0.75rem 0.875rem;">ชื่อ-สกุล</th>
-              <th style="padding: 0.75rem 0.875rem; width: 10.625rem;">วันที่เพิ่มสิทธิ์</th>
-              <th style="padding: 0.75rem 0.875rem; width: 8.75rem;">ผู้เพิ่มสิทธิ์</th>
-              <th style="padding: 0.75rem 0.875rem; text-align: center; width: 6.875rem;">จัดการ</th>
+            <tr>
+              <th class="admin-cell-center" style="width: 3rem;">ลำดับ</th>
+              <th>รหัสนักศึกษา</th>
+              <th>ชื่อ-สกุล</th>
+              <th>วันที่เพิ่มสิทธิ์</th>
+              <th>ผู้เพิ่มสิทธิ์</th>
+              <th class="admin-cell-center">จัดการ</th>
             </tr>
           </thead>
           <tbody>
@@ -5455,7 +5599,7 @@
     const container = document.getElementById('adminAuditLogsContainer');
     if (!container) return;
     if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
-    container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b;"><div class="loading-spinner" style="margin:0 auto 0.625rem auto; width:1.75rem; height:1.75rem; border-width:0.1875rem;"></div>กำลังโหลดประวัติการแก้ไข...</div>';
+    container.innerHTML = '<div class="admin-loading-state"><span class="ui-spinner ui-spinner-lg" aria-hidden="true"></span><span>กำลังโหลดประวัติการแก้ไข...</span></div>';
 
     let allLogs = [];
 
@@ -5510,27 +5654,27 @@
 
     if (allLogs.length === 0) {
       if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
-      container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b; background:#f8fafc; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีประวัติการแก้ไข</div>';
+      container.innerHTML = '<div class="admin-empty-state">ยังไม่มีประวัติการแก้ไข</div>';
       return;
     }
 
     let rows = '';
     allLogs.forEach((log, idx) => {
       const roleBadge = log.role === 'master' ?
-        '<span style="background:#eff6ff; color:#1d4ed8; padding:0.1875rem 0.5rem; border-radius:0.375rem; font-size:0.75rem; font-weight:600;">แอดมินหลัก</span>' :
-        '<span style="background:#f0fdf4; color:#15803d; padding:0.1875rem 0.5rem; border-radius:0.375rem; font-size:0.75rem; font-weight:600;">นักศึกษาผู้ดูแล</span>';
+        '<span class="admin-badge is-blue">แอดมินหลัก</span>' :
+        '<span class="admin-badge is-green">นักศึกษาผู้ดูแล</span>';
 
       rows += `
-        <tr style="border-bottom: 1px solid #e2e8f0;">
-          <td style="padding: 0.75rem 0.875rem; text-align: center; color: #64748b;">${idx + 1}</td>
-          <td style="padding: 0.75rem 0.875rem; font-weight: 400; color: #1e293b; white-space: nowrap;">${escapeHtml(log.formattedTime || '-')}</td>
-          <td style="padding: 0.75rem 0.875rem;">
-            <div style="font-weight:600; color:var(--main-blue);">${escapeHtml(log.adminName || 'ไม่ระบุ')}</div>
-            <div style="font-size:0.75rem; color:#64748b;">${escapeHtml(log.adminId || '')}</div>
+        <tr>
+          <td class="admin-cell-center admin-table-sub">${idx + 1}</td>
+          <td class="admin-cell-nowrap">${escapeHtml(log.formattedTime || '-')}</td>
+          <td>
+            <div class="admin-table-primary">${escapeHtml(log.adminName || 'ไม่ระบุ')}</div>
+            <div class="admin-table-sub">${escapeHtml(log.adminId || '')}</div>
           </td>
-          <td style="padding: 0.75rem 0.875rem; text-align: center;">${roleBadge}</td>
-          <td style="padding: 0.75rem 0.875rem; font-weight: 400; color: #0f172a; white-space: nowrap;">${escapeHtml(log.action || '-')}</td>
-          <td style="padding: 0.75rem 0.875rem; color: #334155; font-size: 0.8125rem;">${escapeHtml(log.details || '-')}</td>
+          <td class="admin-cell-center">${roleBadge}</td>
+          <td class="admin-cell-nowrap">${escapeHtml(log.action || '-')}</td>
+          <td>${escapeHtml(log.details || '-')}</td>
         </tr>
       `;
     });
@@ -5538,16 +5682,16 @@
     if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
 
     container.innerHTML = `
-      <div style="overflow-x: auto;">
-        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem; background: white; border-radius: 0.75rem; overflow: hidden; border: 1px solid #e2e8f0;">
+      <div class="data-table-container">
+        <table class="data-table">
           <thead>
-            <tr style="background: #f8fafc; color: #475569; font-weight: 600; border-bottom: 0.125rem solid #e2e8f0;">
-              <th style="padding: 0.75rem 0.875rem; text-align: center; width: 3.125rem;">ลำดับ</th>
-              <th style="padding: 0.75rem 0.875rem; width: 10.625rem;">วัน-เวลา</th>
-              <th style="padding: 0.75rem 0.875rem; width: 11.25rem;">ผู้ทำรายการ</th>
-              <th style="padding: 0.75rem 0.875rem; text-align: center; width: 7.5rem;">สิทธิ์</th>
-              <th style="padding: 0.75rem 0.875rem; width: 11.25rem;">กิจกรรมที่ทำ</th>
-              <th style="padding: 0.75rem 0.875rem;">รายละเอียด</th>
+            <tr>
+              <th class="admin-cell-center" style="width: 3rem;">ลำดับ</th>
+              <th>วัน-เวลา</th>
+              <th>ผู้ทำรายการ</th>
+              <th class="admin-cell-center">สิทธิ์</th>
+              <th>กิจกรรมที่ทำ</th>
+              <th>รายละเอียด</th>
             </tr>
           </thead>
           <tbody>
@@ -5570,7 +5714,7 @@
     const container = document.getElementById('adminLogsContainer');
     if (!container) return;
     if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
-    container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b;"><div class="loading-spinner" style="margin:0 auto 0.625rem auto; width:1.75rem; height:1.75rem; border-width:0.1875rem;"></div>กำลังโหลดประวัติ...</div>';
+    container.innerHTML = '<div class="admin-loading-state"><span class="ui-spinner ui-spinner-lg" aria-hidden="true"></span><span>กำลังโหลดประวัติ...</span></div>';
 
     let allLogs = [];
 
@@ -5627,7 +5771,7 @@
 
     if (allLogs.length === 0) {
       if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
-      container.innerHTML = '<div style="text-align:center; padding:1.875rem; color:#64748b; background:#f8fafc; border-radius:0.75rem; border:1px dashed #cbd5e1;">ยังไม่มีประวัติการเข้าสู่ระบบ</div>';
+      container.innerHTML = '<div class="admin-empty-state">ยังไม่มีประวัติการเข้าสู่ระบบ</div>';
       return;
     }
 
@@ -5638,16 +5782,16 @@
       const ipStr = d.ip || 'ไม่ระบุ';
       const deviceStr = d.device || d.userAgent || 'ไม่ระบุ';
       const statusBadge = d.status === 'success' ?
-        '<span style="background:#dcfce7; color:#15803d; padding:0.1875rem 0.5rem; border-radius:0.375rem; font-size:0.75rem; font-weight: 400;">เข้าสู่ระบบสำเร็จ</span>' :
-        '<span style="background:#fee2e2; color:#b91c1c; padding:0.1875rem 0.5rem; border-radius:0.375rem; font-size:0.75rem; font-weight: 400;">รหัสผ่านไม่ถูกต้อง</span>';
+        '<span class="admin-badge is-green">เข้าสู่ระบบสำเร็จ</span>' :
+        '<span class="admin-badge is-red">รหัสผ่านไม่ถูกต้อง</span>';
 
       rows += `
-        <tr style="border-bottom: 1px solid #e2e8f0;">
-          <td style="padding: 0.75rem 0.875rem; text-align: center; color: #64748b;">${count++}</td>
-          <td style="padding: 0.75rem 0.875rem; font-weight: 400; color: #1e293b; white-space: nowrap;">${escapeHtml(timeStr)}</td>
-          <td style="padding: 0.75rem 0.875rem; font-family: monospace; font-size: 0.8125rem; color: var(--main-blue); font-weight: 400; white-space: nowrap;">${escapeHtml(ipStr)}</td>
-          <td style="padding: 0.75rem 0.875rem; color: #334155; font-size: 0.8125rem;">${escapeHtml(deviceStr)}</td>
-          <td style="padding: 0.75rem 0.875rem; text-align: center;">${statusBadge}</td>
+        <tr>
+          <td class="admin-cell-center admin-table-sub">${count++}</td>
+          <td class="admin-cell-nowrap">${escapeHtml(timeStr)}</td>
+          <td class="admin-cell-mono">${escapeHtml(ipStr)}</td>
+          <td>${escapeHtml(deviceStr)}</td>
+          <td class="admin-cell-center">${statusBadge}</td>
         </tr>
       `;
     });
@@ -5655,20 +5799,22 @@
     if (!isAdminAuthenticated || identity !== currentAdminId || epoch !== initialGeneration) return;
 
     container.innerHTML = `
-      <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem; background: white; border-radius: 0.75rem; overflow: hidden; border: 1px solid #e2e8f0;">
-        <thead>
-          <tr style="background: #f8fafc; color: #475569; font-weight: 600; border-bottom: 0.125rem solid #e2e8f0;">
-            <th style="padding: 0.75rem 0.875rem; text-align: center; width: 3.125rem;">ลำดับ</th>
-            <th style="padding: 0.75rem 0.875rem; width: 11.25rem;">วัน-เวลา</th>
-            <th style="padding: 0.75rem 0.875rem; width: 9.375rem;">IP Address</th>
-            <th style="padding: 0.75rem 0.875rem;">อุปกรณ์</th>
-            <th style="padding: 0.75rem 0.875rem; text-align: center; width: 8.125rem;">สถานะ</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows}
-        </tbody>
-      </table>
+      <div class="data-table-container">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th class="admin-cell-center" style="width: 3rem;">ลำดับ</th>
+              <th>วัน-เวลา</th>
+              <th>IP Address</th>
+              <th>อุปกรณ์</th>
+              <th class="admin-cell-center">สถานะ</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+          </tbody>
+        </table>
+      </div>
     `;
       DE06.paginate(container);
   }

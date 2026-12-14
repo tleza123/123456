@@ -42,6 +42,9 @@
 <body>
 
 <div id="lightboxOverlay" class="lightbox-overlay" onclick="closeLightbox()">
+  <button type="button" class="ui-close-btn ui-close-btn-on-dark lightbox-close-btn" aria-label="ปิดภาพขยาย" title="ปิด" onclick="event.stopPropagation(); closeLightbox()">
+    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+  </button>
   <img id="lightboxImage" class="lightbox-content" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="ภาพขยาย" loading="lazy" onclick="event.stopPropagation()">
 </div>
 
@@ -49,7 +52,14 @@
   <div id="configuration-status" class="data-status" role="status" aria-live="polite"></div>
 
   <div class="page-topbar">
-    <button type="button" class="btn-secondary page-back-btn" onclick="switchSection('home-section')">← กลับหน้าหลัก</button>
+    <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm page-back-btn" onclick="switchSection('home-section')">
+      <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+      <span>กลับหน้าหลัก</span>
+    </button>
+    <button type="button" id="btnRefreshHistory" class="ui-btn ui-btn-secondary ui-btn-sm history-refresh" onclick="loadUsageHistory()">
+      <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+      <span>รีเฟรช</span>
+    </button>
   </div>
 
   <div id="check-booking-section" class="section active">
@@ -58,15 +68,7 @@
       <p id="history-status" class="page-subtitle" role="status" aria-live="polite"></p>
     </div>
 
-    <div class="history-toolbar">
-      <button type="button" class="btn-secondary history-refresh" onclick="loadUsageHistory()">รีเฟรช</button>
-    </div>
-
     <div id="booking-details-content"></div>
-
-    <div class="page-footer-nav">
-      <button type="button" class="btn-secondary" onclick="switchSection('home-section')">← กลับหน้าหลัก</button>
-    </div>
   </div>
 </div>
 

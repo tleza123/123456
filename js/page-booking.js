@@ -27,12 +27,24 @@ async function copyPromptPay() {
       temp.remove();
     }
     if (btn) {
-      btn.textContent = 'คัดลอกเลขพร้อมเพย์แล้ว';
-      setTimeout(function() { if (btn) btn.textContent = 'คัดลอกเลขพร้อมเพย์'; }, 2000);
+      btn.innerHTML = Icons.check + '<span>คัดลอกแล้ว</span>';
+      clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(function() {
+        if (btn) btn.innerHTML = Icons.copy + '<span>คัดลอกพร้อมเพย์</span>';
+      }, 2000);
     }
   } catch (e) {
     if (btn) btn.textContent = 'คัดลอกไม่สำเร็จ';
   }
+}
+
+function stepBookingQty(id, delta) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  var cur = getSafeQuantity(id);
+  var next = Math.max(0, Math.min(999, cur + Number(delta || 0)));
+  el.value = next;
+  calculateTotal();
 }
 
 function getSafeQuantity(id) {
@@ -92,8 +104,7 @@ async function perform_submitOrder() {
   if (currentTotal <= 0) return alert('กรุณาเลือกเสื้ออย่างน้อย 1 ตัว');
 
   var btn = document.getElementById('btnBook');
-  btn.disabled = true;
-  btn.innerText = 'กำลังบันทึก...';
+  setButtonLoading(btn, true, 'กำลังบันทึก...');
 
   var otherNum = getSafeQuantity('qty-other-num');
   var xs = getSafeQuantity('qty-xs');
@@ -137,8 +148,7 @@ async function perform_submitOrder() {
   } catch (e) {
     alert('ส่งข้อมูลไม่สำเร็จ: ' + e.message);
   } finally {
-    btn.disabled = false;
-    btn.innerText = 'ถัดไป →';
+    setButtonLoading(btn, false, undefined, '<span>ถัดไป</span>' + Icons.arrowRight);
   }
 }
 
@@ -342,11 +352,11 @@ function renderSlipsList() {
   container.innerHTML = uploadedSlips.map(function(item, idx) {
     var statusBadge = '';
     if (item.status === 'uploading') {
-      statusBadge = '<span class="slip-badge-uploading"><span class="loading-spinner slip-mini-spinner"></span> กำลังอัปโหลด...</span>';
+      statusBadge = '<span class="slip-badge-uploading"><span class="ui-spinner ui-spinner-sm" aria-hidden="true"></span> กำลังอัปโหลด...</span>';
     } else if (item.status === 'done') {
       statusBadge = '<span class="slip-badge-done">' + Icons.check + ' อัปโหลดแล้ว</span>';
     } else {
-      statusBadge = '<span class="slip-badge-error">' + escapeHtml(item.error || 'ล้มเหลว') + '</span> <button type="button" class="btn-secondary slip-retry-inline" onclick="retrySlip(' + DE06.arg(item.id) + ')">ลองใหม่</button>';
+      statusBadge = '<span class="slip-badge-error">' + escapeHtml(item.error || 'ล้มเหลว') + '</span> <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm slip-retry-inline" onclick="retrySlip(' + DE06.arg(item.id) + ')">' + Icons.refresh + '<span>ลองใหม่</span></button>';
     }
 
     return '<div class="slip-item-card">' +
@@ -355,9 +365,8 @@ function renderSlipsList() {
           '<span class="slip-item-index">สลิปที่ ' + (idx + 1) + '</span>' +
           statusBadge +
         '</div>' +
-        '<button type="button" class="slip-remove-btn" onclick="removeSlip(' + DE06.arg(item.id) + ')">' +
-          '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>' +
-          'ลบ' +
+        '<button type="button" class="ui-close-btn slip-remove-btn" aria-label="ลบสลิปที่ ' + (idx + 1) + '" title="ลบสลิป" onclick="removeSlip(' + DE06.arg(item.id) + ')">' +
+          Icons.x +
         '</button>' +
       '</div>' +
       '<div class="slip-item-body">' +
@@ -385,8 +394,10 @@ function updateUploadButtonState() {
   if (!btnUpload) return;
 
   if (uploadedSlips.length === 0) {
+    btnUpload.classList.remove('is-loading');
+    btnUpload.removeAttribute('aria-busy');
     btnUpload.disabled = true;
-    btnUpload.innerText = 'แนบสลิปก่อนยืนยัน';
+    btnUpload.textContent = 'แนบสลิปก่อนยืนยัน';
     if (uploadMsg) uploadMsg.innerHTML = '';
     return;
   }
@@ -396,23 +407,26 @@ function updateUploadButtonState() {
   var doneCount = uploadedSlips.filter(function(s) { return s.status === 'done'; }).length;
 
   if (hasUploading) {
-    btnUpload.disabled = true;
-    btnUpload.innerText = 'กำลังอัปโหลดสลิป...';
+    setButtonLoading(btnUpload, true, 'กำลังอัปโหลดสลิป...');
     if (uploadMsg) {
-      uploadMsg.innerHTML = '<span style="color:#92400e; display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.clock + ' กำลังอัปโหลดสลิป ' + doneCount + '/' + uploadedSlips.length + '...</span>';
+      uploadMsg.innerHTML = '<span class="activity-inline-warn">' + Icons.clock + ' กำลังอัปโหลดสลิป ' + doneCount + '/' + uploadedSlips.length + '...</span>';
     }
   } else if (hasError) {
+    btnUpload.classList.remove('is-loading');
+    btnUpload.removeAttribute('aria-busy');
     btnUpload.disabled = true;
-    btnUpload.innerText = 'มีสลิปอัปโหลดไม่สำเร็จ กรุณาลองใหม่หรือลบออก';
+    btnUpload.textContent = 'สลิปไม่สำเร็จ กรุณาแก้ไข';
     if (uploadMsg) {
-      uploadMsg.innerHTML = '<span style="color:#991b1b;">บางสลิปอัปโหลดไม่สำเร็จ กรุณาลองใหม่หรือลบออก</span>';
+      uploadMsg.innerHTML = '<span class="activity-inline-err">บางสลิปอัปโหลดไม่สำเร็จ กรุณาลองใหม่หรือลบออก</span>';
     }
   } else if (doneCount > 0) {
+    btnUpload.classList.remove('is-loading');
+    btnUpload.removeAttribute('aria-busy');
     btnUpload.disabled = false;
     var slipLabel = doneCount === 1 ? '1 สลิป' : doneCount + ' สลิป';
-    btnUpload.innerHTML = '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.check + ' ยืนยันการชำระเงิน · ' + slipLabel + '</span>';
+    btnUpload.innerHTML = Icons.check + '<span>ยืนยันชำระเงิน · ' + slipLabel + '</span>';
     if (uploadMsg) {
-      uploadMsg.innerHTML = '<span style="color:#065f46; display:inline-flex; align-items:center; gap:0.25rem;">' + Icons.check + ' อัปโหลดสลิปพร้อมส่งแล้ว ' + doneCount + ' ใบ</span>';
+      uploadMsg.innerHTML = '<span class="activity-inline-ok">' + Icons.check + ' พร้อมส่งแล้ว ' + doneCount + ' ใบ</span>';
     }
   }
 }
@@ -455,8 +469,7 @@ async function perform_finalizeOrderFast() {
   }
 
   var btn = document.getElementById('btnUpload');
-  btn.disabled = true;
-  btn.innerHTML = '<span style="display:inline-flex; align-items:center; gap:0.375rem;">' + Icons.refresh + ' กำลังบันทึก...</span>';
+  setButtonLoading(btn, true, 'กำลังบันทึก...');
 
   try {
     var slipsData = doneSlips.map(function(s) {
@@ -542,10 +555,10 @@ async function perform_finalizeOrderFast() {
     uploadedSlips.forEach(function(s) { if (s.previewUrl) URL.revokeObjectURL(s.previewUrl); });
     uploadedSlips = [];
     renderSlipsList();
+    updateUploadButtonState();
     switchSection('done-section');
   } catch (e) {
     alert('เกิดข้อผิดพลาด: ' + e.message);
-    btn.disabled = false;
     updateUploadButtonState();
   }
 }

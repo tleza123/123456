@@ -41,38 +41,47 @@
 
 <div class="dashboard-container">
 
-  <!-- Sticky Topbar Header -->
+  <!-- Topbar Header -->
   <header class="admin-topbar">
     <div class="admin-topbar-brand">
       <div class="admin-brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
       </div>
       <h1>DE 06 Admin</h1>
       <span id="currentAdminBadge" class="admin-role-pill" style="display:none;"></span>
     </div>
     <div class="admin-topbar-actions">
-      <a href="index.html" class="btn-site-link">หน้าเว็บนักศึกษา</a>
-      <button type="button" id="headerLogoutBtn" onclick="logoutAdmin()" class="btn-topbar-danger" style="display:none;">ออกจากระบบ</button>
+      <a href="index.html" class="ui-btn ui-btn-secondary ui-btn-sm btn-site-link">
+        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        <span>หน้าเว็บนักศึกษา</span>
+      </a>
+      <button type="button" id="headerLogoutBtn" onclick="logoutAdmin()" class="ui-btn ui-btn-danger-soft ui-btn-sm btn-topbar-danger" style="display:none;">
+        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <span>ออกจากระบบ</span>
+      </button>
       <div class="am-wrap" id="headerUtilityMenuWrap" style="display:none;">
-        <button type="button" class="am-btn" aria-label="เมนูเพิ่มเติม" aria-haspopup="menu" aria-expanded="false" onclick="toggleActionMenu(this)">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        <button type="button" class="am-btn ui-icon-btn" aria-label="เมนูเพิ่มเติม" title="เมนูเพิ่มเติม" aria-haspopup="menu" aria-expanded="false" onclick="toggleActionMenu(this)">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
         </button>
         <div class="am-menu" role="menu">
-          <button type="button" id="headerRefreshBtn" role="menuitem" class="am-item" onclick="closeAllActionMenus(); refreshData()">โหลดข้อมูลใหม่</button>
+          <button type="button" id="headerRefreshBtn" role="menuitem" class="am-item" onclick="closeAllActionMenus(); refreshData()">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            <span>โหลดข้อมูลใหม่</span>
+          </button>
         </div>
       </div>
     </div>
   </header>
 
   <!-- Login Box (Dual-Mode: Master Admin & Student Admin) -->
-  <div class="box" id="loginBox" style="max-width: 31.25rem; margin: 1.5rem auto 0;">
+  <div class="box admin-login-box" id="loginBox">
     <div class="box-title">
       <span>เข้าสู่ระบบ Admin Dashboard</span>
     </div>
     <form id="adminLoginForm" onsubmit="event.preventDefault(); attemptLogin()">
       <label for="adminLoginInput">รหัสนักศึกษา</label>
       <input type="password" id="adminLoginInput" placeholder="รหัสนักศึกษา" autocomplete="current-password" required>
-      <button type="submit" style="width:100%; margin-top:.875rem;">เข้าสู่ระบบ</button>
+      <button type="submit" id="btnAdminLogin" class="ui-btn ui-btn-primary ui-btn-block">เข้าสู่ระบบ</button>
     </form>
     <div id="loginMsg"></div>
   </div>
@@ -82,21 +91,24 @@
 
     <!-- Navigation Tabs -->
     <div class="nav-tabs" role="tablist">
-      <button type="button" class="nav-tab active" onclick="switchTab('tab-activities')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>จัดการกิจกรรม</button>
-      <button type="button" class="nav-tab" onclick="switchTab('tab-announcement')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>ประกาศด่วนหน้าหลัก</button>
-      <button type="button" class="nav-tab" onclick="switchTab('tab-responses')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>ดูผลตอบรับและส่งออกชีต</button>
-      <button type="button" class="nav-tab" id="nav-tab-admins" onclick="switchTab('tab-admins')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>จัดการแอดมิน</button>
-      <button type="button" class="nav-tab" id="nav-tab-settings" onclick="switchTab('tab-settings')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>ตั้งค่าระบบและรหัสผ่าน</button>
-      <button type="button" class="nav-tab" id="nav-tab-logs" onclick="switchTab('tab-logs')"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>ประวัติการทำงาน</button>
+      <button type="button" class="nav-tab active" onclick="switchTab('tab-activities')"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>จัดการกิจกรรม</button>
+      <button type="button" class="nav-tab" onclick="switchTab('tab-announcement')"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>ประกาศด่วนหน้าหลัก</button>
+      <button type="button" class="nav-tab" onclick="switchTab('tab-responses')"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>ดูผลตอบรับและส่งออกชีต</button>
+      <button type="button" class="nav-tab" id="nav-tab-admins" onclick="switchTab('tab-admins')"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>จัดการแอดมิน</button>
+      <button type="button" class="nav-tab" id="nav-tab-settings" onclick="switchTab('tab-settings')"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>ตั้งค่าระบบและรหัสผ่าน</button>
+      <button type="button" class="nav-tab" id="nav-tab-logs" onclick="switchTab('tab-logs')"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>ประวัติการทำงาน</button>
     </div>
 
     <!-- TAB 1: จัดการกิจกรรม -->
     <div id="tab-activities" class="tab-pane active">
       <div class="box">
-        <div class="box-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+        <div class="box-title">
           <span>รายการกิจกรรมทั้งหมดในระบบ</span>
           <div class="activity-toolbar">
-            <button class="btn-success" onclick="openActivityChooser()">เพิ่มกิจกรรม</button>
+            <button type="button" class="ui-btn ui-btn-success ui-btn-sm" onclick="openActivityChooser()">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>เพิ่มกิจกรรม</span>
+            </button>
           </div>
         </div>
         <p id="activitySaveStatus" class="data-status" aria-live="polite"></p>
@@ -115,25 +127,23 @@
           <span>ประกาศด่วนหน้าหลัก</span>
         </div>
 
-        <div class="announcement-toggle-card">
-          <div>
-            <div style="font-weight: 600; color: var(--main-blue);">แสดงแถบแจ้งเตือนบนหน้าหลัก</div>
-          </div>
-          <label class="switch" style="margin: 0;">
-            <input type="checkbox" id="ann_enable">
-            <span class="slider"></span>
+        <div class="announcement-toggle-row">
+          <div style="font-weight: 600; color: var(--ui-text-accent);">แสดงแถบแจ้งเตือนบนหน้าหลัก</div>
+          <label class="ui-switch ui-switch-success">
+            <input type="checkbox" id="ann_enable" aria-label="แสดงแถบแจ้งเตือนบนหน้าหลัก">
+            <span class="ui-switch-track"></span>
           </label>
         </div>
 
         <div class="field-row">
           <input type="hidden" id="ann_icon" value="">
           <div>
-            <label>หัวข้อประกาศด่วน</label>
+            <label for="ann_title">หัวข้อประกาศด่วน</label>
             <input type="text" id="ann_title" placeholder="หัวข้อประกาศ">
           </div>
         </div>
 
-        <label>รายละเอียดประกาศ</label>
+        <label for="ann_desc">รายละเอียดประกาศ</label>
         <textarea id="ann_desc" placeholder="รายละเอียดประกาศ"></textarea>
 
         <div class="field-row">
@@ -148,7 +158,7 @@
               </select>
               <button type="button" class="vp-trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="ระดับความสำคัญ" onclick="toggleVisualPicker(this)">
                 <span class="vp-label">ประกาศทั่วไป</span>
-                <span class="vp-right"><span class="vp-preview"><span class="vp-dot" style="background:#133e87;"></span></span><svg class="vp-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></span>
+                <span class="vp-right"><span class="vp-preview"><span class="vp-dot" style="background:#133e87;"></span></span><svg class="vp-caret ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></span>
               </button>
               <div class="vp-menu" role="listbox">
                 <button type="button" class="vp-opt" role="option" aria-selected="false" data-vp-val="urgent" onclick="pickVisualOption(this, 'urgent')"><span class="vp-label">งานด่วนมาก</span><span class="vp-preview"><span class="vp-dot" style="background:#dc2626;"></span></span></button>
@@ -159,7 +169,7 @@
             </div>
           </div>
           <div>
-            <label>ปุ่มลิงก์ไปยัง</label>
+            <label for="ann_target_activity">ปุ่มลิงก์ไปยัง</label>
             <select id="ann_target_activity">
               <option value="">ไม่มีปุ่มลิงก์</option>
               <option value="booking-section">หน้าจองเสื้อช็อป</option>
@@ -173,7 +183,9 @@
           <span>ส่งแจ้งเตือนเข้าโทรศัพท์</span>
           <div class="responses-toolbar-actions">
             <span id="pushSubCount" class="task-type-badge">กำลังตรวจสอบ...</span>
-            <button type="button" class="btn-secondary btn-sm" onclick="loadPushSubscriberCount()">รีเฟรช</button>
+            <button type="button" id="btnRefreshPushCount" class="ui-icon-btn" aria-label="รีเฟรชจำนวนอุปกรณ์" title="รีเฟรช" onclick="loadPushSubscriberCount()">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
           </div>
         </div>
 
@@ -197,8 +209,11 @@
           </div>
         </div>
 
-        <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
-          <button type="button" id="btnSendPush" class="btn-success" onclick="sendPushNotification()">ส่งแจ้งเตือนทันที</button>
+        <div class="checkin-action-group">
+          <button type="button" id="btnSendPush" class="ui-btn ui-btn-success" onclick="sendPushNotification()">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            <span>ส่งแจ้งเตือน</span>
+          </button>
         </div>
         <p id="pushSendStatus" class="data-status" aria-live="polite" style="margin-top:0.75rem;"></p>
       </div>
@@ -210,10 +225,13 @@
         <div class="box-title">
           <span>ดูผลตอบรับและส่งออกชีต</span>
           <div class="responses-toolbar-actions">
-            <button type="button" id="btnSyncSheetTab" class="btn-sheets btn-sm" onclick="syncCurrentResponseToSheet()" hidden>ซิงค์เข้า Google Sheets</button>
+            <button type="button" id="btnSyncSheetTab" class="ui-btn ui-btn-success ui-btn-sm" onclick="syncCurrentResponseToSheet()" hidden>
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span>ซิงค์ชีต</span>
+            </button>
             <div class="am-wrap" id="responsesToolbarMenu">
               <button type="button" class="am-btn btn-sm" aria-label="ตัวเลือกข้อมูล" aria-haspopup="menu" aria-expanded="false" onclick="toggleActionMenu(this)">
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
                 <span>ตัวเลือก</span>
               </button>
               <div class="am-menu" role="menu">
@@ -231,7 +249,7 @@
         <p id="sheetSyncStatus" class="data-status" aria-live="polite"></p>
 
         <div id="responsesContent" style="margin-top: 1.25rem;">
-          <div style="text-align: center; color: var(--text-muted); padding: 1.875rem;">
+          <div class="admin-empty-state">
             เลือกกิจกรรมด้านบนเพื่อดูผลตอบรับ
           </div>
         </div>
@@ -241,10 +259,13 @@
           <div class="box-title">
             <span>รายการจองเสื้อช็อปและสลิปชำระเงิน</span>
             <div class="responses-toolbar-actions">
-              <button type="button" class="btn-sheets btn-sm" onclick="exportBookingsToCSV()">ส่งออก CSV</button>
+              <button type="button" class="ui-btn ui-btn-success ui-btn-sm" onclick="exportBookingsToCSV()">
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>ส่งออก CSV</span>
+              </button>
               <div class="am-wrap">
                 <button type="button" class="am-btn btn-sm" aria-label="ตัวเลือกการจองเสื้อ" aria-haspopup="menu" aria-expanded="false" onclick="toggleActionMenu(this)">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+                  <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
                   <span>ตัวเลือก</span>
                 </button>
                 <div class="am-menu" role="menu">
@@ -266,55 +287,58 @@
             <div class="stat-card-premium is-total">
               <div class="bento-kpi-head">
                 <div class="stat-title">ยอดเสื้อชำระแล้ว</div>
-                <span class="bento-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>
+                <span class="bento-kpi-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>
               </div>
-              <div class="stat-value"><span id="stat_paid_shirts_val" style="color:var(--main-blue);">0</span> <span style="font-size:1rem; font-weight: 400; color:#526173;">ตัว</span></div>
-              <div class="stat-subtext" id="stat_shirts_subtext">จากยอดจองทั้งหมด <b id="stat_total_shirts">0</b> ตัว • รอชำระ <b id="stat_pending_shirts_val" style="color:#b45309;">0</b> ตัว</div>
+              <div class="stat-value"><span id="stat_paid_shirts_val" style="color:var(--ui-text-accent);">0</span> <span class="checkin-summary-unit">ตัว</span></div>
+              <div class="stat-subtext" id="stat_shirts_subtext">จากยอดจองทั้งหมด <b id="stat_total_shirts">0</b> ตัว • รอชำระ <b id="stat_pending_shirts_val" style="color:var(--ui-action-warning);">0</b> ตัว</div>
             </div>
 
             <div class="stat-card-premium is-ontime">
               <div class="bento-kpi-head">
                 <div class="stat-title">ผู้สั่งซื้อที่ชำระแล้ว</div>
-                <span class="bento-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                <span class="bento-kpi-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
               </div>
-              <div class="stat-value"><span id="stat_paid_orders_val" style="color:#15803d;">0</span> <span style="font-size:1rem; font-weight: 400; color:#526173;">คน</span></div>
-              <div class="stat-subtext" id="stat_orders_subtext">จากทั้งหมด <b id="stat_total_orders">0</b> คน • รอชำระ <b id="stat_pending_count" style="color:#b45309;">0</b> คน</div>
+              <div class="stat-value"><span id="stat_paid_orders_val" style="color:var(--ui-action-success);">0</span> <span class="checkin-summary-unit">คน</span></div>
+              <div class="stat-subtext" id="stat_orders_subtext">จากทั้งหมด <b id="stat_total_orders">0</b> คน • รอชำระ <b id="stat_pending_count" style="color:var(--ui-action-warning);">0</b> คน</div>
             </div>
 
             <div class="stat-card-premium is-ontime">
               <div class="bento-kpi-head">
                 <div class="stat-title">ยอดชำระที่บันทึก</div>
-                <span class="bento-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg></span>
+                <span class="bento-kpi-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg></span>
               </div>
-              <div class="stat-value" id="stat_total_income" style="color:#15803d;">0 ฿</div>
+              <div class="stat-value" id="stat_total_income" style="color:var(--ui-action-success);">0 ฿</div>
               <div class="stat-subtext" id="stat_income_subtext">จากยอดคำสั่งซื้อทั้งหมด 0 ฿</div>
             </div>
 
             <div class="stat-card-premium is-total">
               <div class="bento-kpi-head">
                 <div class="stat-title">ความคืบหน้าการชำระเงิน</div>
-                <span class="bento-kpi-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></span>
+                <span class="bento-kpi-icon" aria-hidden="true"><svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></span>
               </div>
-              <div class="stat-value" id="stat_payment_percentage" style="color:var(--main-blue);">0%</div>
+              <div class="stat-value" id="stat_payment_percentage" style="color:var(--ui-text-accent);">0%</div>
               <div class="bento-kpi-bar">
                 <div id="stat_payment_progress_fill" class="bento-kpi-fill" style="width: 0%;"></div>
               </div>
             </div>
           </div>
 
-          <div id="pendingAlertBanner" style="display:none; background:#fffbeb; border:1px solid #fde68a; border-radius:0.75rem; padding:0.75rem 1rem; margin: 0.9375rem 0; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.625rem;">
-            <div style="font-size:0.8125rem; color:#92400e; display:flex; align-items:center; gap:0.5rem;">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+          <div id="pendingAlertBanner" class="admin-alert-banner">
+            <div class="admin-alert-text">
+              <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
               <span>มีคำสั่งซื้อที่<b>รอชำระเงิน <span id="pendingBannerCount">0</span> รายการ</b></span>
             </div>
-            <button type="button" class="btn-secondary btn-sm" style="background:white; color:#b45309; border-color:#fde68a; font-weight: 400;" onclick="filterTableByPending()">ดูรายชื่อผู้รอชำระ →</button>
+            <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="filterTableByPending()">
+              <span>ดูผู้รอชำระ</span>
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </button>
           </div>
 
           <div class="size-summary-box">
             <div class="size-summary-header">
               <div class="size-summary-title">
                 <span>สรุปยอดสั่งเสื้อแยกตามไซส์</span>
-                <span id="size_summary_badge" style="font-size:0.75rem; background:#dbeafe; color:#1e40af; padding:0.1875rem 0.625rem; border-radius:1.25rem; font-weight: 400;">รวม 0 ตัว</span>
+                <span id="size_summary_badge" class="admin-badge is-blue is-pill">รวม 0 ตัว</span>
               </div>
               <div class="size-filter-tabs">
                 <button type="button" class="size-filter-tab active" id="btn-size-paid" onclick="setSizeBreakdownView('paid')">เฉพาะชำระแล้ว</button>
@@ -347,16 +371,16 @@
                   <th>รหัส นศ.</th>
                   <th>ชื่อ-สกุล</th>
                   <th>รายการที่จอง</th>
-                  <th style="text-align:center;">จำนวน</th>
+                  <th class="admin-cell-center">จำนวน</th>
                   <th>ยอดเงิน</th>
                   <th>สถานะ</th>
                   <th>วัน-เวลาโอน</th>
                   <th>หลักฐานสลิป</th>
                 </tr>
               </thead>
-              <tbody id="bookingsTableBody" aria-live="polite">
+              <tbody id="bookingsTableBody" class="ui-busy-region" aria-live="polite">
                 <tr>
-                  <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 1.875rem;">
+                  <td colspan="8" style="text-align: center; color: var(--ui-text-secondary); padding: 1.875rem;">
                     เลือกการจองเสื้อช็อปเพื่อโหลดข้อมูล
                   </td>
                 </tr>
@@ -370,10 +394,12 @@
         <div id="responsesInquiriesPanel" hidden style="margin-top: 1.25rem;">
           <div class="box-title">
             <span>ข้อความสอบถามจากนักศึกษา</span>
-            <button type="button" class="btn-secondary btn-sm" onclick="loadInquiriesData()">รีเฟรชข้อความ</button>
+            <button type="button" class="ui-icon-btn" aria-label="รีเฟรชข้อความ" title="รีเฟรช" onclick="loadInquiriesData()">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
           </div>
-          <div id="inquiriesContainer" style="overflow-x: auto;">
-            <div style="text-align:center; padding:1.875rem; color:#526173;">กำลังโหลดข้อความ...</div>
+          <div id="inquiriesContainer">
+            <div class="admin-loading-state"><span class="ui-spinner ui-spinner-lg" aria-hidden="true"></span><span>กำลังโหลดข้อความ...</span></div>
           </div>
         </div>
       </div>
@@ -409,7 +435,10 @@
         </div>
         <label for="cfg_masterSheetUrl">ลิงก์ Google Sheet หลักของสาขา</label>
         <input type="text" id="cfg_masterSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/..." oninput="updateMasterSheetLink()">
-        <a id="btnOpenMasterSheet" class="btn-secondary btn-sm checkin-map-link" href="#" target="_blank" rel="noopener noreferrer" hidden>เปิดไฟล์ชีตหลักของสาขา</a>
+        <a id="btnOpenMasterSheet" class="ui-btn ui-btn-secondary ui-btn-sm checkin-map-link" href="#" target="_blank" rel="noopener noreferrer" hidden>
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          <span>เปิดชีตหลัก</span>
+        </a>
       </div>
 
       <div class="box">
@@ -432,14 +461,17 @@
         </div>
 
         <!-- Form Add Student Admin -->
-        <div style="background:#f8fafc; border:1px solid #dce2e8; border-radius:0.75rem; padding:1.125rem; margin-bottom:1.5rem;">
+        <div class="admin-inline-section">
           <h2 class="admin-subheading" style="margin-bottom:0.75rem;">เพิ่มนักศึกษาเป็นผู้ดูแลระบบ</h2>
           <div class="field-row">
             <div style="flex:1;">
               <label for="newAdminStudentId">รหัสนักศึกษา</label>
               <div class="admin-lookup-row">
                 <input type="text" id="newAdminStudentId" placeholder="รหัสนักศึกษา" oninput="lookupStudentNameForAdmin(this.value)">
-                <button type="button" class="btn-secondary btn-sm" onclick="lookupStudentNameForAdmin(document.getElementById('newAdminStudentId').value)">ค้นหาชื่อ</button>
+                <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="lookupStudentNameForAdmin(document.getElementById('newAdminStudentId').value)">
+                  <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <span>ค้นหา</span>
+                </button>
               </div>
             </div>
             <div style="flex:1;">
@@ -448,15 +480,20 @@
             </div>
           </div>
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.875rem; flex-wrap:wrap; gap:0.5rem;">
-            <span id="newAdminLookupMsg" style="font-size:0.75rem; color:var(--text-muted);"></span>
-            <button type="button" class="btn-success btn-sm" onclick="addStudentAdmin()" style="padding:0.625rem 1.25rem; font-size:0.8125rem;">+ เพิ่มแอดมิน</button>
+            <span id="newAdminLookupMsg" class="admin-muted-text"></span>
+            <button type="button" class="ui-btn ui-btn-success ui-btn-sm" onclick="addStudentAdmin()">
+              <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>เพิ่มแอดมิน</span>
+            </button>
           </div>
         </div>
 
         <!-- Table of Active Student Admins -->
         <div class="section-header-row">
           <h2 class="admin-subheading">รายชื่อผู้ดูแลระบบที่เป็นนักศึกษา</h2>
-          <button type="button" class="btn-secondary btn-sm" onclick="renderStudentAdminsList()">รีเฟรชรายชื่อ</button>
+          <button type="button" class="ui-icon-btn" aria-label="รีเฟรชรายชื่อ" title="รีเฟรช" onclick="renderStudentAdminsList()">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
         </div>
         <div id="studentAdminsTableContainer">
           <!-- Rendered dynamically -->
@@ -469,18 +506,22 @@
       <div class="box">
         <div class="box-title">
           <span>ประวัติการแก้ไข</span>
-          <button type="button" class="btn-secondary btn-sm" onclick="loadAdminAuditLogs()">รีเฟรชประวัติ</button>
+          <button type="button" class="ui-icon-btn" aria-label="รีเฟรชประวัติการแก้ไข" title="รีเฟรช" onclick="loadAdminAuditLogs()">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
         </div>
-        <div id="adminAuditLogsContainer" style="overflow-x: auto; margin-bottom: 1.875rem;">
-          <div style="text-align:center; padding:1.875rem; color:#526173;">กำลังโหลดประวัติการแก้ไข...</div>
+        <div id="adminAuditLogsContainer" style="margin-bottom: 1.5rem;">
+          <div class="admin-loading-state"><span class="ui-spinner ui-spinner-lg" aria-hidden="true"></span><span>กำลังโหลดประวัติการแก้ไข...</span></div>
         </div>
 
-        <div class="box-title" style="border-top:1px solid #dce2e8; padding-top:1.25rem; margin-top:1.25rem;">
+        <div class="box-title box-title-divider">
           <span>ประวัติการเข้าสู่ระบบ</span>
-          <button type="button" class="btn-secondary btn-sm" onclick="loadAdminLogs()">รีเฟรชข้อมูล</button>
+          <button type="button" class="ui-icon-btn" aria-label="รีเฟรชประวัติการเข้าสู่ระบบ" title="รีเฟรช" onclick="loadAdminLogs()">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          </button>
         </div>
-        <div id="adminLogsContainer" style="overflow-x: auto;">
-          <div style="text-align:center; padding:1.875rem; color:#526173;">กำลังโหลดประวัติ...</div>
+        <div id="adminLogsContainer">
+          <div class="admin-loading-state"><span class="ui-spinner ui-spinner-lg" aria-hidden="true"></span><span>กำลังโหลดประวัติ...</span></div>
         </div>
       </div>
     </div>
@@ -489,8 +530,9 @@
     <div class="floating-save-bar">
       <div class="floating-save-row">
         <span id="floatingSaveLabel">บันทึกการเปลี่ยนแปลงทั้งหมด</span>
-        <button type="button" id="btnSaveAllChanges" class="btn-success floating-save-btn" onclick="saveAllChanges()">
-          บันทึกข้อมูลทั้งหมด
+        <button type="button" id="btnSaveAllChanges" class="ui-btn ui-btn-success floating-save-btn" onclick="saveAllChanges()">
+          <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          <span>บันทึกข้อมูลทั้งหมด</span>
         </button>
       </div>
       <div id="globalMsg" class="floating-save-msg" role="status" aria-live="polite"></div>
@@ -502,9 +544,11 @@
 <!-- Modal for Viewing Image (Slip or Attached Image) -->
 <div id="imagePreviewModal" class="modal-overlay" onclick="closeImageModal(event)">
   <div class="modal-content" onclick="event.stopPropagation()">
-    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 0.9375rem;">
-      <h2 id="imageModalTitle" class="modal-heading">ดูรูปภาพ</h2>
-      <button class="btn-secondary btn-sm" onclick="closeImageModal()">ปิด</button>
+    <div class="ui-dialog-header">
+      <h2 id="imageModalTitle" class="ui-dialog-title">ดูรูปภาพ</h2>
+      <button type="button" class="ui-close-btn" aria-label="ปิด" title="ปิด" onclick="closeImageModal()">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
     </div>
     <div id="imageModalBody" style="text-align: center;">
       <!-- Image loaded here -->
@@ -514,17 +558,22 @@
 
 <div id="activityTypeDialog" class="activity-type-overlay" style="display:none;" aria-labelledby="activityTypeTitle" onclick="if(event.target===this) closeActivityChooser()">
   <div class="activity-type-panel">
-    <div class="activity-dialog-header"><h2 id="activityTypeTitle">เพิ่มกิจกรรม</h2><button type="button" class="btn-secondary" onclick="closeActivityChooser()">ปิด</button></div>
+    <div class="ui-dialog-header">
+      <h2 id="activityTypeTitle" class="ui-dialog-title">เพิ่มกิจกรรม</h2>
+      <button type="button" class="ui-close-btn" aria-label="ปิด" title="ปิด" onclick="closeActivityChooser()">
+        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
     <div class="activity-type-grid">
-      <button type="button" onclick="chooseActivityType('announcement')"><span class="activity-type-text"><strong>ประกาศ</strong><span>ข่าวสารและกำหนดการ</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span></button>
-      <button type="button" onclick="chooseActivityType('poll')"><span class="activity-type-text"><strong>โหวต</strong><span>ตัวเลือกและรูปประกอบ</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></span></button>
-      <button type="button" onclick="chooseActivityType('form')"><span class="activity-type-text"><strong>แบบฟอร์ม</strong><span>คำถามและรับสมัคร</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span></button>
-      <button type="button" onclick="chooseActivityType('comment')"><span class="activity-type-text"><strong>พูดคุย</strong><span>ความคิดเห็นและรูปภาพ</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span></button>
-      <button type="button" onclick="chooseActivityType('product')"><span class="activity-type-text"><strong>เพิ่มการขายสินค้า</strong><span>ราคา แบบ สี และไซส์</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg></span></button>
-      <button type="button" onclick="chooseActivityType('checkin')"><span class="activity-type-text"><strong>เช็คชื่อ</strong><span>พิกัด รัศมี และเวลา</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span></button>
-      <button type="button" onclick="chooseActivityType('registration')"><span class="activity-type-text"><strong>ลงทะเบียน</strong><span>รันเลขที่นั่งและเช็คอิน</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v14"/></svg></span></button>
-      <button type="button" onclick="chooseActivityType('link')"><span class="activity-type-text"><strong>ลิงก์</strong><span>เว็บไซต์หรือแบบฟอร์มภายนอก</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span></button>
-      <button type="button" onclick="chooseActivityType('html')"><span class="activity-type-text"><strong>HTML</strong><span>เนื้อหากำหนดเอง</span></span><span class="activity-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('announcement')"><span class="activity-type-text"><strong>ประกาศ</strong><span>ข่าวสารและกำหนดการ</span></span><span class="activity-type-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('poll')"><span class="activity-type-text"><strong>โหวต</strong><span>ตัวเลือกและรูปประกอบ</span></span><span class="activity-type-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('form')"><span class="activity-type-text"><strong>แบบฟอร์ม</strong><span>คำถามและรับสมัคร</span></span><span class="activity-type-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('comment')"><span class="activity-type-text"><strong>พูดคุย</strong><span>ความคิดเห็นและรูปภาพ</span></span><span class="activity-type-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('product')"><span class="activity-type-text"><strong>เพิ่มการขายสินค้า</strong><span>ราคา แบบ สี และไซส์</span></span><span class="activity-type-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 0 1-8 0"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('checkin')"><span class="activity-type-text"><strong>เช็คชื่อ</strong><span>พิกัด รัศมี และเวลา</span></span><span class="activity-type-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('registration')"><span class="activity-type-text"><strong>ลงทะเบียน</strong><span>รันเลขที่นั่งและเช็คอิน</span></span><span class="activity-type-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z"/><path d="M13 5v14"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('link')"><span class="activity-type-text"><strong>ลิงก์</strong><span>เว็บไซต์หรือแบบฟอร์มภายนอก</span></span><span class="activity-type-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span></button>
+      <button type="button" onclick="chooseActivityType('html')"><span class="activity-type-text"><strong>HTML</strong><span>เนื้อหากำหนดเอง</span></span><span class="activity-type-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span></button>
     </div>
   </div>
 </div>

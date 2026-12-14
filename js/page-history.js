@@ -44,6 +44,11 @@ function historyAttachment(slip, index, fallbackTime) {
     (file && !file.startsWith('data:') ? '<a href="' + escapeHtml(file) + '" target="_blank" rel="noopener noreferrer">เปิดไฟล์สลิป</a>' : '') + '</div>';
 }
 
+function historyChevronSvg() {
+  if (typeof Icons !== 'undefined' && Icons.chevronDown) return Icons.chevronDown;
+  return '<svg class="ui-icon ui-icon-sm ui-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+}
+
 function historyBooking(data, source) {
   var slips = Array.isArray(data.slips) && data.slips.length ? data.slips :
     Array.isArray(data.slipUrls) && data.slipUrls.length ? data.slipUrls :
@@ -58,8 +63,8 @@ function historyBooking(data, source) {
   var body = '<p>ไซส์ที่จอง: ' + historyText(summary) + '</p><p>ยอดสั่งซื้อ: ' + money(data.totalPrice) + '</p>' +
     '<p>สถานะ: ' + (paid ? 'ชำระเงินแล้ว' : 'รอชำระเงิน') + '</p><p>ยอดชำระที่บันทึก: ' + money(data.paidAmount) + '</p>';
   if (data.updatedAt) body += '<p>ปรับปรุงล่าสุด: ' + historyText(historyTime(data.updatedAt)) + '</p>';
-  body += slips.length ? '<details><summary>สลิปที่แนบ ' + slips.length + ' ใบ</summary>' + slips.map(function(s, i) { return historyAttachment(s, i, data.transferDateTime || data.transferTime); }).join('') + '</details>' : '<p>ยังไม่มีสลิปแนบ</p>';
-  if (source === 'bookings') body += '<button type="button" class="btn-secondary" onclick="goToReuploadSlips()">' + (slips.length ? 'จัดการสลิป' : 'แนบสลิป') + '</button>';
+  body += slips.length ? '<details><summary class="ui-disclosure-btn"><span>สลิปที่แนบ ' + slips.length + ' ใบ</span>' + historyChevronSvg() + '</summary>' + slips.map(function(s, i) { return historyAttachment(s, i, data.transferDateTime || data.transferTime); }).join('') + '</details>' : '<p>ยังไม่มีสลิปแนบ</p>';
+  if (source === 'bookings') body += '<div class="history-action-row"><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="goToReuploadSlips()">' + (slips.length ? 'จัดการสลิป' : 'แนบสลิป') + '</button></div>';
   return { type: 'booking', title: 'จองเสื้อช็อป', time: historyDate(data.bookedAt || data.createdAt || data.updatedAt), timeLabel: data.bookedAt || data.createdAt ? 'จองเมื่อ' : 'บันทึกล่าสุด', body: body };
 }
 
@@ -72,7 +77,7 @@ function historySubmission(data, source) {
   else if (type === 'comment' || type === 'inquiry') {
     body = '<p class="history-answer">' + historyText(data.message) + '</p>';
     var image = historyUrl(data.imageUrl);
-    if (image) body += '<details><summary>รูปภาพที่แนบ</summary><img loading="lazy" decoding="async" src="' + escapeHtml(image) + '" alt="รูปภาพประกอบความคิดเห็น"></details>';
+    if (image) body += '<details><summary class="ui-disclosure-btn"><span>รูปภาพที่แนบ</span>' + historyChevronSvg() + '</summary><img loading="lazy" decoding="async" src="' + escapeHtml(image) + '" alt="รูปภาพประกอบความคิดเห็น"></details>';
   } else if (type === 'registration') {
     var groupLine = '';
     if (data.regGroup && (data.regGroup.name || data.regGroup.shape) && !(task && task.regGroupDisplay === 'hidden')) {
@@ -96,7 +101,7 @@ function historySubmission(data, source) {
     if (type === 'product_order') {
       var pSlips = Array.isArray(data.slips) && data.slips.length ? data.slips : (data.slipImageUrl || data.slipFileUrl ? [{ imageUrl: data.slipImageUrl, fileUrl: data.slipFileUrl || data.slipImageUrl, transferDateTime: data.transferDateTime || '' }] : []);
       if (pSlips.length) {
-        body += '<details><summary>สลิปที่แนบ ' + pSlips.length + ' ใบ</summary>' + pSlips.map(function(s, i) { return historyAttachment(s, i, data.transferDateTime); }).join('') + '</details>';
+        body += '<details><summary class="ui-disclosure-btn"><span>สลิปที่แนบ ' + pSlips.length + ' ใบ</span>' + historyChevronSvg() + '</summary>' + pSlips.map(function(s, i) { return historyAttachment(s, i, data.transferDateTime); }).join('') + '</details>';
       }
     }
   }
@@ -113,7 +118,7 @@ function renderUsageHistory() {
   if (rows.length > usageHistory.visible) {
     var more = document.createElement('button');
     more.type = 'button';
-    more.className = 'btn-secondary';
+    more.className = 'ui-btn ui-btn-secondary ui-btn-block history-more-btn';
     more.textContent = 'ดูเพิ่มเติม';
     more.onclick = appendUsageHistory;
     container.appendChild(more);
@@ -123,7 +128,7 @@ function renderUsageHistory() {
 function appendUsageHistory() {
   var container = document.getElementById('booking-details-content');
   var list = container.querySelector('.history-list');
-  var more = container.querySelector('button.btn-secondary');
+  var more = container.querySelector('button.history-more-btn');
   usageHistory.visible += 20;
   if (list) {
     list.insertAdjacentHTML('beforeend', usageHistory.rows.slice(usageHistory.rendered, usageHistory.visible).map(function(row) {
@@ -152,17 +157,32 @@ async function readUsageHistory() {
   usageHistory.visible = 20;
   var container = document.getElementById('booking-details-content');
   var status = document.getElementById('history-status');
+  var refreshBtn = typeof document !== 'undefined' && document.getElementById ? document.getElementById('btnRefreshHistory') : null;
+  if (refreshBtn && refreshBtn.classList) {
+    refreshBtn.classList.add('is-loading');
+    refreshBtn.disabled = true;
+    refreshBtn.setAttribute('aria-busy', 'true');
+  }
   status.textContent = 'กำลังโหลด...';
   container.setAttribute('aria-busy', 'true');
   container.innerHTML = '<div class="history-list" aria-hidden="true">' + Array.from({ length: 3 }, function() {
-    return '<div class="history-card"><div class="skeleton-line"></div><div class="skeleton-line"></div><div class="skeleton-line"></div></div>';
+    return '<div class="history-card"><div class="ui-skeleton ui-skeleton-title"></div><div class="ui-skeleton ui-skeleton-text" style="margin-top:0.75rem;"></div><div class="ui-skeleton ui-skeleton-text" style="width:65%; margin-top:0.625rem;"></div></div>';
   }).join('') + '</div>';
   var sources = ['bookings', 'orders_shirts', 'votes', 'comments', 'dynamic_submissions', 'inquiries'];
-  var results = await Promise.allSettled(sources.map(function(source) {
-    if (source === 'bookings') return db.collection(source).doc(studentId).get();
-    var query = db.collection(source).where('studentId', '==', studentId);
-    return typeof DE06 !== 'undefined' ? DE06.allDocuments(query) : query.get();
-  }));
+  var results;
+  try {
+    results = await Promise.allSettled(sources.map(function(source) {
+      if (source === 'bookings') return db.collection(source).doc(studentId).get();
+      var query = db.collection(source).where('studentId', '==', studentId);
+      return typeof DE06 !== 'undefined' ? DE06.allDocuments(query) : query.get();
+    }));
+  } finally {
+    if (refreshBtn && refreshBtn.classList) {
+      refreshBtn.classList.remove('is-loading');
+      refreshBtn.disabled = false;
+      refreshBtn.removeAttribute('aria-busy');
+    }
+  }
   if (request !== usageHistory.request || currentStudentId !== studentId) return;
   var rows = [];
   var votes = new Map();

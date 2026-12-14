@@ -24,7 +24,7 @@ function renderShopSection() {
         '<h3 class="product-card-title">เสื้อช็อปสาขาวิชา DE 06</h3>' +
         '<p class="product-card-desc">ผ้าคอมทวิว ปักโลโก้สาขาวิชา Digital Entrepreneur</p>' +
       '</div>' +
-      '<button type="button" class="btn-success product-card-btn" onclick="goToSection(\'booking-section\')">สั่งจองเสื้อช็อป →</button>' +
+      '<button type="button" class="ui-btn ui-btn-success ui-btn-block product-card-btn" onclick="goToSection(\'booking-section\')"><span>จองเสื้อช็อป</span>' + Icons.arrowRight + '</button>' +
     '</div>' +
 
     '<div class="product-card">' +
@@ -37,7 +37,7 @@ function renderShopSection() {
         '<h3 class="product-card-title">เสื้อยืดกิจกรรมสาขา DE 06</h3>' +
         '<p class="product-card-desc">เสื้อยืดคอกลมผ้า Cotton 100% สำหรับใส่ร่วมกิจกรรมสาขา</p>' +
       '</div>' +
-      '<button type="button" class="btn-secondary product-card-btn" disabled>เปิดจองเร็วๆ นี้</button>' +
+      '<button type="button" class="ui-btn ui-btn-secondary ui-btn-block product-card-btn" disabled>เปิดจองเร็วๆ นี้</button>' +
     '</div>' +
 
     '<div class="product-card">' +
@@ -50,7 +50,7 @@ function renderShopSection() {
         '<h3 class="product-card-title">ของที่ระลึกและเข็มกลัด DE 06</h3>' +
         '<p class="product-card-desc">พวงกุญแจอะคริลิคและเข็มกลัดโลหะลาย DE 06</p>' +
       '</div>' +
-      '<button type="button" class="btn-secondary product-card-btn" disabled>เปิดจองเร็วๆ นี้</button>' +
+      '<button type="button" class="ui-btn ui-btn-secondary ui-btn-block product-card-btn" disabled>เปิดจองเร็วๆ นี้</button>' +
     '</div>';
 
   var customHtml = customProducts.map(function(item) {
@@ -72,7 +72,7 @@ function renderShopSection() {
         '<h3 class="product-card-title">' + escapeHtml(stripEmojis(item.title)) + '</h3>' +
         '<p class="product-card-desc">' + escapeHtml(stripEmojis(item.desc || '')) + '</p>' +
       '</div>' +
-      '<button type="button" class="btn-success product-card-btn" onclick="' + escapeHtml(actionStr) + '">สั่งจองสินค้า →</button>' +
+      '<button type="button" class="ui-btn ui-btn-success ui-btn-block product-card-btn" onclick="' + escapeHtml(actionStr) + '"><span>สั่งจองสินค้า</span>' + Icons.arrowRight + '</button>' +
     '</div>';
   }).join('');
 

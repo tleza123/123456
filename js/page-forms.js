@@ -26,7 +26,7 @@ function renderFormsSection() {
         '</div>' +
         '<div class="task-desc">' + escapeHtml(stripEmojis(f.desc || '')) + '</div>' +
       '</div>' +
-      '<button type="button" class="task-btn btn-success" onclick="goToSection(' + DE06.arg('dynamic-' + f.id) + ')">เปิดทำแบบสอบถามนี้ →</button>' +
+      '<button type="button" class="ui-btn ui-btn-success ui-btn-block task-btn" onclick="goToSection(' + DE06.arg('dynamic-' + f.id) + ')"><span>ทำแบบสอบถาม</span>' + Icons.arrowRight + '</button>' +
     '</div>';
   }).join('');
 }
@@ -57,12 +57,11 @@ async function perform_submitInquiry(e) {
   var feedbackEl = document.getElementById('inquiryMsg');
 
   if (!msg || !contact) {
-    feedbackEl.innerHTML = '<span style="color:#991b1b;">กรุณากรอกข้อความและช่องทางติดต่อกลับ</span>';
+    feedbackEl.innerHTML = '<span class="activity-inline-err">กรุณากรอกข้อความและช่องทางติดต่อกลับ</span>';
     return;
   }
 
-  btn.disabled = true;
-  btn.innerText = 'กำลังส่ง...';
+  setButtonLoading(btn, true, 'กำลังส่ง...');
   feedbackEl.innerHTML = '';
 
   try {
@@ -89,16 +88,15 @@ async function perform_submitInquiry(e) {
       }
     }
 
-    feedbackEl.innerHTML = '<span style="color:#065f46; font-weight:600;">ส่งข้อความสอบถามแล้ว</span>';
+    feedbackEl.innerHTML = '<span class="activity-inline-ok">' + Icons.check + ' ส่งข้อความสอบถามแล้ว</span>';
     if (identity !== currentStudentId) return;
     document.getElementById('inquiryMessage').value = '';
     document.getElementById('inquiryContact').value = '';
   } catch (err) {
     console.error('Submit inquiry error:', err);
-    feedbackEl.innerHTML = '<span style="color:#991b1b;">ส่งข้อความไม่สำเร็จ: ' + escapeHtml(err.message) + '</span>';
+    feedbackEl.innerHTML = '<span class="activity-inline-err">ส่งข้อความไม่สำเร็จ: ' + escapeHtml(err.message) + '</span>';
   } finally {
-    btn.disabled = false;
-    btn.innerText = 'ส่งข้อความสอบถาม →';
+    setButtonLoading(btn, false, undefined, Icons.send + '<span>ส่งคำถาม</span>');
   }
 }
 

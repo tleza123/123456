@@ -39,7 +39,7 @@ async function checkStudent() {
     DE06.unlock(key);
     if (generation === studentLoginGeneration) {
       var button = document.getElementById('btnLogin');
-      if (button) { button.disabled = false; button.innerText = 'เข้าสู่ระบบ →'; }
+      if (button) setButtonLoading(button, false, undefined, '<span>เข้าสู่ระบบ</span>' + Icons.arrowRight);
     }
   }
 }
@@ -85,7 +85,7 @@ async function performCheckStudent(generation) {
     } catch (e) {}
   }
 
-  if (btn) { btn.disabled = true; btn.innerText = 'กำลังตรวจสอบ...'; }
+  if (btn) setButtonLoading(btn, true, 'กำลังตรวจสอบ...');
   try {
     var fast = await lookupStudentFast(id);
     if (generation !== studentLoginGeneration || (idEl && idEl.value.trim() !== id)) return;
@@ -111,8 +111,7 @@ async function performCheckStudent(generation) {
     }
   } finally {
     if (generation === studentLoginGeneration && btn) {
-      btn.disabled = false;
-      btn.innerText = 'เข้าสู่ระบบ →';
+      setButtonLoading(btn, false, undefined, '<span>เข้าสู่ระบบ</span>' + Icons.arrowRight);
     }
   }
 }
@@ -127,13 +126,13 @@ function renderAnnouncementBanner() {
   }
   var bannerClass = 'banner-' + (ann.type || 'info');
   var btnHtml = ann.target
-    ? '<div style="margin-top:0.5rem;"><button class="banner-btn" onclick="goToSection(' + DE06.arg(ann.target) + ')">ดูรายละเอียด →</button></div>'
+    ? '<div class="home-banner-action"><button type="button" class="ui-btn ui-btn-secondary ui-btn-sm banner-btn" onclick="goToSection(' + DE06.arg(ann.target) + ')"><span>ดูรายละเอียด</span>' + Icons.arrowRight + '</button></div>'
     : '';
 
   bannerContainer.innerHTML =
     '<div class="home-banner ' + escapeHtml(bannerClass) + '">' +
       '<div class="banner-title">' +
-        '<span style="display:flex; align-items:center;">' + Icons.announcement + '</span>' +
+        Icons.announcement +
         '<span>' + escapeHtml(stripEmojis(ann.title)) + '</span>' +
       '</div>' +
       (ann.desc ? '<div class="banner-desc">' + escapeHtml(stripEmojis(ann.desc)) + '</div>' : '') +
@@ -143,14 +142,14 @@ function renderAnnouncementBanner() {
 
 function adminAccessCard() {
   return eligibleAdminStudentId === currentStudentId && currentStudentId
-    ? '<div class="task-card admin-access-card"><div><div class="task-title">จัดการระบบ DE 06</div><div class="task-desc">ผู้ดูแลระบบ</div></div><button class="task-btn" onclick="openAdminFromHome(this)">เข้าหลังบ้าน</button></div>'
+    ? '<div class="task-card admin-access-card"><div><div class="task-title"><span class="task-card-title-group">' + Icons.shield + '<span>จัดการระบบ DE 06</span></span><span class="task-type-tag">ผู้ดูแล</span></div><div class="task-desc">แดชบอร์ดจัดการกิจกรรมและคำสั่งซื้อ</div></div><button type="button" class="ui-btn ui-btn-primary ui-btn-block task-btn" onclick="openAdminFromHome(this)"><span>เข้าหลังบ้าน</span>' + Icons.arrowRight + '</button></div>'
     : '';
 }
 
 async function openAdminFromHome(button) {
   var identity = currentStudentId;
   if (!identity || !DE06.lock('admin:handoff')) return;
-  if (button) button.disabled = true;
+  if (button) setButtonLoading(button, true, 'กำลังตรวจสอบ...');
   try {
     var admins = null;
     try {
@@ -197,7 +196,7 @@ async function openAdminFromHome(button) {
     alert('ตรวจสอบสิทธิ์ไม่สำเร็จ กรุณาลองใหม่');
   } finally {
     DE06.unlock('admin:handoff');
-    if (button) button.disabled = false;
+    if (button) setButtonLoading(button, false, undefined, '<span>เข้าหลังบ้าน</span>' + Icons.arrowRight);
   }
 }
 
@@ -232,8 +231,8 @@ function renderHomeTasks() {
 
   if (activeTasks.length === 0 && !adminAccessCard()) {
     container.innerHTML =
-      '<div style="grid-column: 1/-1; text-align:center; padding:2.5rem 1.25rem; color:#526173; background:#ffffff; border-radius:0.75rem; border:1px dashed #cbd5e1;">' +
-        '<div style="font-weight:600; font-size:1rem; color:var(--main-blue);">ยังไม่มีกิจกรรมที่เปิดอยู่</div>' +
+      '<div class="empty-state-dashed">' +
+        '<div class="empty-state-dashed-title">ยังไม่มีกิจกรรมที่เปิดอยู่</div>' +
       '</div>';
     timerRegistry = [];
     return;
@@ -260,19 +259,22 @@ function renderHomeTasks() {
       ? 'openExternal(' + JSON.stringify(task.targetUrl) + ', ' + (task.openNewTab !== false) + ')'
       : 'goToSection(' + JSON.stringify(destination) + ')';
 
-    var btnText = task.type === 'booking' ? 'สั่งจองเสื้อช็อป →' :
-                  task.type === 'poll' ? 'ร่วมลงคะแนนโหวต →' :
-                  task.type === 'comment' ? 'เปิดกระดานพูดคุย →' :
-                  task.type === 'form' ? 'เปิดแบบฟอร์ม →' :
-                  task.type === 'inquiry' ? 'ส่งข้อความสอบถาม →' :
-                  task.type === 'checkin' ? 'เช็คชื่อ →' :
-                  task.type === 'registration' ? 'ลงทะเบียน / เช็คอิน →' :
-                  'เปิดกิจกรรม →';
+    var btnHtml = task.type === 'checkin'
+      ? '<span>เช็คชื่อ →</span>'
+      : '<span>' + (
+          task.type === 'booking' ? 'จองเสื้อช็อป' :
+          task.type === 'poll' ? 'ร่วมโหวต' :
+          task.type === 'comment' ? 'เปิดพูดคุย' :
+          task.type === 'form' ? 'ทำแบบฟอร์ม' :
+          task.type === 'inquiry' ? 'ส่งคำถาม' :
+          task.type === 'registration' ? 'ลงทะเบียน' :
+          'เปิดกิจกรรม'
+        ) + '</span>' + Icons.arrowRight;
 
     var tag = typeTagNames[task.type] || 'กิจกรรม';
     var timerHtml = task.endDate
       ? '<div class="task-timer" id="timer-el-' + escapeHtml(task.id) + '" data-end="' + escapeHtml(task.endDate) + '">กำลังโหลด...</div>'
-      : '<div class="task-timer" style="color:#065f46; background:#ecfdf5; border-color:#a7f3d0;">เปิดให้เข้าร่วม</div>';
+      : '<div class="task-timer task-timer-open">เปิดให้เข้าร่วม</div>';
 
     return '<div class="task-card">' +
       '<div>' +
@@ -284,7 +286,7 @@ function renderHomeTasks() {
       '</div>' +
       '<div>' +
         timerHtml +
-        '<button class="task-btn" onclick="' + escapeHtml(actionStr) + '">' + btnText + '</button>' +
+        '<button type="button" class="ui-btn ui-btn-primary ui-btn-block task-btn" onclick="' + escapeHtml(actionStr) + '">' + btnHtml + '</button>' +
       '</div>' +
     '</div>';
   }).join('') + adminAccessCard();
@@ -310,9 +312,7 @@ function updateTimersFast() {
     if (diff <= 0) {
       if (item.el.textContent === 'สิ้นสุดกิจกรรมแล้ว') continue;
       item.el.textContent = 'สิ้นสุดกิจกรรมแล้ว';
-      item.el.style.background = '#fef2f2';
-      item.el.style.color = '#991b1b';
-      item.el.style.borderColor = '#fecaca';
+      item.el.classList.add('task-timer-ended');
     } else {
       var d = (diff / 86400000) | 0;
       var h = ((diff % 86400000) / 3600000) | 0;
@@ -498,12 +498,12 @@ function renderHomeUtilityBar(noticeMsg) {
 
   var actions = [];
   if (canInstall) {
-    actions.push('<button type="button" class="btn-secondary pwa-action-btn" onclick="promptInstallApp()">เพิ่มลงหน้าจอโฮม</button>');
+    actions.push('<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm pwa-action-btn" onclick="promptInstallApp()">' + Icons.download + '<span>เพิ่มลงหน้าจอโฮม</span></button>');
   }
   if (canPush) {
     actions.push(
-      '<button type="button" class="btn-secondary pwa-action-btn" onclick="enablePushNotifications()"' + (pushSubscribing ? ' disabled' : '') + '>' +
-        (pushSubscribing ? 'กำลังเปิดแจ้งเตือน...' : pushGranted ? 'เปิดแจ้งเตือนแล้ว' : 'เปิดแจ้งเตือน') +
+      '<button type="button" class="ui-btn ui-btn-secondary ui-btn-sm pwa-action-btn' + (pushSubscribing ? ' is-loading' : '') + '" onclick="enablePushNotifications()"' + (pushSubscribing ? ' disabled aria-busy="true"' : '') + '>' +
+        (pushSubscribing ? '<span>กำลังเปิดแจ้งเตือน...</span>' : (pushGranted ? Icons.check + '<span>เปิดแจ้งเตือนแล้ว</span>' : Icons.announcement + '<span>เปิดแจ้งเตือน</span>')) +
       '</button>'
     );
   }
