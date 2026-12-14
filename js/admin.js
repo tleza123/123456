@@ -1814,17 +1814,62 @@
     applyActivityVisibilityChange(index, !!isChecked);
   }
 
-  function copyActivityShareLink(actId) {
-    const url = 'https://de06.space/activity.html?id=' + encodeURIComponent(actId);
+  function collectUsedActivityShortCodes(excludeId) {
+    const used = new Set();
+    (appActivities || []).forEach(a => {
+      if (!a || (excludeId && a.id === excludeId)) return;
+      const explicit = DE06.shortLink.normalize(a.shortCode);
+      if (explicit) used.add(explicit);
+      if (a.id) {
+        const derived = DE06.shortLink.fromId(a.id);
+        if (derived) used.add(derived);
+      }
+    });
+    return used;
+  }
+
+  function generateUniqueActivityShortCode(excludeId) {
+    return DE06.shortLink.generate(collectUsedActivityShortCodes(excludeId));
+  }
+
+  function copyTextWithFallback(text) {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      navigator.clipboard.writeText(url).then(() => {
-        showGlobalToast('คัดลอกลิงก์แล้ว', 'success');
-      }).catch(() => {
-        prompt('คัดลอกลิงก์กิจกรรม:', url);
-      });
-    } else {
-      prompt('คัดลอกลิงก์กิจกรรม:', url);
+      return navigator.clipboard.writeText(text).then(() => true).catch(() => copyTextExecCommand(text));
     }
+    return Promise.resolve(copyTextExecCommand(text));
+  }
+
+  function copyTextExecCommand(text) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return !!ok;
+    } catch {
+      return false;
+    }
+  }
+
+  function copyActivityShareLink(actId) {
+    const act = (appActivities || []).find(a => a && a.id === actId);
+    const url = DE06.shortLink.buildUrl(act || actId, 'https://de06.space/');
+    if (!url) return;
+    copyTextWithFallback(url).then(copied => {
+      if (copied) {
+        showGlobalToast('คัดลอกลิงก์แล้ว', 'success');
+      } else {
+        prompt('คัดลอกลิงก์กิจกรรม:', url);
+      }
+    });
   }
 
   function changeActivityType(index, newType) {
@@ -1874,6 +1919,7 @@
     editingActivityId = newId;
     let newAct = {
       id: newId,
+      shortCode: generateUniqueActivityShortCode(),
       icon: '',
       title: 'กิจกรรมใหม่',
       desc: 'รายละเอียดกิจกรรม',
@@ -1984,6 +2030,7 @@
     const newId = 'act-' + (cloned.type || 'item') + '-' + crypto.randomUUID();
     editingActivityId = newId; markActivityChanges();
     cloned.id = newId;
+    cloned.shortCode = generateUniqueActivityShortCode();
     cloned.title = (cloned.title || 'กิจกรรม') + ' สำเนา';
     delete cloned.sheetUrl;
     delete cloned.sheetGid;
@@ -4681,6 +4728,25 @@
         else if (act.type === 'link') action = '';
         return { ...act, id, order: index + 1, action, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
       });
+      const reservedShortCodes = new Set();
+      activitySnapshot.forEach(snap => {
+        const explicit = DE06.shortLink.normalize(snap.shortCode);
+        if (explicit && !reservedShortCodes.has(explicit)) {
+          snap.shortCode = explicit;
+          reservedShortCodes.add(explicit);
+        } else {
+          snap.shortCode = '';
+        }
+      });
+      activitySnapshot.forEach(snap => {
+        if (snap.shortCode) return;
+        const derived = DE06.shortLink.fromId(snap.id);
+        const assigned = (derived && !reservedShortCodes.has(derived))
+          ? derived
+          : DE06.shortLink.generate(reservedShortCodes);
+        snap.shortCode = assigned;
+        reservedShortCodes.add(assigned);
+      });
       const currentIds = new Set(activitySnapshot.map(act => act.id));
       if (currentIds.size !== activitySnapshot.length) throw new Error('รหัสกิจกรรมซ้ำ กรุณาดึงข้อมูลล่าสุด');
       const deletedIds = Array.from(loadedActivityDocuments.keys()).filter(id => !currentIds.has(id));
@@ -4704,6 +4770,7 @@
       appConfig = { ...appConfig, ...newConfig };
       activitySnapshot.forEach((snap, idx) => {
         if (!appActivities[idx] || appActivities[idx].id !== snap.id) return;
+        if (snap.shortCode) appActivities[idx].shortCode = snap.shortCode;
         if (snap.type === 'checkin') {
           appActivities[idx].checkinLat = snap.checkinLat;
           appActivities[idx].checkinLng = snap.checkinLng;
@@ -4927,7 +4994,8 @@
     if (targetVal === 'booking-section') return base + 'booking.html';
     if (targetVal.startsWith('dynamic-')) {
       const actId = targetVal.slice('dynamic-'.length);
-      return base + 'activity.html?id=' + encodeURIComponent(actId);
+      const act = (appActivities || []).find(a => a && a.id === actId);
+      return DE06.shortLink.buildUrl(act || actId, base);
     }
     return base + 'index.html';
   }

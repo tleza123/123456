@@ -551,20 +551,34 @@ async function setupPage(browser, initPayload) {
     await st1Page.locator('#btnShareActivity').click();
     await st1Page.waitForFunction(() => document.getElementById('btnShareActivity').textContent.includes('คัดลอกลิงก์แล้ว'));
     const sharedUrl = await st1Page.evaluate(() => window.__copiedShareUrl);
-    assert.strictEqual(sharedUrl, baseUrl + '/activity.html?id=reg-main');
+    const expectedRegCode = await st1Page.evaluate(() => DE06.shortLink.codeFor(allTasks.find(t => t.id === 'reg-main') || 'reg-main'));
+    assert.strictEqual(sharedUrl, baseUrl + '/?a=' + expectedRegCode);
 
-    // Guest opening shared link must log in first and land directly on activity (not home)
+    // Guest opening short shared link must log in directly on index.html (no extra redirect) and land on activity
     const { page: shareGuest, errors: shareGuestErrors } = await setupPage(browser, { data: activeDb, studentId: '' });
     await shareGuest.goto(sharedUrl);
-    await shareGuest.waitForURL(/index\.html\?next=activity\.html%3Fid%3Dreg-main/);
+    await shareGuest.waitForURL(new RegExp('\\?a=' + expectedRegCode));
     await shareGuest.locator('#studentId').fill('66000001');
     await Promise.all([
-      shareGuest.waitForURL(/activity\.html\?id=reg-main/),
+      shareGuest.waitForURL(new RegExp('activity\\.html\\?a=' + expectedRegCode)),
       shareGuest.locator('#btnLogin').click()
     ]);
     await shareGuest.waitForSelector('#btn-reg-submit-reg-main');
     assert.deepEqual(shareGuestErrors, []);
     await shareGuest.close();
+
+    // Legacy long link (activity.html?id=reg-main) must remain 100% backward compatible for guests
+    const { page: legacyGuest, errors: legacyGuestErrors } = await setupPage(browser, { data: activeDb, studentId: '' });
+    await legacyGuest.goto(baseUrl + '/activity.html?id=reg-main');
+    await legacyGuest.waitForURL(/index\.html\?next=activity\.html%3Fid%3Dreg-main/);
+    await legacyGuest.locator('#studentId').fill('66000001');
+    await Promise.all([
+      legacyGuest.waitForURL(/activity\.html\?id=reg-main/),
+      legacyGuest.locator('#btnLogin').click()
+    ]);
+    await legacyGuest.waitForSelector('#btn-reg-submit-reg-main');
+    assert.deepEqual(legacyGuestErrors, []);
+    await legacyGuest.close();
     await st1Page.locator('#btn-reg-submit-reg-main').click();
     await st1Page.waitForSelector('#reg-box-reg-main .reg-code-display');
     const st1Code = (await st1Page.locator('#reg-box-reg-main .reg-code-display').textContent()).trim();

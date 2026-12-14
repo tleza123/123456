@@ -281,7 +281,22 @@ async function makePage(browser, payload) {
       window._getCopied = () => copied;
     });
     await admin.waitForTimeout(30);
-    assert.equal(await admin.evaluate(() => window._getCopied()), 'https://de06.space/activity.html?id=form-pro');
+    const expectedFormCode = await admin.evaluate(() => DE06.shortLink.codeFor(appActivities.find(a => a.id === 'form-pro') || 'form-pro'));
+    assert.equal(await admin.evaluate(() => window._getCopied()), 'https://de06.space/?a=' + expectedFormCode);
+
+    // Verify short link works for both unauthenticated guest (with chat-app tracking params & uppercase code) and authenticated student
+    const { page: shortGuest, errors: shortGuestErrs } = await makePage(browser, { data: createFixture(), studentId: '' });
+    await shortGuest.goto(base + '/?a=' + expectedFormCode.toUpperCase() + '&fbclid=IwAR_test&openExternalBrowser=1');
+    await shortGuest.locator('#studentId').fill('66000001');
+    await Promise.all([
+      shortGuest.waitForURL(new RegExp('activity\\.html\\?a=' + expectedFormCode)),
+      shortGuest.locator('#btnLogin').click()
+    ]);
+    await shortGuest.waitForSelector('#custom-form-form-pro');
+    await shortGuest.reload();
+    await shortGuest.waitForSelector('#custom-form-form-pro');
+    assert.deepEqual(shortGuestErrs, [], 'Short link guest errors: ' + shortGuestErrs.join('\n'));
+    await shortGuest.close();
 
     // Hide poll-sample -> moves to bottom under hidden divider
     await admin.evaluate(() => toggleHideActivity(0));

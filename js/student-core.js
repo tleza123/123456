@@ -195,6 +195,15 @@ function getSafeNextUrl() {
         return cleaned;
       }
     }
+    var shortAct = params.get('a');
+    if (shortAct) {
+      var cleanCode = (typeof DE06 !== 'undefined' && DE06.shortLink && typeof DE06.shortLink.normalize === 'function')
+        ? DE06.shortLink.normalize(shortAct)
+        : String(shortAct).trim().toLowerCase();
+      if (cleanCode && /^[a-z0-9][a-z0-9_-]{1,31}$/.test(cleanCode)) {
+        return 'activity.html?a=' + encodeURIComponent(cleanCode);
+      }
+    }
     var deepAct = params.get('activity') || params.get('form');
     if (deepAct) {
       var cleanId = String(deepAct).trim();

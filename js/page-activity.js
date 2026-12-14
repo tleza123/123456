@@ -4,6 +4,8 @@
 // =============================================
 
 var activeActivityId = '';
+var activeActivityRef = '';
+var activeActivityShortParam = '';
 var renderedActivitySignature = '';
 var configFreshLoaded = false;
 var serverTimeReadyDone = false;
@@ -124,13 +126,23 @@ function watchActivity(task) {
   });
 }
 
+function resolveCurrentActivityTask() {
+  var ref = activeActivityId || activeActivityRef;
+  if (!ref) return null;
+  if (typeof DE06 !== 'undefined' && DE06.shortLink && typeof DE06.shortLink.resolve === 'function') {
+    return DE06.shortLink.resolve(allTasks, ref) ||
+      (activeActivityRef && activeActivityRef !== ref ? DE06.shortLink.resolve(allTasks, activeActivityRef) : null);
+  }
+  return (allTasks || []).find(function(t) { return t.id === ref; }) || null;
+}
+
 document.addEventListener('visibilitychange', function() {
   if (document.hidden) {
     stopActivityListener();
     return;
   }
-  if (!currentStudentId || !activeActivityId) return;
-  var task = (allTasks || []).find(function(t) { return t.id === activeActivityId; });
+  if (!currentStudentId || (!activeActivityId && !activeActivityRef)) return;
+  var task = resolveCurrentActivityTask();
   if (task && (task.type === 'poll' || task.type === 'comment')) {
     watchActivity(task);
   }
@@ -160,8 +172,14 @@ window.addEventListener('DOMContentLoaded', function() {
   if (typeof requireStudentSession === 'function' && !requireStudentSession()) return;
 
   var params = new URLSearchParams(location.search);
-  activeActivityId = String(params.get('id') || '').trim();
-  if (!activeActivityId) {
+  var rawShort = String(params.get('a') || '').trim();
+  activeActivityShortParam = (typeof DE06 !== 'undefined' && DE06.shortLink && typeof DE06.shortLink.normalize === 'function')
+    ? DE06.shortLink.normalize(rawShort)
+    : rawShort.toLowerCase();
+  var rawId = String(params.get('id') || params.get('activity') || params.get('form') || '').trim();
+  activeActivityId = rawId;
+  activeActivityRef = rawId || activeActivityShortParam;
+  if (!activeActivityRef) {
     location.replace('index.html');
     return;
   }
@@ -189,11 +207,11 @@ window.addEventListener('DOMContentLoaded', function() {
 });
 
 function handleActivityConfigReady() {
-  if (!currentStudentId || !activeActivityId) return;
+  if (!currentStudentId || !activeActivityRef) return;
   var host = document.getElementById('activity-host');
   if (!host) return;
 
-  var task = (allTasks || []).find(function(t) { return t.id === activeActivityId; });
+  var task = resolveCurrentActivityTask();
   if (!task) {
     if (!configFreshLoaded) return;
     stopActivityListener();
@@ -206,6 +224,7 @@ function handleActivityConfigReady() {
     '</div>';
     return;
   }
+  activeActivityId = task.id;
 
   if (task.type === 'booking') {
     location.replace('booking.html');
@@ -3506,6 +3525,8 @@ async function submitRegistrationCheckin(actId) {
 
 function getCurrentActivityId() {
   if (activeActivityId) return String(activeActivityId).trim();
+  var task = resolveCurrentActivityTask();
+  if (task && task.id) return String(task.id).trim();
   try {
     var params = new URLSearchParams(location.search || '');
     return String(params.get('id') || params.get('activity') || params.get('form') || '').trim();
@@ -3515,19 +3536,36 @@ function getCurrentActivityId() {
 }
 
 function getActivityShareUrl(actId) {
-  var id = String(actId || '').trim();
-  if (!id) return '';
   var base = (typeof location !== 'undefined' && location.origin && location.origin !== 'null')
     ? (location.origin + location.pathname.replace(/[^/]*$/, ''))
     : 'https://de06.space/';
-  return base + 'activity.html?id=' + encodeURIComponent(id);
+  var ref = String(actId || '').trim();
+  var task = null;
+  if (ref && typeof DE06 !== 'undefined' && DE06.shortLink && typeof DE06.shortLink.resolve === 'function') {
+    task = DE06.shortLink.resolve(allTasks, ref);
+  } else if (ref) {
+    task = (allTasks || []).find(function(t) { return t.id === ref; }) || null;
+  }
+  if (!task) task = resolveCurrentActivityTask();
+  if (task && typeof DE06 !== 'undefined' && DE06.shortLink && typeof DE06.shortLink.buildUrl === 'function') {
+    return DE06.shortLink.buildUrl(task, base);
+  }
+  if (!ref && activeActivityShortParam) {
+    return base + '?a=' + encodeURIComponent(activeActivityShortParam);
+  }
+  if (!ref) return '';
+  if (typeof DE06 !== 'undefined' && DE06.shortLink && typeof DE06.shortLink.buildUrl === 'function') {
+    return DE06.shortLink.buildUrl(ref, base);
+  }
+  return base + 'activity.html?id=' + encodeURIComponent(ref);
 }
 
 async function shareCurrentActivityLink(btn) {
-  var actId = getCurrentActivityId();
+  var task = resolveCurrentActivityTask();
+  var actId = (task && task.id) || getCurrentActivityId();
   var url = getActivityShareUrl(actId);
   if (!url) return;
-  var task = (allTasks || []).find(function(t) { return t.id === actId; });
+  if (!task && actId) task = (allTasks || []).find(function(t) { return t.id === actId; });
   var title = (task && stripEmojis(task.title || '').trim()) || 'DIGITAL ENTREPRENEUR';
   var defaultHtml = Icons.share + '<span>แชร์ลิงก์</span>';
 
@@ -3575,8 +3613,7 @@ async function shareCurrentActivityLink(btn) {
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.addEventListener('pageshow', function(e) {
     if (!e || !e.persisted || !currentStudentId) return;
-    var actId = getCurrentActivityId();
-    var task = (allTasks || []).find(function(t) { return t.id === actId; });
+    var task = resolveCurrentActivityTask();
     if (task && task.type === 'registration') {
       DE06.invalidate('student:reg:' + currentStudentId + ':' + task.id);
       initRegistrationSection(task);
