@@ -372,11 +372,7 @@ p { color: var(--text-body); font-size: 0.9375rem; margin: 0 0 1rem 0; line-heig
 .section { display: none; }
 .section.active {
   display: block;
-  animation: smoothFadeIn 0.16s ease;
-}
-@keyframes smoothFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  animation: uiViewIn var(--dur-base, 220ms) var(--ease-ui);
 }
 
 /* Announcement Banner (Flat Surface, Full Border) */
@@ -519,14 +515,14 @@ p { color: var(--text-body); font-size: 0.9375rem; margin: 0 0 1rem 0; line-heig
   margin-bottom: 0.75rem;
   text-align: left;
   box-shadow: 0 0.0625rem 0.1875rem rgba(15, 23, 42, 0.05);
-  transition: border-color 0.16s ease;
+  transition: border-color var(--dur-fast, 150ms) var(--ease-ui), box-shadow var(--dur-fast, 150ms) var(--ease-ui);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   contain: content;
 }
 @media (hover: hover) {
-  .task-card:hover { border-color: var(--border-hover); }
+  .task-card:hover { border-color: var(--border-hover); box-shadow: var(--ui-shadow-sm); }
 }
 
 .task-card-skeleton {
@@ -662,13 +658,14 @@ p { color: var(--text-body); font-size: 0.9375rem; margin: 0 0 1rem 0; line-heig
   padding: 0.875rem 1rem;
   margin-bottom: 0.75rem;
   cursor: pointer;
-  transition: border-color 0.16s ease, background-color 0.16s ease;
+  transition: border-color var(--dur-fast, 150ms) var(--ease-ui), background-color var(--dur-fast, 150ms) var(--ease-ui), box-shadow var(--dur-fast, 150ms) var(--ease-ui), transform var(--dur-fast, 150ms) var(--ease-ui);
   position: relative;
   overflow: hidden;
   min-width: 0;
   max-width: 100%;
 }
 .poll-option-card:hover { border-color: var(--main-blue); background: var(--surface-info); }
+.poll-option-card:active { transform: translateY(0.0625rem); }
 .poll-option-card.selected {
   border-color: var(--main-blue);
   background: var(--surface-info);
@@ -1056,6 +1053,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .done-heading { color: #065f46; }
 
 .error { color: #991b1b; font-size: 0.875rem; margin-top: 0.5rem; font-weight: 400; }
+.error:not(:empty) { animation: uiPanelIn var(--dur-fast, 150ms) var(--ease-ui); }
 
 #loading-screen {
   position: fixed;
@@ -1083,6 +1081,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   align-items: center;
   justify-content: center;
   padding: 1.25rem;
+  animation: uiBackdropIn var(--dur-fast, 150ms) var(--ease-ui);
 }
 .lightbox-close-btn {
   position: fixed;
@@ -1098,6 +1097,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   height: auto;
   border-radius: var(--radius-md, 0.75rem);
   border: 0.125rem solid var(--surface);
+  animation: uiDialogIn var(--dur-panel, 260ms) var(--ease-ui);
 }
 
 /* Usage History */
@@ -1277,8 +1277,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   opacity: 0;
 }
 .checkin-feedback:not(:empty) { margin-top: 0.75rem; }
-.checkin-feedback > * { animation: checkinReveal 0.16s ease; }
-@keyframes checkinReveal { from { opacity: 0; } to { opacity: 1; } }
+.checkin-feedback > * { animation: uiPanelIn var(--dur-fast, 150ms) var(--ease-ui); }
 .checkin-status {
   border-radius: 0.6rem;
   padding: 0.75rem 1rem;

@@ -27,14 +27,22 @@ async function copyPromptPay() {
       temp.remove();
     }
     if (btn) {
-      btn.innerHTML = Icons.check + '<span>คัดลอกแล้ว</span>';
-      clearTimeout(btn._copyTimer);
-      btn._copyTimer = setTimeout(function() {
-        if (btn) btn.innerHTML = Icons.copy + '<span>คัดลอกพร้อมเพย์</span>';
-      }, 2000);
+      if (typeof setButtonFeedback === 'function') {
+        setButtonFeedback(btn, 'success', 'คัดลอกแล้ว', Icons.copy + '<span>คัดลอกพร้อมเพย์</span>', 2000);
+      } else {
+        btn.innerHTML = Icons.check + '<span>คัดลอกแล้ว</span>';
+        clearTimeout(btn._copyTimer);
+        btn._copyTimer = setTimeout(function() {
+          if (btn) btn.innerHTML = Icons.copy + '<span>คัดลอกพร้อมเพย์</span>';
+        }, 2000);
+      }
     }
   } catch (e) {
-    if (btn) btn.textContent = 'คัดลอกไม่สำเร็จ';
+    if (btn && typeof setButtonFeedback === 'function') {
+      setButtonFeedback(btn, 'error', 'คัดลอกไม่สำเร็จ', Icons.copy + '<span>คัดลอกพร้อมเพย์</span>', 2200);
+    } else if (btn) {
+      btn.textContent = 'คัดลอกไม่สำเร็จ';
+    }
   }
 }
 
@@ -76,8 +84,16 @@ function calculateTotal() {
   if (totalQty >= 2) totalPrice -= 10;
 
   var formattedPrice = totalPrice.toLocaleString();
-  if (domTotalQty) domTotalQty.textContent = totalQty;
-  if (domTotalPrice) domTotalPrice.textContent = formattedPrice;
+  if (domTotalQty) {
+    var prevQty = domTotalQty.textContent;
+    domTotalQty.textContent = totalQty;
+    if (prevQty !== '' && prevQty !== String(totalQty) && typeof DE06 !== 'undefined' && DE06.motion) DE06.motion.pulse(domTotalQty);
+  }
+  if (domTotalPrice) {
+    var prevPrice = domTotalPrice.textContent;
+    domTotalPrice.textContent = formattedPrice;
+    if (prevPrice !== '' && prevPrice !== formattedPrice && typeof DE06 !== 'undefined' && DE06.motion) DE06.motion.pulse(domTotalPrice);
+  }
   if (domPayAmount) domPayAmount.textContent = formattedPrice;
 }
 

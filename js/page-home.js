@@ -70,7 +70,10 @@ async function performCheckStudent(generation) {
   if (errorEl) errorEl.innerText = '';
 
   if (id.includes('/')) {
-    if (errorEl) errorEl.innerText = 'ไม่พบรหัสนักศึกษานี้ในระบบ';
+    if (errorEl) {
+      errorEl.innerText = 'ไม่พบรหัสนักศึกษานี้ในระบบ';
+      if (typeof DE06 !== 'undefined' && DE06.motion) DE06.motion.pulse(errorEl, 'ui-shake');
+    }
     return;
   }
 
@@ -94,6 +97,7 @@ async function performCheckStudent(generation) {
         completeStudentLogin(id, fast.name);
       } else if (errorEl) {
         errorEl.innerText = 'ไม่พบรหัสนักศึกษานี้ในระบบ';
+        if (typeof DE06 !== 'undefined' && DE06.motion) DE06.motion.pulse(errorEl, 'ui-shake');
       }
       return;
     }
@@ -104,6 +108,7 @@ async function performCheckStudent(generation) {
       completeStudentLogin(id, snap.data().name);
     } else if (errorEl) {
       errorEl.innerText = 'ไม่พบรหัสนักศึกษานี้ในระบบ';
+      if (typeof DE06 !== 'undefined' && DE06.motion) DE06.motion.pulse(errorEl, 'ui-shake');
     }
   } catch (e) {
     if (generation === studentLoginGeneration && errorEl) {
@@ -253,6 +258,7 @@ function renderHomeTasks() {
     html: 'พิเศษ'
   };
 
+  var hadSkeleton = !!container.querySelector('.task-card-skeleton');
   container.innerHTML = activeTasks.map(function(task) {
     var destination = task.type === 'booking' ? 'booking-section' : task.type === 'inquiry' ? 'forms-section' : task.type === 'shop' ? 'shop-section' : 'dynamic-' + task.id;
     var actionStr = task.type === 'link' && task.targetUrl
@@ -290,6 +296,7 @@ function renderHomeTasks() {
       '</div>' +
     '</div>';
   }).join('') + adminAccessCard();
+  if (hadSkeleton && typeof DE06 !== 'undefined' && DE06.motion) DE06.motion.reveal(container);
 
   timerRegistry = activeTasks.filter(function(t) { return !!t.endDate; }).map(function(t) {
     return {

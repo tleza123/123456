@@ -142,6 +142,7 @@
         switchTab('tab-activities');
       }
     }
+    requestAnimationFrame(() => syncNavTabIndicator(false));
   }
 
   window.addEventListener('DOMContentLoaded', () => {
@@ -150,6 +151,10 @@
       attemptAutoLogin();
     }
     DE06.bindDialog(document.getElementById('activityTypeDialog'), closeActivityChooser);
+    window.addEventListener('resize', () => {
+      clearTimeout(navTabResizeTimer);
+      navTabResizeTimer = setTimeout(() => syncNavTabIndicator(false), 80);
+    }, { passive: true });
   });
 
   function getStudentSession() {
@@ -458,6 +463,31 @@
   // =============================================
   const tabScroll = {};
   let tabScrollFrame = null;
+  let navTabResizeTimer = null;
+
+  function syncNavTabIndicator(animate) {
+    const tabsBar = document.querySelector('.nav-tabs');
+    const activeTab = tabsBar && tabsBar.querySelector('.nav-tab.active');
+    if (!tabsBar || !activeTab || !activeTab.offsetWidth) return;
+    let indicator = tabsBar.querySelector('.nav-tab-indicator');
+    if (!indicator) {
+      indicator = document.createElement('span');
+      indicator.className = 'nav-tab-indicator';
+      indicator.setAttribute('aria-hidden', 'true');
+      tabsBar.prepend(indicator);
+    }
+    const skipMotion = animate === false || !indicator.classList.contains('is-ready') || (typeof DE06 !== 'undefined' && DE06.motion && DE06.motion.reduced());
+    if (skipMotion) indicator.classList.add('no-transition');
+    indicator.style.width = activeTab.offsetWidth + 'px';
+    indicator.style.transform = 'translateX(' + activeTab.offsetLeft + 'px)';
+    tabsBar.classList.add('has-indicator');
+    indicator.classList.add('is-ready');
+    if (skipMotion) {
+      void indicator.offsetWidth;
+      indicator.classList.remove('no-transition');
+    }
+  }
+
   function switchTab(tabId) {
     let targetResponseView = '';
     if (tabId === 'tab-bookings') {
@@ -489,6 +519,7 @@
 
     const tabBtn = Array.from(document.querySelectorAll('.nav-tab')).find(t => t.getAttribute('onclick') && t.getAttribute('onclick').includes(tabId));
     if (tabBtn) tabBtn.classList.add('active');
+    syncNavTabIndicator(true);
 
     const targetPane = document.getElementById(tabId);
     if (targetPane) targetPane.classList.add('active');
@@ -1350,21 +1381,34 @@
     `;
   }
 
+  function closeMenuWithTransition(wrap, triggerSelector) {
+    if (!wrap) return;
+    clearTimeout(wrap._closeTimer);
+    wrap.classList.remove('is-open');
+    const trig = wrap.querySelector(triggerSelector);
+    if (trig) trig.setAttribute('aria-expanded', 'false');
+    if (typeof DE06 !== 'undefined' && DE06.motion && DE06.motion.reduced()) {
+      wrap.classList.remove('is-closing');
+      return;
+    }
+    wrap.classList.add('is-closing');
+    wrap._closeTimer = setTimeout(() => {
+      wrap.classList.remove('is-closing');
+      wrap._closeTimer = null;
+    }, 125);
+  }
+
   function closeAllVisualPickers(exceptWrap) {
     document.querySelectorAll('.vp-wrap.is-open').forEach(wrap => {
       if (wrap === exceptWrap) return;
-      wrap.classList.remove('is-open');
-      const trig = wrap.querySelector('.vp-trigger');
-      if (trig) trig.setAttribute('aria-expanded', 'false');
+      closeMenuWithTransition(wrap, '.vp-trigger');
     });
   }
 
   function closeAllActionMenus(exceptWrap) {
     document.querySelectorAll('.am-wrap.is-open').forEach(wrap => {
       if (wrap === exceptWrap) return;
-      wrap.classList.remove('is-open');
-      const trig = wrap.querySelector('.am-btn');
-      if (trig) trig.setAttribute('aria-expanded', 'false');
+      closeMenuWithTransition(wrap, '.am-btn');
     });
   }
 
@@ -1374,8 +1418,14 @@
     const willOpen = !wrap.classList.contains('is-open');
     closeAllVisualPickers();
     closeAllActionMenus(wrap);
-    wrap.classList.toggle('is-open', willOpen);
-    triggerBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    if (willOpen) {
+      clearTimeout(wrap._closeTimer);
+      wrap.classList.remove('is-closing');
+      wrap.classList.add('is-open');
+      triggerBtn.setAttribute('aria-expanded', 'true');
+    } else {
+      closeMenuWithTransition(wrap, '.am-btn');
+    }
   }
 
   function renderActionMenu({ id, label, buttonText, align, items }) {
@@ -1439,8 +1489,14 @@
     const willOpen = !wrap.classList.contains('is-open');
     closeAllActionMenus();
     closeAllVisualPickers(wrap);
-    wrap.classList.toggle('is-open', willOpen);
-    triggerBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    if (willOpen) {
+      clearTimeout(wrap._closeTimer);
+      wrap.classList.remove('is-closing');
+      wrap.classList.add('is-open');
+      triggerBtn.setAttribute('aria-expanded', 'true');
+    } else {
+      closeMenuWithTransition(wrap, '.vp-trigger');
+    }
   }
 
   function syncVisualSelect(selectEl) {
@@ -5055,6 +5111,7 @@
   //  Helpers
   // =============================================
   let globalToastTimer = null;
+  let globalToastLeaveTimer = null;
   let saveBtnResetTimer = null;
 
   function setFloatingSaveLabel(text, isDirty) {
@@ -5069,12 +5126,15 @@
     if (!btn) return;
     clearTimeout(saveBtnResetTimer);
     saveBtnResetTimer = null;
+    const prevState = btn.dataset.saveState || 'idle';
+    const spinner = (typeof DE06 !== 'undefined' && DE06.motion && DE06.motion.spinnerSvg) || '<span class="ui-spinner ui-spinner-sm" aria-hidden="true"></span>';
+    const checkIcon = (typeof DE06 !== 'undefined' && DE06.motion && DE06.motion.checkSvg) || uiIcon('check');
 
     if (state === 'loading') {
       btn.disabled = true;
       btn.classList.add('is-loading');
       btn.dataset.saveState = 'loading';
-      btn.innerHTML = '<span class="ui-spinner ui-spinner-sm" aria-hidden="true"></span><span>กำลังบันทึก...</span>';
+      btn.innerHTML = `<span class="ui-btn-state-in">${spinner}<span>กำลังบันทึก...</span></span>`;
       return;
     }
 
@@ -5082,7 +5142,7 @@
     btn.classList.remove('is-loading');
     if (state === 'success') {
       btn.dataset.saveState = 'success';
-      btn.innerHTML = uiIcon('check') + '<span>บันทึกเรียบร้อย</span>';
+      btn.innerHTML = `<span class="ui-btn-state-in">${checkIcon}<span>บันทึกเรียบร้อย</span></span>`;
       saveBtnResetTimer = setTimeout(() => {
         if (btn.dataset.saveState === 'success') setSaveAllButtonState('idle');
       }, 4000);
@@ -5091,7 +5151,7 @@
 
     if (state === 'error') {
       btn.dataset.saveState = 'error';
-      btn.innerHTML = uiIcon('alertCircle') + '<span>บันทึกไม่สำเร็จ ลองอีกครั้ง</span>';
+      btn.innerHTML = `<span class="ui-btn-state-in">${uiIcon('alertCircle')}<span>บันทึกไม่สำเร็จ ลองอีกครั้ง</span></span>`;
       saveBtnResetTimer = setTimeout(() => {
         if (btn.dataset.saveState === 'error') setSaveAllButtonState('idle');
       }, 5000);
@@ -5099,17 +5159,25 @@
     }
 
     delete btn.dataset.saveState;
-    btn.innerHTML = uiIcon('save') + '<span>บันทึกข้อมูลทั้งหมด</span>';
+    const idleContent = uiIcon('save') + '<span>บันทึกข้อมูลทั้งหมด</span>';
+    btn.innerHTML = prevState !== 'idle' ? `<span class="ui-btn-state-in">${idleContent}</span>` : idleContent;
   }
 
   function showGlobalToast(msg, type) {
     const el = document.getElementById('globalMsg');
     if (!el) return;
     clearTimeout(globalToastTimer);
+    clearTimeout(globalToastLeaveTimer);
     globalToastTimer = null;
+    globalToastLeaveTimer = null;
     el.innerHTML = `<div class="msg-box msg-${type}">${escapeHtml(msg)}</div>`;
     if (type === 'success') {
-      globalToastTimer = setTimeout(() => { el.innerHTML = ''; }, 4000);
+      globalToastTimer = setTimeout(() => {
+        const box = el.querySelector('.msg-box');
+        if (!box) { el.innerHTML = ''; return; }
+        box.classList.add('is-leaving');
+        globalToastLeaveTimer = setTimeout(() => { el.innerHTML = ''; }, 145);
+      }, 3850);
     }
   }
 

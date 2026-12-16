@@ -205,8 +205,9 @@ button, input, select, textarea, .nav-tab, .task-card-admin {
   margin-top: 1.25rem;
 }
 
-/* Segmented Pill Navigation */
+/* Segmented Pill Navigation (Sliding Pill Indicator Adapted from 21st Animated Tabs) */
 .nav-tabs {
+  position: relative;
   display: flex;
   gap: 0.25rem;
   margin-bottom: 1.125rem;
@@ -219,7 +220,29 @@ button, input, select, textarea, .nav-tab, .task-card-admin {
   scroll-snap-type: x proximity;
   scrollbar-width: thin;
 }
+.nav-tab-indicator {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  left: 0;
+  z-index: 0;
+  border-radius: var(--radius-sm, 0.5rem);
+  background: var(--ui-surface, #ffffff);
+  border: 1px solid var(--ui-border-subtle, #dce2e8);
+  box-shadow: var(--ui-shadow-xs);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform var(--dur-base, 220ms) var(--ease-ui), width var(--dur-base, 220ms) var(--ease-ui), opacity var(--dur-fast, 150ms) var(--ease-ui);
+}
+.nav-tab-indicator.is-ready {
+  opacity: 1;
+}
+.nav-tab-indicator.no-transition {
+  transition: none !important;
+}
 .nav-tab {
+  position: relative;
+  z-index: 1;
   flex: 0 0 auto;
   max-width: none;
   scroll-snap-align: start;
@@ -235,11 +258,14 @@ button, input, select, textarea, .nav-tab, .task-card-admin {
   display: inline-flex;
   align-items: center;
   gap: 0.4375rem;
-  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui);
+  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), transform var(--dur-fast, 150ms) var(--ease-ui);
 }
 .nav-tab:hover {
   background: var(--ui-surface-subtle, #f8fafc);
   color: var(--ui-text-accent, #133e87);
+}
+.nav-tab:active:not(:disabled) {
+  transform: translateY(0.0625rem);
 }
 .nav-tab.active {
   background: var(--ui-surface, #ffffff);
@@ -248,13 +274,19 @@ button, input, select, textarea, .nav-tab, .task-card-admin {
   font-weight: 600;
   box-shadow: var(--ui-shadow-xs);
 }
+.nav-tabs.has-indicator .nav-tab.active,
+.nav-tabs.has-indicator .nav-tab.active:hover {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
 
 .tab-pane {
   display: none;
 }
 .tab-pane.active {
   display: block;
-  animation: uiFadeIn var(--dur-base, 220ms) var(--ease-ui);
+  animation: uiViewIn var(--dur-base, 220ms) var(--ease-ui);
 }
 
 /* Form Inputs */
@@ -721,7 +753,7 @@ button:disabled {
 }
 .floating-save-btn {
   padding: 0.625rem 1.375rem;
-  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), opacity var(--dur-fast, 150ms) var(--ease-ui);
+  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), transform var(--dur-fast, 150ms) var(--ease-ui), opacity var(--dur-fast, 150ms) var(--ease-ui);
 }
 .floating-save-btn[data-save-state="loading"] {
   background: var(--ui-action-primary, #133e87);
@@ -739,6 +771,7 @@ button:disabled {
   background: var(--ui-action-danger-hover, #b91c1c);
   border-color: var(--ui-action-danger-hover, #b91c1c);
   color: var(--ui-action-on-primary, #ffffff);
+  animation: uiErrorShake 260ms var(--ease-ui);
 }
 .floating-save-msg {
   width: 100%;
@@ -761,7 +794,10 @@ button:disabled {
   font-weight: 400;
   margin-top: 0.75rem;
   text-align: center;
-  animation: uiFadeIn var(--dur-fast, 150ms) var(--ease-ui);
+  animation: uiPanelIn var(--dur-fast, 150ms) var(--ease-ui);
+}
+.msg-box.is-leaving {
+  animation: uiToastOut var(--dur-exit, 140ms) var(--ease-exit) forwards;
 }
 .msg-success {
   background: var(--ui-surface-success, #ecfdf5);
@@ -849,6 +885,11 @@ button:disabled {
 .am-wrap.is-open .am-menu {
   display: flex;
   animation: uiPanelIn var(--dur-fast, 150ms) var(--ease-ui);
+}
+.am-wrap.is-closing .am-menu {
+  display: flex;
+  pointer-events: none;
+  animation: uiMenuOut 120ms var(--ease-exit) forwards;
 }
 .am-item {
   width: 100%;
@@ -1008,6 +1049,7 @@ table.data-table tbody tr:hover {
   align-items: center;
   justify-content: center;
   padding: 1.25rem;
+  animation: uiBackdropIn var(--dur-fast, 150ms) var(--ease-ui);
 }
 .modal-content {
   background: var(--ui-surface, #ffffff);
@@ -1020,7 +1062,7 @@ table.data-table tbody tr:hover {
   max-height: 90dvh;
   overflow-y: auto;
   box-shadow: var(--ui-shadow-lg);
-  animation: uiPanelIn var(--dur-panel, 280ms) var(--ease-ui);
+  animation: uiDialogIn var(--dur-panel, 260ms) var(--ease-ui);
 }
 
 .poll-bar-track {
@@ -1271,6 +1313,7 @@ table.data-table tbody tr:hover {
   align-items: center;
   justify-content: center;
   padding: var(--page-gutter, 1rem);
+  animation: uiBackdropIn var(--dur-fast, 150ms) var(--ease-ui);
 }
 .activity-type-panel {
   width: 100%;
@@ -1283,7 +1326,7 @@ table.data-table tbody tr:hover {
   border-radius: var(--radius-lg, 1rem);
   padding: var(--surface-padding, 1.5rem);
   box-shadow: var(--ui-shadow-lg);
-  animation: uiPanelIn var(--dur-panel, 280ms) var(--ease-ui);
+  animation: uiDialogIn var(--dur-panel, 260ms) var(--ease-ui);
 }
 .activity-type-grid {
   display: grid;
@@ -1304,12 +1347,15 @@ table.data-table tbody tr:hover {
   border-radius: var(--radius-md, 0.75rem);
   font-weight: 600;
   min-width: 0;
-  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui);
+  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui), transform var(--dur-fast, 150ms) var(--ease-ui);
 }
 .activity-type-grid button:hover {
   background: var(--ui-surface-accent, #f0f6fc);
   border-color: var(--ui-border-accent, #cbd9eb);
   color: var(--ui-text-accent, #133e87);
+}
+.activity-type-grid button:active {
+  transform: translateY(0.0625rem);
 }
 .activity-type-text {
   display: flex;
@@ -1358,6 +1404,9 @@ table.data-table tbody tr:hover {
   padding-top: 1rem;
   min-width: 0;
   max-width: 100%;
+}
+.activity-editor[open] > .activity-editor-body {
+  animation: uiPanelIn var(--dur-base, 220ms) var(--ease-ui);
 }
 .activity-editor label,
 .activity-editor .upload-btn-label {
@@ -1853,6 +1902,13 @@ table.data-table tbody tr:hover {
   flex-direction: column;
   gap: 0.25rem;
   animation: uiPanelIn var(--dur-fast, 150ms) var(--ease-ui);
+}
+.vp-wrap.is-closing .vp-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  pointer-events: none;
+  animation: uiMenuOut 120ms var(--ease-exit) forwards;
 }
 .vp-opt {
   width: 100%;

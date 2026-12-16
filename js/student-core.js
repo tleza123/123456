@@ -40,16 +40,44 @@ var Icons = {
 
 function setButtonLoading(btn, loading, loadingLabel, idleHtml) {
   if (!btn) return;
+  clearTimeout(btn._feedbackTimer);
+  btn.classList.remove('is-feedback-success', 'is-feedback-error');
+  var wasLoading = btn.classList.contains('is-loading');
   if (loading) {
     btn.classList.add('is-loading');
     btn.disabled = true;
     btn.setAttribute('aria-busy', 'true');
-    if (loadingLabel !== undefined) btn.textContent = loadingLabel;
+    if (loadingLabel !== undefined) {
+      var spinner = (typeof DE06 !== 'undefined' && DE06.motion && DE06.motion.spinnerSvg) || '<span class="ui-spinner ui-spinner-sm" aria-hidden="true"></span>';
+      btn.innerHTML = '<span class="ui-btn-state-in">' + spinner + '<span>' + escapeHtml(loadingLabel) + '</span></span>';
+    }
   } else {
     btn.classList.remove('is-loading');
     btn.disabled = false;
     btn.removeAttribute('aria-busy');
-    if (idleHtml !== undefined) btn.innerHTML = idleHtml;
+    if (idleHtml !== undefined) {
+      btn.innerHTML = wasLoading ? ('<span class="ui-btn-state-in">' + idleHtml + '</span>') : idleHtml;
+    }
+  }
+}
+
+function setButtonFeedback(btn, state, label, restoreHtml, delayMs) {
+  if (!btn) return;
+  clearTimeout(btn._feedbackTimer);
+  btn.classList.remove('is-loading', 'is-feedback-success', 'is-feedback-error');
+  btn.removeAttribute('aria-busy');
+  var iconHtml = state === 'success'
+    ? ((typeof DE06 !== 'undefined' && DE06.motion && DE06.motion.checkSvg) || Icons.check)
+    : Icons.info;
+  if (state === 'success') btn.classList.add('is-feedback-success');
+  else if (state === 'error') btn.classList.add('is-feedback-error');
+  btn.innerHTML = '<span class="ui-btn-state-in">' + iconHtml + '<span>' + escapeHtml(label || '') + '</span></span>';
+  if (restoreHtml !== undefined) {
+    btn._feedbackTimer = setTimeout(function() {
+      if (!btn || !btn.isConnected) return;
+      btn.classList.remove('is-feedback-success', 'is-feedback-error');
+      btn.innerHTML = '<span class="ui-btn-state-in">' + restoreHtml + '</span>';
+    }, delayMs || 2000);
   }
 }
 
@@ -157,6 +185,7 @@ function openExternal(value, newTab) {
   if (!url) return;
   try {
     if (typeof location !== 'undefined' && new URL(url, location.href).origin === location.origin) {
+      if (typeof DE06 !== 'undefined' && DE06.navProgress) DE06.navProgress.start();
       location.assign(url);
       return;
     }
@@ -278,6 +307,7 @@ function switchSection(sectionId, skipSessionPersist) {
   }
   var target = document.getElementById(id);
   if (!target) {
+    if (typeof DE06 !== 'undefined' && DE06.navProgress) DE06.navProgress.start();
     location.assign(sectionToPageUrl(id));
     return;
   }

@@ -3602,9 +3602,13 @@ async function shareCurrentActivityLink(btn) {
   }
 
   if (copied && btn) {
-    btn.innerHTML = Icons.check + '<span>คัดลอกลิงก์แล้ว</span>';
-    clearTimeout(btn._shareTimer);
-    btn._shareTimer = setTimeout(function() { btn.innerHTML = defaultHtml; }, 2200);
+    if (typeof setButtonFeedback === 'function') {
+      setButtonFeedback(btn, 'success', 'คัดลอกลิงก์แล้ว', defaultHtml, 2200);
+    } else {
+      btn.innerHTML = Icons.check + '<span>คัดลอกลิงก์แล้ว</span>';
+      clearTimeout(btn._shareTimer);
+      btn._shareTimer = setTimeout(function() { btn.innerHTML = defaultHtml; }, 2200);
+    }
   } else if (!copied && typeof prompt === 'function') {
     prompt('คัดลอกลิงก์กิจกรรม', url);
   }

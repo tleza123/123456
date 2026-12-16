@@ -579,15 +579,61 @@
 
     return { normalize, fromId, generate, codeFor, resolve, buildUrl };
   })();
+  const uiMotion = {
+    spinnerSvg: '<svg class="ui-spinner-svg" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.75" stroke-opacity="0.22"></circle><path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"></path></svg>',
+    checkSvg: '<svg class="ui-icon ui-icon-sm ui-check-draw" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>',
+    reduced() {
+      return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    },
+    reveal(el) {
+      if (!el || uiMotion.reduced()) return;
+      el.classList.remove('ui-content-in');
+      void el.offsetWidth;
+      el.classList.add('ui-content-in');
+    },
+    pulse(el, cls = 'ui-val-bump') {
+      if (!el || uiMotion.reduced()) return;
+      el.classList.remove(cls);
+      void el.offsetWidth;
+      el.classList.add(cls);
+    }
+  };
+  let navProgressEl = null;
+  let navProgressTimer = null;
+  const navProgress = {
+    start() {
+      if (typeof document === 'undefined' || !document.body) return;
+      if (!navProgressEl) {
+        navProgressEl = document.createElement('div');
+        navProgressEl.className = 'ui-nav-progress';
+        navProgressEl.setAttribute('aria-hidden', 'true');
+        navProgressEl.innerHTML = '<div class="ui-nav-progress-bar"></div>';
+        document.body.appendChild(navProgressEl);
+      }
+      clearTimeout(navProgressTimer);
+      navProgressEl.classList.add('is-active');
+      navProgressTimer = setTimeout(() => navProgress.stop(), 8000);
+    },
+    stop() {
+      clearTimeout(navProgressTimer);
+      navProgressTimer = null;
+      if (navProgressEl) navProgressEl.classList.remove('is-active');
+    }
+  };
   runtime.time = time;
   runtime.geo = geo;
   runtime.form = form;
   runtime.sheets = sheets;
   runtime.registration = registration;
   runtime.shortLink = shortLink;
+  runtime.motion = uiMotion;
+  runtime.navProgress = navProgress;
   global.DE06 = runtime;
   if (typeof globalThis !== 'undefined' && !globalThis.DE06) globalThis.DE06 = runtime;
-  if (typeof global.addEventListener === 'function') global.addEventListener('scroll', () => { runtime.scrollTop = global.scrollY; }, { passive: true });
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('scroll', () => { runtime.scrollTop = global.scrollY; }, { passive: true });
+    global.addEventListener('pageshow', () => { navProgress.stop(); });
+  }
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
     document.addEventListener('keydown', event => {
       if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('img[role="button"], .poll-option-card[role="button"]')) { event.preventDefault(); event.target.click(); }
