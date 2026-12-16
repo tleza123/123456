@@ -40,7 +40,7 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0;
-  padding: 1.25rem 0.75rem calc(5rem + env(safe-area-inset-bottom, 0));
+  padding: 1.25rem 0.75rem calc(5rem + env(safe-area-inset-bottom, 0px));
   color: #05101e;
   display: flex;
   justify-content: center;
@@ -193,7 +193,7 @@ button, input, select, textarea, .task-card, .poll-option-card {
   margin-bottom: 0.75rem;
   border: 1px solid var(--border-info);
 }
-h2 { color: var(--text-main); font-weight: 600; margin: 0 0 0.5rem 0; font-size: 1.5rem; line-height: 1.25; }
+h1, h2 { color: var(--text-main); font-weight: 600; margin: 0 0 0.5rem 0; font-size: 1.5rem; line-height: 1.25; }
 h3 { color: var(--text-main); font-weight: 600; margin: 0 0 0.75rem 0; font-size: 1.125rem; line-height: 1.3; }
 p { color: var(--text-body); font-size: 0.9375rem; margin: 0 0 1rem 0; line-height: 1.65; }
 
@@ -518,6 +518,7 @@ p { color: var(--text-body); font-size: 0.9375rem; margin: 0 0 1rem 0; line-heig
   padding-bottom: 0.5rem;
   border-bottom: 1px solid var(--border-subtle);
 }
+.forms-list-header h2,
 .forms-list-header h3 { margin: 0; font-size: 1.0625rem; }
 
 /* Task Cards (Flat Surface, Full Border) */
@@ -789,7 +790,7 @@ p { color: var(--text-body); font-size: 0.9375rem; margin: 0 0 1rem 0; line-heig
   flex-shrink: 0;
 }
 .comment-self-tag {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
   background: var(--ui-surface-success, #ecfdf5);
   color: var(--ui-text-success, #065f46);
@@ -1023,7 +1024,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   min-height: 3.5rem;
   transition: background-color 0.16s ease, border-color 0.16s ease;
 }
-.slip-dropzone:hover { background: #e6f0fa; border-color: var(--main-blue-light); }
+.slip-dropzone:hover,
+.slip-dropzone.is-dragover { background: #e6f0fa; border-color: var(--main-blue-light); }
 .slip-dropzone-title { color: var(--main-blue); font-weight: 600; font-size: 0.9375rem; display: flex; justify-content: center; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; }
 .slip-dropzone-sub { font-size: 0.75rem; color: var(--text-muted); }
 .slip-preview-list { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 0.75rem; }
@@ -1042,7 +1044,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .slip-item-body { display: flex; gap: 0.75rem; align-items: flex-start; flex-wrap: wrap; }
 .slip-thumb-col { text-align: center; flex-shrink: 0; }
 .slip-item-thumb { width: 4.5rem; height: auto; object-fit: contain; border-radius: 0.5rem; border: 1px solid var(--border-subtle); cursor: pointer; display: block; }
-.slip-file-name { font-size: 0.6875rem; color: var(--text-muted); max-width: 4.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.25rem; }
+.slip-file-name { font-size: 0.75rem; color: var(--text-muted); max-width: 4.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.25rem; }
 .slip-datetime-col { flex: 1 1 12rem; min-width: 0; }
 .slip-datetime-label { font-size: 0.8125rem; font-weight: 500; color: var(--text-main); display: flex; align-items: center; gap: 0.25rem; margin-bottom: 0.375rem; }
 .slip-datetime-inputs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.5rem; align-items: center; }
@@ -1060,7 +1062,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: uiBadgePop 320ms var(--ease-spring, var(--ease-ui));
+  animation: uiBadgePop 320ms var(--ease-ui);
 }
 .done-icon-circle svg polyline,
 .done-icon-circle svg path {
@@ -1253,7 +1255,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   flex-shrink: 0;
   transition: background-color 0.16s ease;
 }
-.checkin-step.is-complete .checkin-step-num { background: #059669; animation: uiBadgePop 260ms var(--ease-spring, var(--ease-ui)); }
+.checkin-step.is-complete .checkin-step-num { background: #059669; animation: uiBadgePop 260ms var(--ease-ui); }
 .checkin-step-title { font-size: 1rem; line-height: 1.25; font-weight: 600; color: var(--text-main); letter-spacing: normal; }
 .checkin-action-btn,
 .checkin-submit-btn,
@@ -1960,7 +1962,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 @media (orientation: landscape) and (max-height: 35rem) {
   body {
     padding-top: 0.75rem;
-    padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0));
+    padding-bottom: calc(2.5rem + env(safe-area-inset-bottom, 0px));
   }
   .container {
     margin-top: 0;

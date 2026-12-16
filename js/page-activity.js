@@ -1701,6 +1701,11 @@ async function perform_handleDynamicFormSubmit(e, actId) {
     st.currentSectionIdx = 0;
     st.historyStack = [];
     form.reset();
+    Array.from(form.querySelectorAll('.checkin-photo-preview')).forEach(function(box) {
+      box.style.display = 'none';
+      var img = box.querySelector('img');
+      if (img) img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    });
   } catch (err) {
     if (identity !== currentStudentId) return;
     if (err && err.message === 'identity') return;

@@ -36,6 +36,9 @@ function sanitizeSheetCell(value) {
   if (value === null || value === undefined) return '';
   if (typeof value === 'number' || typeof value === 'boolean') return value;
   var text = String(value);
+  if (text.length > 49000) {
+    text = text.slice(0, 49000) + '...';
+  }
   if (/^\s*[=+\-@]/.test(text) && !/^\s*-?\d+(?:\.\d+)?\s*$/.test(text)) {
     return "'" + text;
   }
@@ -140,13 +143,15 @@ function replaceActivitySheet(payload) {
     var rows = Array.isArray(payload.rows) ? payload.rows : [];
     var info = ensureSheetInternal(ss, payload.tabName || payload.activityId, headers);
     var sheet = info.sheet;
-    sheet.clearContents();
+    var prevRows = sheet.getLastRow();
+    var prevCols = sheet.getLastColumn();
 
     var colCount = headers.length;
     rows.forEach(function(r) {
       if (Array.isArray(r) && r.length > colCount) colCount = r.length;
     });
 
+    var writtenRows = 0;
     if (colCount > 0) {
       var matrix = [];
       if (headers.length > 0) {
@@ -161,10 +166,21 @@ function replaceActivitySheet(payload) {
       });
       if (matrix.length > 0) {
         sheet.getRange(1, 1, matrix.length, colCount).setValues(matrix);
+        writtenRows = matrix.length;
         if (headers.length > 0) {
           sheet.getRange(1, 1, 1, colCount).setFontWeight('bold');
           sheet.setFrozenRows(1);
         }
+      }
+    }
+    if (writtenRows === 0) {
+      if (prevRows > 0 && prevCols > 0) sheet.clearContents();
+    } else {
+      if (prevRows > writtenRows) {
+        sheet.getRange(writtenRows + 1, 1, prevRows - writtenRows, Math.max(prevCols, colCount)).clearContent();
+      }
+      if (prevCols > colCount) {
+        sheet.getRange(1, colCount + 1, writtenRows, prevCols - colCount).clearContent();
       }
     }
 

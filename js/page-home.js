@@ -225,6 +225,16 @@ function renderHomeTasks() {
     return activityIsOpen(t);
   });
 
+  var hasTimedTasks = allTasks.some(function(t) { return t && t.active !== false && !!(t.endDate || t.regEnd || (t.regCheckinEnabled && t.regCheckinEnd)); });
+  var cfgStatus = document.getElementById('configuration-status');
+  if (hasTimedTasks && typeof DE06 !== 'undefined' && DE06.time && !DE06.time.isSynced()) {
+    if (cfgStatus) {
+      cfgStatus.innerHTML = 'กำลังเชื่อมต่อเวลาเซิร์ฟเวอร์ <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm" onclick="DE06.time.sync().then(function(){ renderHomeTasks(); })">ลองใหม่</button>';
+    }
+  } else if (cfgStatus && cfgStatus.textContent.indexOf('เวลาเซิร์ฟเวอร์') !== -1) {
+    cfgStatus.textContent = '';
+  }
+
   activeTasks.sort(function(a, b) {
     var timeA = a.endDate ? parseSafeDate(a.endDate).getTime() : Infinity;
     var timeB = b.endDate ? parseSafeDate(b.endDate).getTime() : Infinity;

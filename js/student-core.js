@@ -392,8 +392,10 @@ function applyConfigToUI() {
   appConfig.PROMPTPAY_NUMBER = ppNum;
   var ppEl = document.getElementById('show-pp-number');
   var accEl = document.getElementById('show-acc-name');
+  var bankEl = document.getElementById('show-bank-name');
   if (ppEl) ppEl.innerText = ppNum || '0643040487';
   if (accEl) accEl.innerText = appConfig.ACCOUNT_NAME || 'นายพิชยะ ประจิตต์';
+  if (bankEl) bankEl.innerText = appConfig.BANK_NAME || 'ธนาคารกสิกรไทย';
 }
 
 function notifyConfigReady() {

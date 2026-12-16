@@ -38,7 +38,7 @@ body {
   min-height: 100dvh;
   margin: 0;
   padding-top: 0.875rem;
-  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0));
+  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
   color: var(--ui-text-primary, #0f172a);
 }
 
@@ -724,7 +724,7 @@ button:disabled {
 /* Sticky Floating Save Bar */
 .floating-save-bar {
   position: sticky;
-  bottom: max(0.75rem, env(safe-area-inset-bottom, 0));
+  bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
   width: 100%;
   max-width: 100%;
   margin-inline: auto;
@@ -1130,19 +1130,18 @@ table.data-table tbody tr:hover {
   margin-bottom: 1.375rem;
 }
 .stat-card-premium {
-  background: var(--ui-surface, #ffffff);
+  background: var(--ui-surface-subtle, #f8fafc);
   border: 1px solid var(--ui-border-subtle, #dce2e8);
   padding: 1rem 1.125rem;
-  border-radius: var(--radius-lg, 1rem);
+  border-radius: var(--radius-md, 0.75rem);
   text-align: left;
-  box-shadow: var(--ui-shadow-xs);
+  box-shadow: none;
   position: relative;
   min-width: 0;
   max-width: 100%;
-  transition: transform var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui);
+  transition: border-color var(--dur-fast, 150ms) var(--ease-ui), background-color var(--dur-fast, 150ms) var(--ease-ui);
 }
 .stat-card-premium:hover {
-  transform: translateY(-0.125rem);
   border-color: var(--ui-border-default, #cbd5e1);
 }
 .stat-card-premium .stat-icon {
@@ -2091,7 +2090,7 @@ table.data-table tbody tr:hover {
 }
 @media (orientation: landscape) and (max-height: 35rem) {
   body {
-    padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0));
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
   }
   .admin-topbar {
     margin-bottom: 0.75rem;

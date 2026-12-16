@@ -95,6 +95,24 @@ function readFsString(fields, key) {
   return fields && fields[key] && typeof fields[key].stringValue === 'string' ? fields[key].stringValue : '';
 }
 
+function isAllowedPushEndpoint(endpoint) {
+  try {
+    const parsed = new URL(String(endpoint || ''));
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === 'fcm.googleapis.com' ||
+      host === 'android.googleapis.com' ||
+      host === 'web.push.apple.com' ||
+      host.endsWith('.push.apple.com') ||
+      host === 'updates.push.services.mozilla.com' ||
+      host.endsWith('.push.services.mozilla.com') ||
+      host.endsWith('.notify.windows.com') ||
+      host === 'wns.windows.com';
+  } catch {
+    return false;
+  }
+}
+
 function parseSubscriptionDoc(doc) {
   const f = doc && doc.fields;
   if (!f) return null;
@@ -102,7 +120,7 @@ function parseSubscriptionDoc(doc) {
   const keysMap = f.keys && f.keys.mapValue && f.keys.mapValue.fields;
   const p256dh = readFsString(keysMap, 'p256dh') || readFsString(f, 'p256dh');
   const auth = readFsString(keysMap, 'auth') || readFsString(f, 'auth');
-  if (!endpoint || !p256dh || !auth) return null;
+  if (!endpoint || !p256dh || !auth || !isAllowedPushEndpoint(endpoint)) return null;
   return { docName: doc.name || '', endpoint, keys: { p256dh, auth } };
 }
 
@@ -198,7 +216,7 @@ export default {
     for (let i = 0; i < subscriptions.length; i += BATCH_SIZE) {
       const batch = subscriptions.slice(i, i + BATCH_SIZE);
       await Promise.all(batch.map(async sub => {
-        if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth) { failed++; return; }
+        if (!sub || !sub.endpoint || !sub.keys || !sub.keys.p256dh || !sub.keys.auth || !isAllowedPushEndpoint(sub.endpoint)) { failed++; return; }
         try {
           const encrypted = await encryptWebPushPayload(messageText, sub.keys.p256dh, sub.keys.auth);
           const authorization = await buildVapidHeader(sub.endpoint, subject, env.VAPID_PUBLIC_KEY, signingKey);

@@ -105,11 +105,15 @@
       previous.onclick = () => { page--; render(); }; next.onclick = () => { page++; render(); };
       pager.append(previous, label, next); container.appendChild(pager); render();
     },
-    async api(url, action, payload = {}, retries = 0) {
+    async api(url, action, payload = {}, retries = 0, options = {}) {
+      const bodyStr = JSON.stringify({ action, ...payload });
+      const useKeepalive = !!(options && options.keepalive && bodyStr.length < 60000);
       for (let attempt = 0; ; attempt++) {
         const controller = new AbortController(); const timeout = setTimeout(() => controller.abort(), 20000);
         try {
-          const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, ...payload }), signal: controller.signal });
+          const fetchOpts = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: bodyStr, signal: controller.signal };
+          if (useKeepalive) fetchOpts.keepalive = true;
+          const response = await fetch(url, fetchOpts);
           if (!response.ok) throw new Error('การเชื่อมต่อล้มเหลว');
           let result;
           try { result = await response.json(); } catch { throw new Error('ยังยืนยันผลการส่งข้อมูลไม่ได้'); }

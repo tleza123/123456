@@ -146,14 +146,28 @@ async function perform_submitOrder() {
   if (totalQty >= 2) totalPrice -= 10;
 
   try {
-    await db.collection('bookings').doc(currentStudentId).set({
+    var bookingRef = db.collection('bookings').doc(currentStudentId);
+    var nextStatus = 'pending';
+    try {
+      var existingSnap = await bookingRef.get();
+      if (existingSnap && existingSnap.exists) {
+        var existingData = existingSnap.data() || {};
+        var hasExistingPayment = existingData.status === 'paid' ||
+          existingData.paymentStatus === 'paid' ||
+          (Array.isArray(existingData.slips) && existingData.slips.length > 0) ||
+          !!(existingData.slipImageUrl || existingData.slipFileUrl || existingData.slipUrl);
+        if (hasExistingPayment) nextStatus = existingData.status || 'paid';
+      }
+    } catch (readErr) {}
+
+    await bookingRef.set({
       studentId: currentStudentId,
       studentName: currentStudentName,
       xs: xs, s: s, m: m, l: l, xl: xl, xxl: xxl,
       other: otherText, otherNum: otherNum,
       summary: summary.join(', '),
       totalPrice: totalPrice,
-      status: 'pending',
+      status: nextStatus,
       bookedAt: firebase.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
@@ -168,15 +182,20 @@ async function perform_submitOrder() {
   }
 }
 
-async function callAPI(action, dataPayload, retries) {
-  return DE06.api(API_URL, action, dataPayload || {}, retries === undefined ? 0 : retries);
+async function callAPI(action, dataPayload, retries, options) {
+  return DE06.api(API_URL, action, dataPayload || {}, retries === undefined ? 0 : retries, options);
 }
 
 function getTodayDateString() {
-  var now = new Date();
-  var year = now.getFullYear();
-  var month = (now.getMonth() + 1).toString().padStart(2, '0');
-  var day = now.getDate().toString().padStart(2, '0');
+  var nowMs = typeof DE06 !== 'undefined' && DE06.time ? DE06.time.now() : Date.now();
+  try {
+    var formatted = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(nowMs));
+    if (/^\d{4}-\d{2}-\d{2}$/.test(formatted)) return formatted;
+  } catch (e) {}
+  var bkk = new Date(nowMs + 7 * 3600000);
+  var year = bkk.getUTCFullYear();
+  var month = (bkk.getUTCMonth() + 1).toString().padStart(2, '0');
+  var day = bkk.getUTCDate().toString().padStart(2, '0');
   return year + '-' + month + '-' + day;
 }
 
@@ -562,7 +581,7 @@ async function perform_finalizeOrderFast() {
       transferDateTime: overallTransferDateTime,
       fileUrl: slipUrlsJoined || primarySlip.fileUrl || '',
       slipUrls: slipUrlsJoined
-    }).then(function() {
+    }, 0, { keepalive: true }).then(function() {
       if (syncStatus && currentStudentId === studentId) syncStatus.textContent = 'ส่งใบเสร็จยืนยันแล้ว';
     }).catch(function() {
       if (syncStatus && currentStudentId === studentId) syncStatus.textContent = 'บันทึกการจองแล้ว แต่ยังยืนยันการส่งใบเสร็จไม่ได้';
@@ -648,6 +667,24 @@ window.addEventListener('DOMContentLoaded', function() {
 
   if (!requireStudentSession()) return;
   loadConfigFromFirestore();
+
+  var dropzone = document.querySelector('.slip-dropzone');
+  if (dropzone) {
+    dropzone.addEventListener('dragover', function(e) {
+      e.preventDefault();
+      dropzone.classList.add('is-dragover');
+    });
+    dropzone.addEventListener('dragleave', function() {
+      dropzone.classList.remove('is-dragover');
+    });
+    dropzone.addEventListener('drop', function(e) {
+      e.preventDefault();
+      dropzone.classList.remove('is-dragover');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        handleFilesSelected({ files: e.dataTransfer.files, value: '' });
+      }
+    });
+  }
 
   var params = new URLSearchParams(location.search);
   if (params.get('mode') === 'reupload' || location.hash === '#upload') {

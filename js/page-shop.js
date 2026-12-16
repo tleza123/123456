@@ -19,7 +19,7 @@ function renderShopSection() {
         '<img src="Pre-order shirt de06 - 3.png" width="1080" height="1350" srcset="media/product-3-320.webp 320w, media/product-3-640.webp 640w, media/product-3-960.webp 960w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="product-thumb" loading="lazy" decoding="async" onclick="openLightbox(\'07E47613-B049-450F-9185-E6C68EF5604E.jpeg\')" alt="ภาพประกอบเสื้อช็อป DE 06" role="button" tabindex="0">' +
         '<div class="product-tag-row">' +
           '<span class="product-status-open">เปิดสั่งจอง</span>' +
-          '<span class="product-price-tag">300 - 330 บาท</span>' +
+          '<span class="product-price-tag">' + PRICE_PER_SHIRT.toLocaleString('th-TH') + ' - ' + (PRICE_PER_SHIRT + EXTRA_PRICE).toLocaleString('th-TH') + ' บาท</span>' +
         '</div>' +
         '<h3 class="product-card-title">เสื้อช็อปสาขาวิชา DE 06</h3>' +
         '<p class="product-card-desc">ผ้าคอมทวิว ปักโลโก้สาขาวิชา Digital Entrepreneur</p>' +

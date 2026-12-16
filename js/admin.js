@@ -2661,7 +2661,7 @@
               <table class="data-table" id="responseTable">
                 <thead><tr><th>รหัสนักศึกษา</th><th>ชื่อ-สกุล</th><th>ตัวเลือกที่โหวต</th><th>เวลา</th></tr></thead>
                 <tbody>
-                  ${votes.length === 0 ? '<tr><td colspan="4" style="text-align:center; color:gray;">ยังไม่มีผู้โหวต</td></tr>' :
+                  ${votes.length === 0 ? '<tr><td colspan="4" style="text-align:center; color:var(--ui-text-muted);">ยังไม่มีผู้โหวต</td></tr>' :
                     votes.map(v => `
                       <tr>
                         <td><b>${escapeHtml(v.studentId || '-')}</b></td>
@@ -2831,7 +2831,7 @@
 
         const statsHtml = isProduct ? '' : renderFormSummaryStats(formQuestions, subs);
         const tableRowsHtml = subs.length === 0
-          ? `<tr><td colspan="${headers.length}" style="text-align:center; color:gray;">ยังไม่มีคำตอบ</td></tr>`
+          ? `<tr><td colspan="${headers.length}" style="text-align:center; color:var(--ui-text-muted);">ยังไม่มีคำตอบ</td></tr>`
           : subs.map((s, rowIdx) => {
               const rowValues = currentLoadedResponses.data[rowIdx] || [];
               if (isProduct) {

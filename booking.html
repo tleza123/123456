@@ -48,7 +48,7 @@
   <img id="lightboxImage" class="lightbox-content" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="ภาพขยาย" loading="lazy" onclick="event.stopPropagation()">
 </div>
 
-<div class="container" id="main-container">
+<main class="container" id="main-container">
   <div id="configuration-status" class="data-status" role="status" aria-live="polite"></div>
 
   <div class="page-topbar">
@@ -61,7 +61,7 @@
   <!-- STEP 1: SHIRT BOOKING SECTION -->
   <div id="booking-section" class="section active">
     <div class="page-header">
-      <h2>สั่งจองเสื้อช็อป</h2>
+      <h1>สั่งจองเสื้อช็อป</h1>
       <p class="page-subtitle">ผู้จอง <span id="studentName" class="student-name-accent"></span></p>
     </div>
 
@@ -175,7 +175,7 @@
           <img src="IMG_3131.jpeg" width="885" height="1200" srcset="media/product-2-320.webp 320w, media/product-2-640.webp 640w" sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 32rem" class="shirt-preview payment-qr-img" loading="lazy" decoding="async" onclick="openLightbox('IMG_3131.jpeg')" alt="คิวอาร์โค้ดชำระเงิน DE 06" role="button" tabindex="0">
           <div class="payment-meta-row"><span>ชื่อบัญชี</span><span id="show-acc-name" class="payment-meta-val"></span></div>
           <div class="payment-meta-row"><span>เลขบัญชี / พร้อมเพย์</span><span id="show-pp-number" class="payment-meta-val"></span></div>
-          <div class="payment-meta-row"><span>ธนาคาร</span><span class="payment-meta-val">ธนาคารกสิกรไทย</span></div>
+          <div class="payment-meta-row"><span>ธนาคาร</span><span id="show-bank-name" class="payment-meta-val">ธนาคารกสิกรไทย</span></div>
           <button type="button" class="ui-btn ui-btn-secondary ui-btn-block payment-copy-btn" id="btnCopyPromptPay" onclick="copyPromptPay()">
             <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
             <span>คัดลอกพร้อมเพย์</span>
@@ -186,8 +186,9 @@
       <div>
         <div class="contact-box">
           <label for="contact-phone">ข้อมูลติดต่อกลับ</label>
-          <input type="tel" id="contact-phone" placeholder="เบอร์โทรศัพท์" autocomplete="tel">
-          <input type="email" id="contact-email" placeholder="อีเมล" autocomplete="email">
+          <input type="tel" id="contact-phone" placeholder="เบอร์โทรศัพท์" aria-label="เบอร์โทรศัพท์" autocomplete="tel">
+          <label for="contact-email" class="sr-only">อีเมล</label>
+          <input type="email" id="contact-email" placeholder="อีเมล" aria-label="อีเมล" autocomplete="email">
           <input type="hidden" id="transfer-date">
           <select id="transfer-hour" style="display:none;"><option value="">ชม.</option></select>
           <select id="transfer-minute" style="display:none;"><option value="">นาที</option></select>
@@ -236,7 +237,7 @@
     <h2 class="done-heading">บันทึกการจองและสลิปแล้ว</h2>
     <button type="button" class="ui-btn ui-btn-success ui-btn-block" onclick="switchSection('home-section')">กลับหน้าหลัก</button>
   </div>
-</div>
+</main>
 
 <script defer src="js/page-booking.js"></script>
 </body>
