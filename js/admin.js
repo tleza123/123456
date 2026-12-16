@@ -514,15 +514,25 @@
       return;
     }
     if (tabId !== 'tab-responses') stopBookingsListeners();
-    if (previous) { tabScroll[previous.id] = DE06.scrollTop; previous.classList.remove('active'); }
-    const activeButton = document.querySelector('.nav-tab.active'); if (activeButton) activeButton.classList.remove('active');
+    if (previous) { tabScroll[previous.id] = DE06.scrollTop; previous.classList.remove('active', 'is-dir-next', 'is-dir-prev'); }
+    const allTabBtns = Array.from(document.querySelectorAll('.nav-tab'));
+    const activeButton = document.querySelector('.nav-tab.active');
+    const prevTabIdx = activeButton ? allTabBtns.indexOf(activeButton) : -1;
+    if (activeButton) activeButton.classList.remove('active');
 
-    const tabBtn = Array.from(document.querySelectorAll('.nav-tab')).find(t => t.getAttribute('onclick') && t.getAttribute('onclick').includes(tabId));
+    const tabBtn = allTabBtns.find(t => t.getAttribute('onclick') && t.getAttribute('onclick').includes(tabId));
+    const nextTabIdx = tabBtn ? allTabBtns.indexOf(tabBtn) : -1;
     if (tabBtn) tabBtn.classList.add('active');
     syncNavTabIndicator(true);
 
     const targetPane = document.getElementById(tabId);
-    if (targetPane) targetPane.classList.add('active');
+    if (targetPane) {
+      targetPane.classList.remove('is-dir-next', 'is-dir-prev');
+      if (prevTabIdx !== -1 && nextTabIdx !== -1 && prevTabIdx !== nextTabIdx) {
+        targetPane.classList.add(nextTabIdx > prevTabIdx ? 'is-dir-next' : 'is-dir-prev');
+      }
+      targetPane.classList.add('active');
+    }
     if (tabScrollFrame) cancelAnimationFrame(tabScrollFrame);
     tabScrollFrame = requestAnimationFrame(() => { tabScrollFrame = null; window.scrollTo({ top: tabScroll[tabId] || 0, behavior: 'instant' }); });
 

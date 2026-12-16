@@ -76,7 +76,12 @@ function renderShopSection() {
     '</div>';
   }).join('');
 
+  var firstRender = !container._staggered;
   container.innerHTML = baseHtml + customHtml;
+  if (firstRender) {
+    container._staggered = true;
+    if (container.classList) container.classList.add('ui-stagger');
+  }
 }
 
 window.onDE06ConfigReady = function() {

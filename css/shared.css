@@ -145,6 +145,11 @@
   --ui-shadow-sm: 0 0.0625rem 0.1875rem rgba(15, 23, 42, 0.06);
   --ui-shadow-md: 0 0.375rem 1.25rem rgba(15, 23, 42, 0.09);
   --ui-shadow-lg: 0 1rem 2.25rem rgba(15, 23, 42, 0.18);
+  --ui-shadow-btn-primary: 0 0.25rem 0.625rem rgba(19, 62, 135, 0.16);
+  --ui-shadow-btn-secondary: 0 0.1875rem 0.5rem rgba(15, 23, 42, 0.08);
+  --ui-shadow-btn-success: 0 0.25rem 0.625rem rgba(4, 120, 87, 0.16);
+  --ui-shadow-btn-warning: 0 0.25rem 0.625rem rgba(180, 83, 9, 0.16);
+  --ui-shadow-btn-danger: 0 0.25rem 0.625rem rgba(220, 38, 38, 0.16);
 
   /* Nested Radius Scale */
   --radius-xs: 0.375rem;
@@ -156,6 +161,7 @@
 
   /* Motion & Timing */
   --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.35, 0.64, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --dur-exit: 140ms;
   --dur-fast: 150ms;
@@ -211,10 +217,10 @@
   navigation: auto;
 }
 ::view-transition-old(root) {
-  animation: uiFadeOut var(--dur-exit) var(--ease-exit) both;
+  animation: uiPageOut var(--dur-exit) var(--ease-exit) both;
 }
 ::view-transition-new(root) {
-  animation: uiFadeIn var(--dur-base) var(--ease-ui) both;
+  animation: uiPageIn 240ms var(--ease-ui) both;
 }
 
 /* 3. Root Responsive Scaling & Base Typography */
@@ -349,11 +355,13 @@ img { max-width: 100%; }
   background: var(--ui-action-primary-hover);
   border-color: var(--ui-action-primary-hover);
   color: var(--ui-action-on-primary);
+  box-shadow: var(--ui-shadow-btn-primary);
 }
 .ui-btn:active:not(:disabled):not([aria-disabled="true"]),
 .ui-btn.ui-btn-primary:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--ui-action-primary-active);
   border-color: var(--ui-action-primary-active);
+  box-shadow: none;
   transform: translateY(0.0625rem);
 }
 .ui-btn svg {
@@ -370,10 +378,12 @@ img { max-width: 100%; }
   background: var(--ui-surface-subtle);
   border-color: var(--ui-border-hover);
   color: var(--ui-text-accent);
+  box-shadow: var(--ui-shadow-btn-secondary);
 }
 .ui-btn.ui-btn-secondary:active {
   background: var(--ui-surface-muted);
   border-color: var(--ui-border-hover);
+  box-shadow: none;
 }
 
 .ui-btn.ui-btn-ghost {
@@ -401,9 +411,11 @@ img { max-width: 100%; }
   background: var(--ui-action-success-hover);
   border-color: var(--ui-action-success-hover);
   color: var(--ui-action-on-primary);
+  box-shadow: var(--ui-shadow-btn-success);
 }
 .ui-btn.ui-btn-success:active {
   background: var(--ui-action-success-hover);
+  box-shadow: none;
 }
 
 .ui-btn.ui-btn-warning {
@@ -415,9 +427,11 @@ img { max-width: 100%; }
   background: var(--ui-action-warning-hover);
   border-color: var(--ui-action-warning-hover);
   color: var(--ui-action-on-primary);
+  box-shadow: var(--ui-shadow-btn-warning);
 }
 .ui-btn.ui-btn-warning:active {
   background: var(--ui-action-warning-hover);
+  box-shadow: none;
 }
 
 .ui-btn.ui-btn-danger {
@@ -429,10 +443,12 @@ img { max-width: 100%; }
   background: var(--ui-action-danger-hover);
   border-color: var(--ui-action-danger-hover);
   color: var(--ui-action-on-primary);
+  box-shadow: var(--ui-shadow-btn-danger);
 }
 .ui-btn.ui-btn-danger:active {
   background: var(--ui-action-danger-active);
   border-color: var(--ui-action-danger-active);
+  box-shadow: none;
 }
 
 .ui-btn.ui-btn-danger-soft {
@@ -682,7 +698,14 @@ label.ui-switch,
   border-radius: var(--radius-pill);
   background: var(--ui-surface);
   box-shadow: var(--ui-shadow-xs);
-  transition: transform var(--dur-base) var(--ease-ui);
+  transition: transform 260ms var(--ease-spring), width var(--dur-fast) var(--ease-ui);
+}
+/* Tactile Switch Squish (Adapted from 21st Animated Switch) */
+.ui-switch:active input:not(:disabled) + .ui-switch-track::before {
+  width: 1.375rem;
+}
+.ui-switch:active input:checked:not(:disabled) + .ui-switch-track::before {
+  transform: translateX(1rem);
 }
 .ui-switch:hover input:not(:disabled) + .ui-switch-track {
   background: var(--ui-border-hover);
@@ -1002,9 +1025,30 @@ details[open] > summary .ui-chevron {
   from { opacity: 1; }
   to { opacity: 0; }
 }
+@keyframes uiPageOut {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(-0.375rem); }
+}
+@keyframes uiPageIn {
+  from { opacity: 0; transform: translateY(0.5rem); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes uiViewIn {
   from { opacity: 0; transform: translateY(0.4375rem); }
   to { opacity: 1; transform: none; }
+}
+@keyframes uiSlideNextIn {
+  from { opacity: 0; transform: translateX(0.625rem); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes uiSlidePrevIn {
+  from { opacity: 0; transform: translateX(-0.625rem); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes uiBadgePop {
+  0% { opacity: 0.4; transform: translateY(0.25rem); }
+  65% { opacity: 1; transform: translateY(-0.125rem); }
+  100% { opacity: 1; transform: none; }
 }
 @keyframes uiPanelIn {
   from { opacity: 0; transform: translateY(0.375rem); }
@@ -1198,8 +1242,26 @@ button.is-loading {
 .ui-fade-in { animation: uiFadeIn var(--dur-base) var(--ease-ui); }
 .ui-panel-in { animation: uiPanelIn var(--dur-panel) var(--ease-ui); }
 .ui-content-in { animation: uiPanelIn var(--dur-base) var(--ease-ui); }
+.ui-step-next { animation: uiSlideNextIn var(--dur-base) var(--ease-ui); }
+.ui-step-prev { animation: uiSlidePrevIn var(--dur-base) var(--ease-ui); }
 .ui-busy-region { transition: opacity var(--dur-fast) var(--ease-ui); }
 .ui-busy-region[aria-busy="true"] { opacity: 0.65; pointer-events: none; }
+
+/* Universal Smooth Disclosure Content Reveal */
+details[open] > :not(summary) {
+  animation: uiPanelIn var(--dur-base) var(--ease-ui);
+}
+
+/* Capped Staggered List/Grid Arrival (Adapted from 21st Stepped-List / Stagger Grid; Max 140ms Cap) */
+.ui-stagger > * {
+  animation: uiPanelIn var(--dur-base) var(--ease-ui) both;
+}
+.ui-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.ui-stagger > *:nth-child(2) { animation-delay: 28ms; }
+.ui-stagger > *:nth-child(3) { animation-delay: 56ms; }
+.ui-stagger > *:nth-child(4) { animation-delay: 84ms; }
+.ui-stagger > *:nth-child(5) { animation-delay: 112ms; }
+.ui-stagger > *:nth-child(n + 6) { animation-delay: 140ms; }
 
 /* Icon-Only Directional Micro-Motion (Button Hit Target Stays Fixed) */
 @media (hover: hover) {
@@ -1211,6 +1273,13 @@ button.is-loading {
   .task-btn:hover > svg:last-child,
   .task-card-action:hover > svg:last-child {
     transform: translateX(0.1875rem);
+  }
+  .ui-btn:hover > svg.ui-icon-plus,
+  .activity-toolbar .ui-btn:hover > svg:first-child {
+    transform: rotate(90deg);
+  }
+  .page-share-btn:hover > svg:first-child {
+    transform: translateY(-0.0625rem);
   }
 }
 

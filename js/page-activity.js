@@ -1236,7 +1236,7 @@ function buildFormSectionInnerHtml(task, st) {
   return headerHtml + questionsHtml + actionsHtml;
 }
 
-function rerenderFormBody(actId) {
+function rerenderFormBody(actId, dir) {
   var task = (allTasks || []).find(function(t) { return t.id === actId; });
   var st = formEngineState[actId];
   var body = document.getElementById('form-body-' + actId);
@@ -1244,6 +1244,10 @@ function rerenderFormBody(actId) {
   if (!task || !st || !body) return;
   body.innerHTML = buildFormSectionInnerHtml(task, st);
   if (msgEl) msgEl.innerHTML = '';
+  if (dir && typeof DE06 !== 'undefined' && DE06.motion) {
+    body.classList.remove('ui-step-next', 'ui-step-prev');
+    DE06.motion.pulse(body, dir === 'prev' ? 'ui-step-prev' : 'ui-step-next');
+  }
 }
 
 function setFormAnswer(actId, qId, value) {
@@ -1411,7 +1415,7 @@ function nextFormSection(actId) {
   }
   st.historyStack.push(st.currentSectionIdx);
   st.currentSectionIdx = nextIdx;
-  rerenderFormBody(actId);
+  rerenderFormBody(actId, 'next');
 }
 
 function prevFormSection(actId) {
@@ -1419,7 +1423,7 @@ function prevFormSection(actId) {
   if (!st || !st.historyStack.length) return;
   syncCurrentSectionInputsToState(actId);
   st.currentSectionIdx = st.historyStack.pop();
-  rerenderFormBody(actId);
+  rerenderFormBody(actId, 'prev');
 }
 
 async function initFormSection(task) {

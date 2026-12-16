@@ -296,7 +296,7 @@ function renderHomeTasks() {
       '</div>' +
     '</div>';
   }).join('') + adminAccessCard();
-  if (hadSkeleton && typeof DE06 !== 'undefined' && DE06.motion) DE06.motion.reveal(container);
+  if (hadSkeleton) container.classList.add('ui-stagger');
 
   timerRegistry = activeTasks.filter(function(t) { return !!t.endDate; }).map(function(t) {
     return {

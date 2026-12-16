@@ -316,10 +316,19 @@ function switchSection(sectionId, skipSessionPersist) {
     if (typeof window.onDE06SectionChange === 'function') window.onDE06SectionChange(id);
     return;
   }
+  var dirClass = '';
   if (previous) {
+    var sections = Array.from(document.querySelectorAll('.section'));
+    var prevIdx = sections.indexOf(previous);
+    var nextIdx = sections.indexOf(target);
+    if (prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx) {
+      dirClass = nextIdx > prevIdx ? 'is-dir-next' : 'is-dir-prev';
+    }
     sectionScroll[previous.id] = DE06.scrollTop;
-    previous.classList.remove('active');
+    previous.classList.remove('active', 'is-dir-next', 'is-dir-prev');
   }
+  target.classList.remove('is-dir-next', 'is-dir-prev');
+  if (dirClass) target.classList.add(dirClass);
   target.classList.add('active');
   if (sectionScrollFrame) cancelAnimationFrame(sectionScrollFrame);
   sectionScrollFrame = requestAnimationFrame(function() {

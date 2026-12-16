@@ -29,6 +29,10 @@ function renderFormsSection() {
       '<button type="button" class="ui-btn ui-btn-success ui-btn-block task-btn" onclick="goToSection(' + DE06.arg('dynamic-' + f.id) + ')"><span>ทำแบบสอบถาม</span>' + Icons.arrowRight + '</button>' +
     '</div>';
   }).join('');
+  if (!container._staggered) {
+    container._staggered = true;
+    if (container.classList) container.classList.add('ui-stagger');
+  }
 }
 
 async function submitInquiry() {

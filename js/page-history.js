@@ -111,9 +111,11 @@ function historySubmission(data, source) {
 function renderUsageHistory() {
   var container = document.getElementById('booking-details-content');
   var rows = usageHistory.rows;
-  container.innerHTML = rows.length ? '<ol class="history-list">' + rows.slice(0, usageHistory.visible).map(function(row) {
+  var isFirstList = !container._staggered;
+  container.innerHTML = rows.length ? '<ol class="history-list' + (isFirstList ? ' ui-stagger' : '') + '">' + rows.slice(0, usageHistory.visible).map(function(row) {
     return '<li class="history-card"><h3>' + historyText(row.title) + '</h3><p class="history-time">' + row.timeLabel + ' ' + historyText(historyTime(row.time)) + '</p>' + row.body + '</li>';
   }).join('') + '</ol>' : '<div class="empty-state-box">ยังไม่มีประวัติการใช้งาน</div>';
+  if (rows.length) container._staggered = true;
   usageHistory.rendered = Math.min(rows.length, usageHistory.visible);
   if (rows.length > usageHistory.visible) {
     var more = document.createElement('button');
