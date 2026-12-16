@@ -29,8 +29,43 @@ function historyTime(value) {
 
 function historyUrl(value) {
   if (typeof value !== 'string') return '';
-  if (/^data:image\/(?:jpeg|png|webp|gif);base64,[a-z0-9+/=]+$/i.test(value)) return value;
-  try { var url = new URL(value); return url.protocol === 'https:' ? url.href : ''; } catch (e) { return ''; }
+  var trimmed = value.trim();
+  if (/^data:image\/(?:jpe?g|png|webp|gif);base64,[a-z0-9+/=\s]+$/i.test(trimmed)) return trimmed.replace(/\s+/g, '');
+  try { var url = new URL(trimmed); return url.protocol === 'https:' ? url.href : ''; } catch (e) { return ''; }
+}
+
+function historyImageUrl(value, allowAnyHttps) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    value = value.imageUrl || value.dataUrl || value.url || '';
+  }
+  if (typeof value !== 'string') return '';
+  var safe = historyUrl(value);
+  if (!safe) return '';
+  if (safe.indexOf('data:image/') === 0) return safe;
+  if (allowAnyHttps) return safe;
+  if (/\.(?:jpe?g|png|webp|gif)(?:[?#]|$)/i.test(safe)) return safe;
+  if (/^https:\/\/(?:lh3\.googleusercontent\.com\/|firebasestorage\.googleapis\.com\/|storage\.googleapis\.com\/|drive\.google\.com\/(?:uc|thumbnail)\b)/i.test(safe)) return safe;
+  return '';
+}
+
+function historyImageTag(src, alt) {
+  return '<img loading="lazy" decoding="async" src="' + escapeHtml(src) + '" alt="' + escapeHtml(alt || 'รูปภาพที่แนบ') + '" role="button" tabindex="0" onclick="if(typeof openLightbox===\'function\') openLightbox(this.src)">';
+}
+
+function historyAnswerHtml(question, rawValue, isImageQuestion) {
+  var items = Array.isArray(rawValue) ? rawValue : [rawValue];
+  var imgTags = [];
+  var textParts = [];
+  items.forEach(function(item) {
+    var img = historyImageUrl(item, isImageQuestion);
+    if (img) imgTags.push(historyImageTag(img, 'รูปภาพประกอบ: ' + (question || 'คำตอบ')));
+    else if (item !== undefined && item !== null && item !== '') textParts.push(typeof item === 'object' ? JSON.stringify(item) : String(item));
+  });
+  var out = '<div class="history-answer"><p>' + historyText(question) + '</p>';
+  if (textParts.length) out += '<p>คำตอบ: ' + historyText(textParts.join(', ')) + '</p>';
+  if (imgTags.length) out += imgTags.join('');
+  if (!textParts.length && !imgTags.length) out += '<p>คำตอบ: ' + historyText(rawValue) + '</p>';
+  return out + '</div>';
 }
 
 function historyAttachment(slip, index, fallbackTime) {
@@ -40,7 +75,7 @@ function historyAttachment(slip, index, fallbackTime) {
   var file = historyUrl(slip.fileUrl || slip.url || slip.imageUrl);
   var label = 'สลิปที่ ' + (index + 1);
   return '<div class="history-attachment"><p>' + label + ' · โอน ' + historyText(slip.transferDateTime || slip.transferTime || fallbackTime || 'ไม่ระบุวันเวลา') + '</p>' +
-    (image ? '<img loading="lazy" decoding="async" src="' + escapeHtml(image) + '" alt="' + label + '">' : '') +
+    (image ? historyImageTag(image, label) : '') +
     (file && !file.startsWith('data:') ? '<a href="' + escapeHtml(file) + '" target="_blank" rel="noopener noreferrer">เปิดไฟล์สลิป</a>' : '') + '</div>';
 }
 
@@ -77,7 +112,7 @@ function historySubmission(data, source) {
   else if (type === 'comment' || type === 'inquiry') {
     body = '<p class="history-answer">' + historyText(data.message) + '</p>';
     var image = historyUrl(data.imageUrl);
-    if (image) body += '<details><summary class="ui-disclosure-btn"><span>รูปภาพที่แนบ</span>' + historyChevronSvg() + '</summary><img loading="lazy" decoding="async" src="' + escapeHtml(image) + '" alt="รูปภาพประกอบความคิดเห็น"></details>';
+    if (image) body += '<details><summary class="ui-disclosure-btn"><span>รูปภาพที่แนบ</span>' + historyChevronSvg() + '</summary>' + historyImageTag(image, 'รูปภาพประกอบความคิดเห็น') + '</details>';
   } else if (type === 'registration') {
     var groupLine = '';
     if (data.regGroup && (data.regGroup.name || data.regGroup.shape) && !(task && task.regGroupDisplay === 'hidden')) {
@@ -97,7 +132,23 @@ function historySubmission(data, source) {
       '<p>สถานะเช็คอิน: ' + (data.checkedIn ? 'เช็คอินแล้ว' + (data.checkedInAt ? ' · ' + historyText(data.checkedInAt) : '') : 'ยังไม่เช็คอิน') + '</p>';
   } else {
     var answers = data.formData && typeof data.formData === 'object' ? data.formData : {};
-    body = Object.keys(answers).map(function(q) { return '<div class="history-answer"><p>' + historyText(q) + '</p><p>คำตอบ: ' + historyText(Array.isArray(answers[q]) ? answers[q].join(', ') : answers[q]) + '</p></div>'; }).join('') || '<p>ไม่มีรายละเอียดคำตอบ</p>';
+    var imageQuestions = new Set();
+    if (task && Array.isArray(task.questions)) {
+      task.questions.forEach(function(item, idx) {
+        if (item && item.type === 'image_upload') {
+          if (item.label) imageQuestions.add(String(item.label).trim());
+          if (item.id) imageQuestions.add(String(item.id).trim());
+          imageQuestions.add('คำถามที่ ' + (idx + 1));
+        }
+      });
+    }
+    body = Object.keys(answers).map(function(q) {
+      return historyAnswerHtml(q, answers[q], imageQuestions.has(String(q).trim()));
+    }).join('') || '<p>ไม่มีรายละเอียดคำตอบ</p>';
+    var topImage = historyImageUrl(data.imageUrl, false);
+    if (topImage && body.indexOf(escapeHtml(topImage)) === -1) {
+      body += '<div class="history-answer"><p>รูปภาพที่แนบ</p>' + historyImageTag(topImage, 'รูปภาพที่แนบ') + '</div>';
+    }
     if (type === 'product_order') {
       var pSlips = Array.isArray(data.slips) && data.slips.length ? data.slips : (data.slipImageUrl || data.slipFileUrl ? [{ imageUrl: data.slipImageUrl, fileUrl: data.slipFileUrl || data.slipImageUrl, transferDateTime: data.transferDateTime || '' }] : []);
       if (pSlips.length) {
