@@ -205,7 +205,7 @@ button, input, select, textarea, .nav-tab, .task-card-admin {
   margin-top: 1.25rem;
 }
 
-/* Segmented Pill Navigation (Sliding Pill Indicator Adapted from 21st Animated Tabs) */
+/* Segmented Pill Navigation (Sliding Pill Indicator) */
 .nav-tabs {
   position: relative;
   display: flex;
@@ -895,7 +895,7 @@ button:disabled {
 .am-wrap.is-closing .am-menu {
   display: flex;
   pointer-events: none;
-  animation: uiMenuOut 120ms var(--ease-exit) forwards;
+  animation: uiMenuOut var(--dur-menu-out, 120ms) var(--ease-exit) forwards;
 }
 .am-item {
   width: 100%;
@@ -964,13 +964,14 @@ button:disabled {
   color: var(--ui-text-primary, #0f172a);
 }
 .resp-count-pill {
-  background: var(--ui-surface-accent, #f0f6fc);
-  color: var(--ui-text-accent, #133e87);
-  border: 1px solid var(--ui-border-accent, #cbd9eb);
+  background: var(--ui-surface-muted, #f1f5f9);
+  color: var(--ui-text-secondary, #526173);
+  border: 1px solid var(--ui-border-subtle, #dce2e8);
   padding: 0.25rem 0.625rem;
   border-radius: var(--radius-pill, 999rem);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -992,6 +993,8 @@ button:disabled {
   flex-shrink: 0;
   background: var(--ui-surface-accent, #f0f6fc);
   color: var(--ui-text-accent, #133e87);
+  border: 1px solid var(--ui-border-accent, #cbd9eb);
+  box-shadow: none;
 }
 .bento-kpi-bar {
   height: 0.375rem;
@@ -1491,13 +1494,13 @@ table.data-table tbody tr:hover {
   box-shadow: var(--ui-shadow-xs);
 }
 .checkin-summary-card.is-ontime .bento-kpi-icon,
-.stat-card-premium.is-ontime .bento-kpi-icon { background: var(--ui-surface-success, #ecfdf5); color: var(--ui-action-success, #047857); }
+.stat-card-premium.is-ontime .bento-kpi-icon { background: var(--ui-surface-success, #ecfdf5); color: var(--ui-action-success, #047857); border-color: var(--ui-border-success, #a7f3d0); }
 .checkin-summary-card.is-late .bento-kpi-icon,
-.stat-card-premium.is-late .bento-kpi-icon { background: var(--ui-surface-warning, #fffbeb); color: var(--ui-action-warning, #b45309); }
+.stat-card-premium.is-late .bento-kpi-icon { background: var(--ui-surface-warning, #fffbeb); color: var(--ui-action-warning, #b45309); border-color: var(--ui-border-warning, #fde68a); }
 .checkin-summary-card.is-absent .bento-kpi-icon,
-.stat-card-premium.is-absent .bento-kpi-icon { background: var(--ui-surface-danger, #fef2f2); color: var(--ui-action-danger, #dc2626); }
+.stat-card-premium.is-absent .bento-kpi-icon { background: var(--ui-surface-danger, #fef2f2); color: var(--ui-action-danger, #dc2626); border-color: var(--ui-border-danger, #fecaca); }
 .checkin-summary-card.is-total .bento-kpi-icon,
-.stat-card-premium.is-total .bento-kpi-icon { background: var(--ui-surface-accent, #f0f6fc); color: var(--ui-action-primary, #133e87); }
+.stat-card-premium.is-total .bento-kpi-icon { background: var(--ui-surface-accent, #f0f6fc); color: var(--ui-action-primary, #133e87); border-color: var(--ui-border-accent, #cbd9eb); }
 .checkin-summary-label {
   font-size: 0.8125rem;
   font-weight: 500;
@@ -1926,7 +1929,7 @@ table.data-table tbody tr:hover {
   flex-direction: column;
   gap: 0.25rem;
   pointer-events: none;
-  animation: uiMenuOut 120ms var(--ease-exit) forwards;
+  animation: uiMenuOut var(--dur-menu-out, 120ms) var(--ease-exit) forwards;
 }
 .vp-opt {
   width: 100%;
@@ -2160,13 +2163,29 @@ table.data-table tbody tr:hover {
   }
 }
 
-/* Operate-mode micro-interactions: crisp color/border feedback only (150ms, no bounce, stationary hover targets) */
+/* Operate-mode micro-interactions: crisp tactile press & color/border feedback (no bounce, no hover lift on dense controls) */
+.btn-site-link,
 .btn-topbar-danger,
 .am-btn,
 .am-item,
 .vp-trigger,
-.vp-opt {
-  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui), box-shadow var(--dur-fast, 150ms) var(--ease-ui);
+.vp-opt,
+.size-filter-tab {
+  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui), box-shadow var(--dur-fast, 150ms) var(--ease-ui), transform var(--dur-press, 95ms) var(--ease-ui);
+}
+.btn-site-link:active:not(:disabled),
+.btn-topbar-danger:active:not(:disabled),
+.am-btn:active:not(:disabled),
+.vp-trigger:active:not(:disabled),
+.size-filter-tab:active:not(:disabled) {
+  transform: translateY(0.09375rem);
+  box-shadow: var(--ui-shadow-key-pressed, inset 0 0.0625rem 0.125rem rgba(15, 23, 42, 0.14));
+}
+.floating-save-btn[data-save-state="loading"]:active {
+  transform: none;
+}
+.floating-save-row > span {
+  transition: color var(--dur-fast, 150ms) var(--ease-ui);
 }
 table.data-table tbody tr {
   transition: background-color var(--dur-instant, 110ms) var(--ease-ui);
@@ -2195,12 +2214,16 @@ textarea:hover:not(:focus):not(:disabled) {
 .size-filter-tab:active:not(.active) {
   background: var(--ui-surface-muted, #f1f5f9);
 }
-.btn-topbar-danger:active {
+.btn-topbar-danger:active:not(:disabled) {
   background: var(--ui-border-danger, #fecaca);
 }
-.am-btn:active,
+.am-btn:active:not(:disabled),
 .upload-btn-label:active {
   background: var(--ui-surface-muted, #f1f5f9);
+}
+.upload-btn-label:active {
+  transform: translateY(0.09375rem);
+  box-shadow: var(--ui-shadow-key-pressed, inset 0 0.0625rem 0.125rem rgba(15, 23, 42, 0.14));
 }
 .admin-alert-banner {
   animation: uiPanelIn var(--dur-base, 220ms) var(--ease-ui);
@@ -2208,9 +2231,25 @@ textarea:hover:not(:focus):not(:disabled) {
 .admin-badge {
   transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui);
 }
+.upload-btn-label {
+  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), box-shadow var(--dur-fast, 150ms) var(--ease-ui), transform var(--dur-press, 95ms) var(--ease-ui);
+}
 .upload-btn-label svg {
   transition: transform var(--dur-fast, 150ms) var(--ease-ui);
 }
-.upload-btn-label:hover svg {
-  transform: translateY(-0.0625rem);
+@media (hover: hover) {
+  .upload-btn-label:hover svg {
+    transform: translateY(-0.0625rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-site-link:active:not(:disabled),
+  .btn-topbar-danger:active:not(:disabled),
+  .am-btn:active:not(:disabled),
+  .vp-trigger:active:not(:disabled),
+  .size-filter-tab:active:not(:disabled),
+  .upload-btn-label:active,
+  .upload-btn-label:hover svg {
+    transform: none;
+  }
 }

@@ -150,6 +150,9 @@
   --ui-shadow-btn-success: 0 0.25rem 0.625rem rgba(4, 120, 87, 0.16);
   --ui-shadow-btn-warning: 0 0.25rem 0.625rem rgba(180, 83, 9, 0.16);
   --ui-shadow-btn-danger: 0 0.25rem 0.625rem rgba(220, 38, 38, 0.16);
+  --ui-shadow-key-primary: inset 0 -0.125rem 0 rgba(0, 0, 0, 0.16), var(--ui-shadow-xs);
+  --ui-shadow-key-secondary: inset 0 -0.0625rem 0 rgba(15, 23, 42, 0.08), var(--ui-shadow-xs);
+  --ui-shadow-key-pressed: inset 0 0.0625rem 0.125rem rgba(15, 23, 42, 0.14);
 
   /* Nested Radius Scale */
   --radius-xs: 0.375rem;
@@ -163,12 +166,15 @@
   --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --dur-press: 95ms;
   --dur-instant: 110ms;
   --dur-menu-out: 120ms;
   --dur-exit: 140ms;
   --dur-fast: 150ms;
   --dur-base: 220ms;
   --dur-panel: 260ms;
+  --dur-complete: 320ms;
+  --dur-ring: 520ms;
 
   /* Ergonomics, Icon Scale & Framing (Pure REM; 2.9375rem >= 44px even at 15px mobile root) */
   --spacing-touch: 2.9375rem;
@@ -361,8 +367,13 @@ img { max-width: 100%; }
   user-select: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  box-shadow: var(--ui-shadow-xs);
-  transition: background-color var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui), color var(--dur-fast) var(--ease-ui), box-shadow var(--dur-fast) var(--ease-ui), transform var(--dur-fast) var(--ease-ui), opacity var(--dur-fast) var(--ease-ui);
+  box-shadow: var(--ui-shadow-key-primary);
+  transition: background-color var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui), color var(--dur-fast) var(--ease-ui), box-shadow var(--dur-fast) var(--ease-ui), transform var(--dur-press) var(--ease-ui), opacity var(--dur-fast) var(--ease-ui);
+}
+@media (hover: hover) {
+  .ui-btn:not(.ui-btn-ghost):hover:not(:active):not(:disabled):not([aria-disabled="true"]) {
+    transform: translateY(-0.0625rem);
+  }
 }
 .ui-btn:hover,
 .ui-btn.ui-btn-primary:hover {
@@ -375,8 +386,8 @@ img { max-width: 100%; }
 .ui-btn.ui-btn-primary:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--ui-action-primary-active);
   border-color: var(--ui-action-primary-active);
-  box-shadow: none;
-  transform: translateY(0.0625rem);
+  box-shadow: var(--ui-shadow-key-pressed);
+  transform: translateY(0.125rem);
 }
 .ui-btn svg {
   transition: transform var(--dur-fast) var(--ease-ui), opacity var(--dur-fast) var(--ease-ui);
@@ -387,6 +398,7 @@ img { max-width: 100%; }
   border-color: var(--ui-border-default);
   color: var(--ui-text-primary);
   font-weight: 500;
+  box-shadow: var(--ui-shadow-key-secondary);
 }
 .ui-btn.ui-btn-secondary:hover {
   background: var(--ui-surface-subtle);
@@ -397,7 +409,7 @@ img { max-width: 100%; }
 .ui-btn.ui-btn-secondary:active {
   background: var(--ui-surface-muted);
   border-color: var(--ui-border-hover);
-  box-shadow: none;
+  box-shadow: var(--ui-shadow-key-pressed);
 }
 
 .ui-btn.ui-btn-ghost {
@@ -412,8 +424,10 @@ img { max-width: 100%; }
   border-color: transparent;
   color: var(--ui-text-primary);
 }
-.ui-btn.ui-btn-ghost:active {
+.ui-btn.ui-btn-ghost:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--palette-slate-200);
+  box-shadow: none;
+  transform: translateY(0.09375rem);
 }
 
 .ui-btn.ui-btn-success {
@@ -429,7 +443,7 @@ img { max-width: 100%; }
 }
 .ui-btn.ui-btn-success:active {
   background: var(--ui-action-success-hover);
-  box-shadow: none;
+  box-shadow: var(--ui-shadow-key-pressed);
 }
 
 .ui-btn.ui-btn-warning {
@@ -445,7 +459,7 @@ img { max-width: 100%; }
 }
 .ui-btn.ui-btn-warning:active {
   background: var(--ui-action-warning-hover);
-  box-shadow: none;
+  box-shadow: var(--ui-shadow-key-pressed);
 }
 
 .ui-btn.ui-btn-danger {
@@ -462,7 +476,7 @@ img { max-width: 100%; }
 .ui-btn.ui-btn-danger:active {
   background: var(--ui-action-danger-active);
   border-color: var(--ui-action-danger-active);
-  box-shadow: none;
+  box-shadow: var(--ui-shadow-key-pressed);
 }
 
 .ui-btn.ui-btn-danger-soft {
@@ -479,6 +493,7 @@ img { max-width: 100%; }
 }
 .ui-btn.ui-btn-danger-soft:active {
   background: var(--ui-border-danger);
+  box-shadow: var(--ui-shadow-key-pressed);
 }
 
 .ui-btn.ui-btn-sm {
@@ -528,7 +543,7 @@ img { max-width: 100%; }
   user-select: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui), color var(--dur-fast) var(--ease-ui), transform var(--dur-fast) var(--ease-ui), opacity var(--dur-fast) var(--ease-ui);
+  transition: background-color var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui), color var(--dur-fast) var(--ease-ui), transform var(--dur-press) var(--ease-ui), opacity var(--dur-fast) var(--ease-ui);
 }
 .ui-icon-btn svg,
 .ui-close-btn svg {
@@ -536,7 +551,7 @@ img { max-width: 100%; }
 }
 .ui-icon-btn:active:not(:disabled):not([aria-disabled="true"]),
 .ui-close-btn:active:not(:disabled):not([aria-disabled="true"]) {
-  transform: translateY(0.0625rem);
+  transform: translateY(0.09375rem);
 }
 
 .ui-icon-btn {
@@ -790,10 +805,10 @@ label.ui-switch,
   user-select: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui), color var(--dur-fast) var(--ease-ui), transform var(--dur-fast) var(--ease-ui), opacity var(--dur-fast) var(--ease-ui);
+  transition: background-color var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui), color var(--dur-fast) var(--ease-ui), transform var(--dur-press) var(--ease-ui), opacity var(--dur-fast) var(--ease-ui);
 }
 .ui-toggle-btn:active:not(:disabled):not([aria-disabled="true"]) {
-  transform: translateY(0.0625rem);
+  transform: translateY(0.09375rem);
 }
 .ui-toggle-btn:hover {
   background: var(--ui-surface-subtle);
@@ -849,10 +864,10 @@ label.ui-switch,
   user-select: none;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  transition: background-color var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui), color var(--dur-fast) var(--ease-ui), transform var(--dur-fast) var(--ease-ui);
+  transition: background-color var(--dur-fast) var(--ease-ui), border-color var(--dur-fast) var(--ease-ui), color var(--dur-fast) var(--ease-ui), transform var(--dur-press) var(--ease-ui);
 }
 .ui-disclosure-btn:active:not(:disabled) {
-  transform: translateY(0.0625rem);
+  transform: translateY(0.09375rem);
 }
 .ui-disclosure-btn:hover {
   background: var(--ui-surface-accent);
@@ -920,10 +935,10 @@ details[open] > summary .ui-chevron {
   user-select: none;
   touch-action: manipulation;
   box-shadow: none;
-  transition: background-color var(--dur-fast) var(--ease-ui), color var(--dur-fast) var(--ease-ui), transform var(--dur-fast) var(--ease-ui), opacity var(--dur-fast) var(--ease-ui);
+  transition: background-color var(--dur-fast) var(--ease-ui), color var(--dur-fast) var(--ease-ui), transform var(--dur-press) var(--ease-ui), opacity var(--dur-fast) var(--ease-ui);
 }
 .ui-stepper .ui-stepper-btn:active:not(:disabled) {
-  transform: translateY(0.0625rem);
+  transform: translateY(0.09375rem);
 }
 .ui-stepper .ui-stepper-btn:first-child {
   border-right: 1px solid var(--ui-border-subtle);
@@ -1108,6 +1123,14 @@ details[open] > summary .ui-chevron {
   0% { opacity: 0.45; transform: translateY(-0.1875rem); }
   100% { opacity: 1; transform: none; }
 }
+@keyframes uiRingPulse {
+  0% { opacity: 0.45; transform: scale(0.96); }
+  100% { opacity: 0; transform: scale(1.42); }
+}
+@keyframes uiCompleteSettle {
+  from { opacity: 0; transform: translateY(0.5rem); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes uiSkeletonPulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }
@@ -1170,7 +1193,22 @@ details[open] > summary .ui-chevron {
 .ui-check-draw polyline {
   stroke-dasharray: 24;
   stroke-dashoffset: 0;
-  animation: uiCheckDraw 240ms var(--ease-ui) both;
+  animation: uiCheckDraw 280ms var(--ease-ui) both;
+}
+.ui-complete-ring {
+  position: relative;
+}
+.ui-complete-ring::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 0.09375rem solid currentColor;
+  pointer-events: none;
+  animation: uiRingPulse var(--dur-ring) var(--ease-ui) forwards;
+}
+.ui-complete-settle {
+  animation: uiCompleteSettle var(--dur-complete) var(--ease-ui) both;
 }
 
 /* Stateful Button Content Transition & Icon Swap */
@@ -1305,7 +1343,7 @@ details[open] > :not(summary) {
     transform: rotate(90deg);
   }
   .page-share-btn:hover > svg:first-child {
-    transform: translateY(-0.0625rem);
+    transform: translateY(-0.09375rem);
   }
 }
 
@@ -1385,6 +1423,19 @@ img[role="button"] { min-width: var(--spacing-touch); }
   }
   .ui-nav-progress.is-active .ui-nav-progress-bar {
     animation: none !important;
+    transform: none !important;
+  }
+  .ui-complete-ring::after {
+    display: none !important;
+    animation: none !important;
+  }
+  .ui-btn:hover,
+  .ui-btn:active,
+  .ui-icon-btn:active,
+  .ui-close-btn:active,
+  .ui-toggle-btn:active,
+  .ui-disclosure-btn:active,
+  .ui-stepper .ui-stepper-btn:active {
     transform: none !important;
   }
 }
