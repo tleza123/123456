@@ -1241,11 +1241,10 @@ table.data-table tbody tr:hover {
   border-radius: var(--radius-md, 0.75rem);
   padding: 0.75rem 0.875rem;
   text-align: center;
-  transition: transform var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui);
+  transition: border-color var(--dur-fast, 150ms) var(--ease-ui);
   box-shadow: var(--ui-shadow-xs);
 }
 .size-card:hover {
-  transform: translateY(-0.125rem);
   border-color: var(--ui-action-primary, #133e87);
 }
 .size-badge {
@@ -2159,4 +2158,59 @@ table.data-table tbody tr:hover {
     min-height: var(--spacing-touch, 2.9375rem);
     max-width: none;
   }
+}
+
+/* Operate-mode micro-interactions: crisp color/border feedback only (150ms, no bounce, stationary hover targets) */
+.btn-topbar-danger,
+.am-btn,
+.am-item,
+.vp-trigger,
+.vp-opt {
+  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui), box-shadow var(--dur-fast, 150ms) var(--ease-ui);
+}
+table.data-table tbody tr {
+  transition: background-color var(--dur-instant, 110ms) var(--ease-ui);
+}
+.poll-opt-row,
+.form-q-card,
+.reg-group-card,
+.checkin-summary-card,
+.form-stat-card {
+  transition: border-color var(--dur-fast, 150ms) var(--ease-ui);
+}
+.poll-opt-row:hover,
+.form-q-card:hover,
+.reg-group-card:hover,
+.checkin-summary-card:hover,
+.form-stat-card:hover {
+  border-color: var(--ui-border-default, #cbd5e1);
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):hover:not(:focus):not(:disabled):not([readonly]),
+select:hover:not(:focus):not(:disabled),
+textarea:hover:not(:focus):not(:disabled) {
+  border-color: var(--ui-border-hover, #94a3b8);
+}
+.am-item:active:not(:disabled),
+.vp-opt:active,
+.size-filter-tab:active:not(.active) {
+  background: var(--ui-surface-muted, #f1f5f9);
+}
+.btn-topbar-danger:active {
+  background: var(--ui-border-danger, #fecaca);
+}
+.am-btn:active,
+.upload-btn-label:active {
+  background: var(--ui-surface-muted, #f1f5f9);
+}
+.admin-alert-banner {
+  animation: uiPanelIn var(--dur-base, 220ms) var(--ease-ui);
+}
+.admin-badge {
+  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui);
+}
+.upload-btn-label svg {
+  transition: transform var(--dur-fast, 150ms) var(--ease-ui);
+}
+.upload-btn-label:hover svg {
+  transform: translateY(-0.0625rem);
 }

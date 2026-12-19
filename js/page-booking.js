@@ -385,6 +385,8 @@ function renderSlipsList() {
   if (addMoreBtn) addMoreBtn.style.display = 'flex';
 
   container.innerHTML = uploadedSlips.map(function(item, idx) {
+    var isNew = !item.shown;
+    item.shown = true;
     var statusBadge = '';
     if (item.status === 'uploading') {
       statusBadge = '<span class="slip-badge-uploading"><span class="ui-spinner ui-spinner-sm" aria-hidden="true"></span> กำลังอัปโหลด...</span>';
@@ -394,7 +396,7 @@ function renderSlipsList() {
       statusBadge = '<span class="slip-badge-error">' + escapeHtml(item.error || 'ล้มเหลว') + '</span> <button type="button" class="ui-btn ui-btn-secondary ui-btn-sm slip-retry-inline" onclick="retrySlip(' + DE06.arg(item.id) + ')">' + Icons.refresh + '<span>ลองใหม่</span></button>';
     }
 
-    return '<div class="slip-item-card">' +
+    return '<div class="slip-item-card' + (isNew ? ' is-new' : '') + '">' +
       '<div class="slip-item-head">' +
         '<div class="slip-item-meta">' +
           '<span class="slip-item-index">สลิปที่ ' + (idx + 1) + '</span>' +
