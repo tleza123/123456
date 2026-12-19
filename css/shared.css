@@ -150,9 +150,20 @@
   --ui-shadow-btn-success: 0 0.25rem 0.625rem rgba(4, 120, 87, 0.16);
   --ui-shadow-btn-warning: 0 0.25rem 0.625rem rgba(180, 83, 9, 0.16);
   --ui-shadow-btn-danger: 0 0.25rem 0.625rem rgba(220, 38, 38, 0.16);
-  --ui-shadow-key-primary: inset 0 -0.125rem 0 rgba(0, 0, 0, 0.16), var(--ui-shadow-xs);
-  --ui-shadow-key-secondary: inset 0 -0.0625rem 0 rgba(15, 23, 42, 0.08), var(--ui-shadow-xs);
-  --ui-shadow-key-pressed: inset 0 0.0625rem 0.125rem rgba(15, 23, 42, 0.14);
+  --ui-shadow-key-primary: 0 0.1875rem 0 var(--palette-blue-900), 0 0.25rem 0.5rem rgba(15, 23, 42, 0.12);
+  --ui-shadow-key-primary-hover: 0 0.25rem 0 var(--palette-blue-900), 0 0.375rem 0.75rem rgba(19, 62, 135, 0.18);
+  --ui-shadow-key-secondary: 0 0.1875rem 0 var(--palette-slate-300), 0 0.25rem 0.5rem rgba(15, 23, 42, 0.06);
+  --ui-shadow-key-secondary-hover: 0 0.25rem 0 var(--palette-slate-400), 0 0.375rem 0.625rem rgba(15, 23, 42, 0.09);
+  --ui-shadow-key-success: 0 0.1875rem 0 var(--palette-green-800), 0 0.25rem 0.5rem rgba(4, 120, 87, 0.14);
+  --ui-shadow-key-success-hover: 0 0.25rem 0 var(--palette-green-800), 0 0.375rem 0.75rem rgba(4, 120, 87, 0.2);
+  --ui-shadow-key-warning: 0 0.1875rem 0 var(--palette-amber-800), 0 0.25rem 0.5rem rgba(180, 83, 9, 0.14);
+  --ui-shadow-key-warning-hover: 0 0.25rem 0 var(--palette-amber-800), 0 0.375rem 0.75rem rgba(180, 83, 9, 0.2);
+  --ui-shadow-key-danger: 0 0.1875rem 0 var(--palette-red-800), 0 0.25rem 0.5rem rgba(220, 38, 38, 0.14);
+  --ui-shadow-key-danger-hover: 0 0.25rem 0 var(--palette-red-800), 0 0.375rem 0.75rem rgba(220, 38, 38, 0.2);
+  --ui-shadow-key-danger-soft: 0 0.1875rem 0 var(--palette-red-200), 0 0.25rem 0.5rem rgba(220, 38, 38, 0.07);
+  --ui-shadow-key-danger-soft-hover: 0 0.25rem 0 var(--palette-red-300), 0 0.375rem 0.625rem rgba(220, 38, 38, 0.1);
+  --ui-shadow-key-icon: 0 0.125rem 0 var(--palette-slate-300), var(--ui-shadow-xs);
+  --ui-shadow-key-pressed: 0 0 0 transparent, inset 0 0.0625rem 0.125rem rgba(15, 23, 42, 0.16);
 
   /* Nested Radius Scale */
   --radius-xs: 0.375rem;
@@ -166,7 +177,7 @@
   --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
-  --dur-press: 95ms;
+  --dur-press: 80ms;
   --dur-instant: 110ms;
   --dur-menu-out: 120ms;
   --dur-exit: 140ms;
@@ -380,14 +391,14 @@ img { max-width: 100%; }
   background: var(--ui-action-primary-hover);
   border-color: var(--ui-action-primary-hover);
   color: var(--ui-action-on-primary);
-  box-shadow: var(--ui-shadow-btn-primary);
+  box-shadow: var(--ui-shadow-key-primary-hover);
 }
 .ui-btn:active:not(:disabled):not([aria-disabled="true"]),
 .ui-btn.ui-btn-primary:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--ui-action-primary-active);
   border-color: var(--ui-action-primary-active);
   box-shadow: var(--ui-shadow-key-pressed);
-  transform: translateY(0.125rem);
+  transform: translateY(0.1875rem);
 }
 .ui-btn svg {
   transition: transform var(--dur-fast) var(--ease-ui), opacity var(--dur-fast) var(--ease-ui);
@@ -404,12 +415,13 @@ img { max-width: 100%; }
   background: var(--ui-surface-subtle);
   border-color: var(--ui-border-hover);
   color: var(--ui-text-accent);
-  box-shadow: var(--ui-shadow-btn-secondary);
+  box-shadow: var(--ui-shadow-key-secondary-hover);
 }
-.ui-btn.ui-btn-secondary:active {
+.ui-btn.ui-btn-secondary:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--ui-surface-muted);
   border-color: var(--ui-border-hover);
   box-shadow: var(--ui-shadow-key-pressed);
+  transform: translateY(0.1875rem);
 }
 
 .ui-btn.ui-btn-ghost {
@@ -423,60 +435,67 @@ img { max-width: 100%; }
   background: var(--ui-surface-muted);
   border-color: transparent;
   color: var(--ui-text-primary);
+  box-shadow: none;
 }
 .ui-btn.ui-btn-ghost:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--palette-slate-200);
   box-shadow: none;
-  transform: translateY(0.09375rem);
+  transform: translateY(0.125rem);
 }
 
 .ui-btn.ui-btn-success {
   background: var(--ui-action-success);
   border-color: var(--ui-action-success);
   color: var(--ui-action-on-primary);
+  box-shadow: var(--ui-shadow-key-success);
 }
 .ui-btn.ui-btn-success:hover {
   background: var(--ui-action-success-hover);
   border-color: var(--ui-action-success-hover);
   color: var(--ui-action-on-primary);
-  box-shadow: var(--ui-shadow-btn-success);
+  box-shadow: var(--ui-shadow-key-success-hover);
 }
-.ui-btn.ui-btn-success:active {
+.ui-btn.ui-btn-success:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--ui-action-success-hover);
   box-shadow: var(--ui-shadow-key-pressed);
+  transform: translateY(0.1875rem);
 }
 
 .ui-btn.ui-btn-warning {
   background: var(--ui-action-warning);
   border-color: var(--ui-action-warning);
   color: var(--ui-action-on-primary);
+  box-shadow: var(--ui-shadow-key-warning);
 }
 .ui-btn.ui-btn-warning:hover {
   background: var(--ui-action-warning-hover);
   border-color: var(--ui-action-warning-hover);
   color: var(--ui-action-on-primary);
-  box-shadow: var(--ui-shadow-btn-warning);
+  box-shadow: var(--ui-shadow-key-warning-hover);
 }
-.ui-btn.ui-btn-warning:active {
+.ui-btn.ui-btn-warning:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--ui-action-warning-hover);
   box-shadow: var(--ui-shadow-key-pressed);
+  transform: translateY(0.1875rem);
 }
 
 .ui-btn.ui-btn-danger {
   background: var(--ui-action-danger);
   border-color: var(--ui-action-danger);
   color: var(--ui-action-on-primary);
+  box-shadow: var(--ui-shadow-key-danger);
 }
 .ui-btn.ui-btn-danger:hover {
   background: var(--ui-action-danger-hover);
   border-color: var(--ui-action-danger-hover);
   color: var(--ui-action-on-primary);
-  box-shadow: var(--ui-shadow-btn-danger);
+  box-shadow: var(--ui-shadow-key-danger-hover);
 }
-.ui-btn.ui-btn-danger:active {
+.ui-btn.ui-btn-danger:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--ui-action-danger-active);
   border-color: var(--ui-action-danger-active);
   box-shadow: var(--ui-shadow-key-pressed);
+  transform: translateY(0.1875rem);
 }
 
 .ui-btn.ui-btn-danger-soft {
@@ -484,16 +503,18 @@ img { max-width: 100%; }
   border-color: var(--ui-border-danger);
   color: var(--ui-text-danger);
   font-weight: 500;
-  box-shadow: none;
+  box-shadow: var(--ui-shadow-key-danger-soft);
 }
 .ui-btn.ui-btn-danger-soft:hover {
   background: var(--ui-surface-danger-hover);
   border-color: var(--ui-border-danger-hover);
   color: var(--palette-red-800);
+  box-shadow: var(--ui-shadow-key-danger-soft-hover);
 }
-.ui-btn.ui-btn-danger-soft:active {
+.ui-btn.ui-btn-danger-soft:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--ui-border-danger);
   box-shadow: var(--ui-shadow-key-pressed);
+  transform: translateY(0.1875rem);
 }
 
 .ui-btn.ui-btn-sm {
@@ -518,6 +539,8 @@ img { max-width: 100%; }
 .ui-btn:disabled,
 .ui-btn[aria-disabled="true"] {
   opacity: 0.48;
+  box-shadow: none;
+  transform: none;
   cursor: not-allowed;
   pointer-events: none;
 }
@@ -551,22 +574,23 @@ img { max-width: 100%; }
 }
 .ui-icon-btn:active:not(:disabled):not([aria-disabled="true"]),
 .ui-close-btn:active:not(:disabled):not([aria-disabled="true"]) {
-  transform: translateY(0.09375rem);
+  transform: translateY(0.125rem);
 }
 
 .ui-icon-btn {
   background: var(--ui-surface);
   border: 1px solid var(--ui-border-default);
   color: var(--ui-icon-default);
-  box-shadow: var(--ui-shadow-xs);
+  box-shadow: var(--ui-shadow-key-icon);
 }
 .ui-icon-btn:hover {
   background: var(--ui-surface-muted);
   border-color: var(--ui-border-hover);
   color: var(--ui-text-primary);
 }
-.ui-icon-btn:active {
+.ui-icon-btn:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--palette-slate-200);
+  box-shadow: var(--ui-shadow-key-pressed);
 }
 
 .ui-icon-btn.ui-icon-btn-ghost {
@@ -580,8 +604,9 @@ img { max-width: 100%; }
   border-color: var(--ui-border-subtle);
   color: var(--ui-text-primary);
 }
-.ui-icon-btn.ui-icon-btn-ghost:active {
+.ui-icon-btn.ui-icon-btn-ghost:active:not(:disabled):not([aria-disabled="true"]) {
   background: var(--palette-slate-200);
+  box-shadow: none;
 }
 
 .ui-icon-btn.ui-icon-btn-primary {
