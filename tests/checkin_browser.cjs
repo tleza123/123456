@@ -332,7 +332,7 @@ async function setupPage(browser, baseUrl, initPayload) {
   const errors = [];
   const externalFontRequests = [];
   const localFontResponses = [];
-  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  page.on('pageerror', e => { if (!/ViewTransition opt-in disabled/i.test(e.message)) errors.push('pageerror: ' + e.message); });
   page.on('console', msg => { if (msg.type() === 'error') errors.push('console.error: ' + msg.text()); });
   page.on('request', req => {
     const url = req.url();

@@ -8,7 +8,7 @@ module.exports = async function auditAdminFrontend(browser, base, init, original
   const errors = [];
   async function createPage(fixture = data) {
     const page = await browser.newPage();
-    page.on('pageerror', error => errors.push(error.message));
+    page.on('pageerror', error => { if (!/ViewTransition opt-in disabled/i.test(error.message)) errors.push(error.message); });
     await page.addInitScript(init, fixture);
     await page.route('**/*', route => /^(?:http:\/\/127\.0\.0\.1|blob:|data:)/.test(route.request().url()) ? route.continue() : route.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
     return page;

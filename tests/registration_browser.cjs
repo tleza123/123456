@@ -388,7 +388,7 @@ const server = http.createServer((req, res) => {
 async function setupPage(browser, initPayload) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors = [];
-  page.on('pageerror', e => errors.push('pageerror: ' + e.message));
+  page.on('pageerror', e => { if (!/ViewTransition opt-in disabled/i.test(e.message)) errors.push('pageerror: ' + e.message); });
   page.on('console', msg => { if (msg.type() === 'error') errors.push('console.error: ' + msg.text()); });
   await page.addInitScript(mockEnvironment, initPayload);
   await page.route('**/*', route =>

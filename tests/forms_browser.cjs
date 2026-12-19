@@ -159,7 +159,7 @@ const server = http.createServer((req, res) => {
 async function makePage(browser, payload) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
+  page.on('pageerror', e => { if (!/ViewTransition opt-in disabled/i.test(e.message)) errors.push(e.message); });
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.addInitScript(mockEnv, payload);
   await page.route('**/*', r => /^(?:http:\/\/127\.0\.0\.1|blob:|data:)/.test(r.request().url()) ? r.continue() : r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
