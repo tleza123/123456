@@ -164,9 +164,11 @@
   --dur-exit: 150ms;
   --dur-fast: 150ms;
   --dur-base: 250ms;
-  --dur-panel: 260ms;
+  --dur-panel: 280ms;
   --dur-hover-in: 120ms;
   --dur-hover-out: 200ms;
+  --ease-pop: cubic-bezier(0.34, 1.96, 0.64, 1);
+  --dur-medium: 350ms;
   --dur-toggle: 350ms;
   --dur-bar: 500ms;
   --dur-complete: 320ms;
@@ -1064,7 +1066,7 @@ details[open] > summary .ui-chevron {
   to { opacity: 0; transform: translateY(-0.25rem); }
 }
 @keyframes uiDialogIn {
-  from { opacity: 0; transform: translateY(0.625rem); }
+  from { opacity: 0; transform: scale(0.96); }
   to { opacity: 1; transform: none; }
 }
 @keyframes uiBackdropIn {
@@ -1081,9 +1083,9 @@ details[open] > summary .ui-chevron {
 }
 @keyframes uiErrorShake {
   0%, 100% { transform: translateX(0); }
-  22% { transform: translateX(-0.25rem); }
-  48% { transform: translateX(0.25rem); }
-  74% { transform: translateX(-0.125rem); }
+  28.57% { transform: translateX(0.375rem); }
+  57.14% { transform: translateX(-0.375rem); }
+  78.57% { transform: translateX(0.25rem); }
 }
 @keyframes uiToastOut {
   from { opacity: 1; transform: none; }
@@ -1349,24 +1351,36 @@ details[open] > :not(summary) {
   background: var(--ui-surface-muted);
 }
 
-/* Press feedback lives on the icon only, so labels stay sharp and the button never leaves its plane */
+/* Press feedback: the control dips in place, with no shadow and no travel */
+:is(button, a.ui-btn, .upload-btn-label, .checkin-upload-label, .poll-option-card, .gform-choice):not([aria-expanded]) {
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-ui);
+}
+:is(button, a.ui-btn, .upload-btn-label, .checkin-upload-label, .poll-option-card, .gform-choice):not([aria-expanded]):not(:disabled):not([aria-disabled="true"]):active {
+  scale: 0.97;
+  transition-duration: var(--dur-press);
+}
+
+/* Icon-only controls answer a real pointer */
 :where(button, a.ui-btn, .upload-btn-label, .checkin-upload-label) svg {
   transition: transform var(--dur-fast) var(--ease-ui), scale var(--dur-base) var(--ease-spring), opacity var(--dur-fast) var(--ease-ui);
 }
-:is(button, a.ui-btn, .upload-btn-label, .checkin-upload-label):active:not(:disabled) svg:not(.ui-spinner-svg) {
-  scale: 0.86;
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):hover > svg:only-child:not(.ui-spinner-svg) { scale: 1.1; }
 }
 
-/* Native checkbox and radio: dip while pressed, spring back on release */
+/* Native checkbox and radio: squash while pressed, bounce back on release */
 input[type="checkbox"],
 input[type="radio"] {
-  transition: scale var(--dur-base) var(--ease-spring);
+  transition: scale var(--dur-medium) var(--ease-pop);
 }
 input[type="checkbox"]:active:not(:disabled),
 input[type="radio"]:active:not(:disabled),
 label:active > input[type="checkbox"]:not(:disabled),
 label:active > input[type="radio"]:not(:disabled) {
-  scale: 0.84;
+  scale: 0.85;
+  transition-duration: var(--dur-press);
 }
 
 /* Keyboard focus ring settles onto the control */
@@ -1450,7 +1464,7 @@ label:active > input[type="radio"]:not(:disabled) {
   transition: transform var(--dur-exit) var(--ease-ui);
 }
 :is(.modal-overlay, .activity-type-overlay, .lightbox-overlay):is([style*="display: none"], [style*="display:none"]) > :is(.modal-content, .activity-type-panel, .lightbox-content) {
-  transform: translateY(0.375rem);
+  transform: scale(0.96);
 }
 
 /* Disclosure exit */
@@ -1462,6 +1476,72 @@ label:active > input[type="radio"]:not(:disabled) {
   details[open]::details-content {
     opacity: 1;
   }
+}
+/* Read-only disclosures also open to their real height. The activity editor is left out because clipping would cut its menus. */
+@supports (interpolate-size: allow-keywords) and selector(::details-content) {
+  .history-card details { interpolate-size: allow-keywords; }
+  .history-card details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition: block-size var(--dur-base) var(--ease-ui), opacity var(--dur-base) var(--ease-ui), content-visibility var(--dur-base) allow-discrete;
+  }
+  .history-card details[open]::details-content { block-size: auto; }
+}
+
+/* Floating save toast */
+@keyframes uiToastIn {
+  from { opacity: 0; transform: translateY(1rem) scale(0.97); }
+}
+.floating-save-msg .msg-box:not(.is-leaving) { animation: uiToastIn var(--dur-medium) var(--ease-ui); }
+
+/* Completion mark turns upright while its tick is drawn */
+@keyframes uiSuccessIn {
+  from { opacity: 0; transform: translateY(0.75rem) rotate(80deg); }
+}
+.done-icon-circle svg { animation: uiSuccessIn var(--dur-bar) var(--ease-spring) backwards; }
+
+/* Scroll reveal runs on the compositor; browsers without it simply show the cards */
+@keyframes uiReveal {
+  from { opacity: 0; transform: translateY(0.75rem); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (animation-range: entry 0% entry 60%) {
+    .task-card,
+    .product-card,
+    .history-list > .history-card {
+      animation: uiReveal linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+    .ui-stagger > .task-card,
+    .ui-stagger > .product-card,
+    .ui-stagger > .history-card,
+    .history-list > .history-card.ui-row-in {
+      animation: uiPanelIn var(--dur-base) var(--ease-ui) backwards, uiReveal linear backwards;
+      animation-timeline: auto, view();
+      animation-range: normal, entry 0% entry 60%;
+    }
+  }
+}
+
+/* Tooltip for icon controls (mouse only) */
+@keyframes uiTooltipIn {
+  from { opacity: 0; transform: scale(0.98); }
+}
+.ui-tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9600;
+  max-width: 16rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--radius-xs);
+  background: var(--ui-text-primary);
+  color: var(--palette-white);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs-lh);
+  pointer-events: none;
+  animation: uiTooltipIn var(--dur-fast) ease-out;
 }
 
 /* 12. Preserved Legacy Data Skeletons, Status, Pager & Component Hooks */
@@ -1543,7 +1623,11 @@ img[role="button"] { min-width: var(--spacing-touch); }
   a svg,
   label svg,
   input[type="checkbox"],
-  input[type="radio"] {
+  input[type="radio"],
+  button,
+  a.ui-btn,
+  label,
+  .poll-option-card {
     scale: none !important;
   }
   .ui-complete-ring::after {

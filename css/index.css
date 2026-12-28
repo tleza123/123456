@@ -1927,7 +1927,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  animation: uiErrorShake 260ms var(--ease-ui);
+  animation: uiErrorShake 280ms var(--ease-ui);
 }
 .product-price-line {
   font-weight: 600;

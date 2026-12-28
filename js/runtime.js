@@ -676,6 +676,37 @@
     document.addEventListener('keydown', event => {
       if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('img[role="button"], .poll-option-card[role="button"]')) { event.preventDefault(); event.target.click(); }
     });
+    // Tooltip for icon buttons: takes over the native title only while a mouse rests on the control.
+    let tipHost = null, tipTimer = null, tipEl = null;
+    const hideTip = () => {
+      clearTimeout(tipTimer);
+      if (tipEl) { tipEl.remove(); tipEl = null; }
+      if (tipHost) { if (!tipHost.hasAttribute('title')) tipHost.setAttribute('title', tipHost._uiTitle); tipHost = null; }
+    };
+    document.addEventListener('pointerover', event => {
+      if (event.pointerType !== 'mouse' || !(event.target instanceof Element)) return;
+      const host = event.target.closest('button[title][aria-label], a[title][aria-label]');
+      if (tipHost && tipHost.contains(event.target)) return;
+      hideTip();
+      const text = host && host.getAttribute('title').trim();
+      if (!text) return;
+      tipHost = host; host._uiTitle = text; host.removeAttribute('title');
+      tipTimer = setTimeout(() => {
+        if (!host.isConnected) { hideTip(); return; }
+        tipEl = document.createElement('div');
+        tipEl.className = 'ui-tooltip';
+        tipEl.setAttribute('aria-hidden', 'true');
+        tipEl.textContent = text;
+        document.body.appendChild(tipEl);
+        const box = host.getBoundingClientRect(), gap = 8;
+        const top = box.top - tipEl.offsetHeight - gap;
+        tipEl.style.top = (top < gap ? box.bottom + gap : top) + 'px';
+        tipEl.style.left = Math.max(gap, Math.min(document.documentElement.clientWidth - tipEl.offsetWidth - gap, box.left + (box.width - tipEl.offsetWidth) / 2)) + 'px';
+      }, 180);
+    });
+    document.addEventListener('pointerdown', hideTip);
+    document.addEventListener('scroll', hideTip, { capture: true, passive: true });
+    document.documentElement?.addEventListener?.('pointerleave', hideTip);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && canSyncTime() && (!timeSynced || (perfNow() - anchorPerfMs) >= 60000)) time.sync();
     });
