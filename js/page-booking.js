@@ -354,7 +354,10 @@ function removeSlip(id) {
     uploadedSlips.splice(idx, 1);
     syncLegacySlipUrls();
     syncLegacyDateTimeInputs();
-    renderSlipsList();
+    var container = document.getElementById('slipPreviewContainer');
+    var leaving = container && container.children[idx];
+    if (leaving && typeof DE06 !== 'undefined' && DE06.motion) DE06.motion.leave(leaving, renderSlipsList);
+    else renderSlipsList();
     updateUploadButtonState();
   }
 }

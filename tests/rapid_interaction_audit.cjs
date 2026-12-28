@@ -108,7 +108,9 @@ module.exports = async function auditRapidInteractions(browser, base, mockFireba
       await page.getByRole('button', { name: 'เพิ่มกิจกรรม', exact: true }).evaluate(el => el.click());
       await page.keyboard.press('Escape');
     }
-    assert.equal(await page.locator('#activityTypeDialog').evaluate(el => getComputedStyle(el).display), 'none');
+    assert.equal(await page.locator('#activityTypeDialog').evaluate(el => el.style.display), 'none');
+    // The close fade keeps the box rendered briefly; it must still end fully hidden.
+    await page.waitForFunction(() => getComputedStyle(document.getElementById('activityTypeDialog')).display === 'none', null, { timeout: 2000 });
     assert.deepEqual(errors, []); assert.deepEqual(await page.evaluate(() => unhandledErrors), []);
     return 'Multi-page storefront transitions, 90 admin transitions, 30 repeated logins/submissions/response switches, logout race, completed-form retry and modal clicks passed';
   } finally { await page.close(); }

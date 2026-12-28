@@ -3240,6 +3240,7 @@
         `;
         DE06.paginate(content);
       }
+      DE06.motion.reveal(content);
     } catch(err) {
       console.error(err);
       if (generation !== responsesGeneration || !isAdminAuthenticated) return;
@@ -3332,12 +3333,16 @@
   }
 
   function switchParticipationTab(tab) {
+    const wasDone = currentParticipationView.tab === 'done';
     currentParticipationView.tab = tab === 'pending' ? 'pending' : 'done';
     const doneBtn = document.getElementById('partTabDone');
     const pendingBtn = document.getElementById('partTabPending');
     if (doneBtn) doneBtn.classList.toggle('active', currentParticipationView.tab === 'done');
     if (pendingBtn) pendingBtn.classList.toggle('active', currentParticipationView.tab === 'pending');
+    const showingDone = currentParticipationView.tab === 'done';
+    if (wasDone !== showingDone) DE06.motion.slidePill(showingDone ? pendingBtn : doneBtn, showingDone ? doneBtn : pendingBtn);
     renderParticipationTable();
+    if (wasDone !== showingDone) DE06.motion.once(document.getElementById('participationTableContainer'), showingDone ? 'ui-step-prev' : 'ui-step-next', 300);
   }
 
   function filterParticipationList(val) {
@@ -4310,10 +4315,13 @@
 
   function setSizeBreakdownView(view) {
     currentSizeView = view;
-    document.querySelectorAll('.size-filter-tab').forEach(b => b.classList.remove('active'));
     const btn = document.getElementById('btn-size-' + view);
+    const previousBtn = btn && btn.parentElement.querySelector('.size-filter-tab.active');
+    if (previousBtn) previousBtn.classList.remove('active');
     if (btn) btn.classList.add('active');
+    DE06.motion.slidePill(previousBtn, btn);
     renderSizeBreakdown();
+    if (previousBtn !== btn) DE06.motion.once(btn && btn.closest('.size-summary-box'), 'ui-bars-in', 600);
   }
 
   function renderSizeBreakdown() {
@@ -5186,7 +5194,7 @@
         const box = el.querySelector('.msg-box');
         if (!box) { el.innerHTML = ''; return; }
         box.classList.add('is-leaving');
-        globalToastLeaveTimer = setTimeout(() => { el.innerHTML = ''; }, 145);
+        globalToastLeaveTimer = setTimeout(() => { el.innerHTML = ''; }, 150);
       }, 3850);
     }
   }

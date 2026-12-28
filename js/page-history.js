@@ -185,7 +185,7 @@ function appendUsageHistory() {
   usageHistory.visible += 20;
   if (list) {
     list.insertAdjacentHTML('beforeend', usageHistory.rows.slice(usageHistory.rendered, usageHistory.visible).map(function(row) {
-      return '<li class="history-card"><h3>' + historyText(row.title) + '</h3><p class="history-time">' + row.timeLabel + ' ' + historyText(historyTime(row.time)) + '</p>' + row.body + '</li>';
+      return '<li class="history-card ui-row-in"><h3>' + historyText(row.title) + '</h3><p class="history-time">' + row.timeLabel + ' ' + historyText(historyTime(row.time)) + '</p>' + row.body + '</li>';
     }).join(''));
   }
   usageHistory.rendered = Math.min(usageHistory.rows.length, usageHistory.visible);

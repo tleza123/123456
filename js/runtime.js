@@ -102,7 +102,8 @@
       const next = document.createElement('button'); next.textContent = 'ถัดไป'; next.type = 'button'; next.className = 'btn-secondary';
       const label = document.createElement('span');
       function render() { body.replaceChildren(...rows.slice(page * size, (page + 1) * size)); previous.disabled = page === 0; next.disabled = (page + 1) * size >= rows.length; label.textContent = 'หน้า ' + (page + 1) + ' / ' + Math.ceil(rows.length / size); }
-      previous.onclick = () => { page--; render(); }; next.onclick = () => { page++; render(); };
+      const turn = step => { page += step; render(); uiMotion.once(body, step > 0 ? 'ui-step-next' : 'ui-step-prev', 300); };
+      previous.onclick = () => turn(-1); next.onclick = () => turn(1);
       pager.append(previous, label, next); container.appendChild(pager); render();
     },
     async api(url, action, payload = {}, retries = 0, options = {}) {
@@ -600,6 +601,39 @@
       el.classList.remove(cls);
       void el.offsetWidth;
       el.classList.add(cls);
+    },
+    // Class lives only for the length of its motion, so later re-renders do not replay it.
+    once(el, cls, ms) {
+      if (!el || uiMotion.reduced()) return;
+      uiMotion.pulse(el, cls);
+      clearTimeout(el._uiOnceTimer);
+      el._uiOnceTimer = setTimeout(() => el.classList.remove(cls), ms);
+    },
+    // Fade a row out, then let the caller render the real state.
+    leave(el, done) {
+      if (!el || uiMotion.reduced()) { done(); return; }
+      el.classList.add('ui-row-out');
+      setTimeout(done, 150);
+    },
+    // Move a text-free pill from the previous segment to the next one.
+    slidePill(from, to) {
+      const bar = to && to.parentElement;
+      if (!from || !bar || from === to || from.parentElement !== bar || !to.offsetWidth || typeof to.animate !== 'function' || uiMotion.reduced()) return;
+      bar.querySelectorAll('.ui-slide-pill').forEach(node => node.remove());
+      const pill = document.createElement('span');
+      pill.className = 'ui-slide-pill';
+      pill.setAttribute('aria-hidden', 'true');
+      pill.style.cssText = 'left:' + to.offsetLeft + 'px;top:' + to.offsetTop + 'px;width:' + to.offsetWidth + 'px;height:' + to.offsetHeight + 'px;transform-origin:0 0;';
+      bar.prepend(pill);
+      bar.classList.add('is-sliding');
+      const motion = pill.animate([
+        { transform: 'translate(' + (from.offsetLeft - to.offsetLeft) + 'px,' + (from.offsetTop - to.offsetTop) + 'px) scale(' + (from.offsetWidth / to.offsetWidth) + ',' + (from.offsetHeight / to.offsetHeight) + ')' },
+        { transform: 'none' }
+      ], { duration: 250, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      motion.onfinish = () => {
+        pill.remove();
+        if (!bar.querySelector('.ui-slide-pill')) bar.classList.remove('is-sliding');
+      };
     }
   };
   let navProgressEl = null;

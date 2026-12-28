@@ -843,6 +843,9 @@ function renderCommentList(task, comments) {
   var countEl = document.getElementById('comment-count-' + task.id);
   if (countEl) countEl.innerText = comments.length + ' ความคิดเห็น';
 
+  var seenIds = listEl._seenIds;
+  listEl._seenIds = new Set(comments.map(function(c) { return c.id; }));
+
   if (comments.length === 0) {
     listEl.innerHTML = '<div class="empty-state-dashed">ยังไม่มีความคิดเห็น</div>';
     return;
@@ -857,7 +860,7 @@ function renderCommentList(task, comments) {
       ? '<img src="' + DE06.image(c.imageUrl) + '" class="comment-img-attachment" loading="lazy" onclick="openLightbox(' + DE06.arg(c.imageUrl) + ')" alt="ภาพประกอบ DE 06" role="button" tabindex="0">'
       : '';
 
-    return '<div class="comment-card">' +
+    return '<div class="comment-card' + (seenIds && !seenIds.has(c.id) ? ' ui-row-new' : '') + '" data-comment-id="' + escapeHtml(c.id) + '">' +
       '<div class="comment-header">' +
         '<div class="comment-user">' +
           '<span class="comment-avatar">' + Icons.user + '</span>' +
@@ -981,7 +984,7 @@ async function perform_postComment(actId) {
     if (identity !== currentStudentId) return;
     var cacheKey = 'comments_' + actId;
     if (commentDataCache[cacheKey]) {
-      commentDataCache[cacheKey].data.unshift(commentData);
+      commentDataCache[cacheKey].data = [commentData].concat(commentDataCache[cacheKey].data.filter(function(c) { return c.id !== commentData.id; }));
       renderCommentList(task, commentDataCache[cacheKey].data);
     }
 
@@ -1020,7 +1023,10 @@ async function deleteMyComment(docId, actId) {
     var cacheKey = 'comments_' + actId;
     if (commentDataCache[cacheKey]) {
       commentDataCache[cacheKey].data = commentDataCache[cacheKey].data.filter(function(c) { return c.id !== docId; });
-      renderCommentList(task, commentDataCache[cacheKey].data);
+      var leaving = Array.from(document.querySelectorAll('#comment-list-' + CSS.escape(actId) + ' .comment-card')).find(function(card) { return card.dataset.commentId === docId; });
+      DE06.motion.leave(leaving, function() {
+        if (identity === currentStudentId && commentDataCache[cacheKey]) renderCommentList(task, commentDataCache[cacheKey].data);
+      });
     }
   } catch (err) {
     alert('เกิดข้อผิดพลาด: ' + err.message);
@@ -1800,7 +1806,11 @@ function updateProductTotal(id) {
   }
   try {
     var quote = DE06.productQuote(task, data, Number(data.quantity));
-    if (output) output.textContent = 'ยอดสั่งซื้อ ' + quote.totalPrice.toLocaleString('th-TH') + ' บาท';
+    var totalText = 'ยอดสั่งซื้อ ' + quote.totalPrice.toLocaleString('th-TH') + ' บาท';
+    if (output && output.textContent !== totalText) {
+      output.textContent = totalText;
+      if (DE06.motion) DE06.motion.pulse(output, 'ui-text-swap');
+    }
   } catch (error) {
     if (output) output.textContent = error.message;
   }
