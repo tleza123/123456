@@ -72,9 +72,8 @@ export const TopBar: React.FC<TopBarProps> = ({
               {backLabel}
             </Button>
           )}
-          <Link to="/" className="spa-topbar-brand" aria-label="หน้าหลัก DE 06">
-            <span className="spa-topbar-brand-mark">DE 06</span>
-            <span>DIGITAL ENTREPRENEUR</span>
+          <Link to="/" className="spa-topbar-brand" aria-label="หน้าหลัก Digital Entrepreneur 06">
+            <span>Digital Entrepreneur 06</span>
           </Link>
         </div>
 
