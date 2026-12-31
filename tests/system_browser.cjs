@@ -90,15 +90,17 @@ const fixture = {
     await routeLocalOnly(navPage, { apiMock: true });
     try {
       const legacyRoutes = [
-        ['/shop.html', /\/activities\/booking-shirt$/],
-        ['/shop', /\/activities\/booking-shirt$/],
-        ['/shop?catalog=1', /\/activities\?type=product$/],
-        ['/booking.html', /\/activities\/booking-shirt$/],
-        ['/booking?mode=reupload', /\/activities\/booking-shirt\?mode=reupload$/],
-        ['/activity.html?id=poll', /\/activities\/poll$/],
-        ['/forms.html', /\/forms$/],
+        ['/shop.html', /\/activity\/shop\/booking-shirt$/],
+        ['/shop', /\/activity\/shop\/booking-shirt$/],
+        ['/shop?catalog=1', /\/activity\/shop$/],
+        ['/booking.html', /\/activity\/shop\/booking-shirt$/],
+        ['/booking?mode=reupload', /\/activity\/shop\/booking-shirt\?mode=reupload$/],
+        ['/activity.html?id=poll', /\/activity\/vote\/poll$/],
+        ['/forms.html', /\/activity\/form$/],
+        ['/forms', /\/activity\/form$/],
+        ['/activity/inquiry', /\/activity\/inquiry$/],
         ['/history.html', /\/history$/],
-        ['/activities/booking-shirt', /\/activities\/booking-shirt$/]
+        ['/activities/booking-shirt', /\/activity\/shop\/booking-shirt$/]
       ];
       for (const [legacyUrl, expectedRe] of legacyRoutes) {
         await navPage.goto(`${srv.base}${legacyUrl}`);

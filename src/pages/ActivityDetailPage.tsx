@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshCw, Share2 } from 'lucide-react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AnnouncementView } from '../components/activities/AnnouncementView';
 import { CheckinEngine } from '../components/activities/CheckinEngine';
 import { CommentEngine } from '../components/activities/CommentEngine';
 import { DeShopBookingEngine } from '../components/activities/DeShopBookingEngine';
 import { FormEngine } from '../components/activities/FormEngine';
 import { HtmlSandboxView } from '../components/activities/HtmlSandboxView';
+import { InquiryEngine } from '../components/activities/InquiryEngine';
 import { LinkView } from '../components/activities/LinkView';
 import { PollEngine } from '../components/activities/PollEngine';
 import { ProductOrderEngine } from '../components/activities/ProductOrderEngine';
@@ -19,13 +20,15 @@ import { SkeletonList } from '../components/ui/Skeleton';
 import { useConfig } from '../contexts/ConfigContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useServerTime } from '../hooks/useServerTime';
+import { buildActivityPath } from '../lib/activityRoutes';
 import { copyTextWithFallback, runtime } from '../lib/runtime';
 import { shortLink } from '../lib/shortLink';
 import { isActivityOpenNow, isTimeGatedActivity } from '../services/configService';
 
 export const ActivityDetailPage: React.FC = () => {
-  const { activityId } = useParams<{ activityId: string }>();
+  const { category, activityId } = useParams<{ category?: string; activityId?: string }>();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { configFreshLoaded, resolveActivity } = useConfig();
   const { synced: timeSynced, retrySync } = useServerTime(0);
@@ -44,17 +47,27 @@ export const ActivityDetailPage: React.FC = () => {
   const lookupRef = useMemo(() => {
     return (
       activityId ||
+      category ||
       searchParams.get('id') ||
       searchParams.get('activity') ||
       searchParams.get('form') ||
       searchParams.get('a') ||
       ''
     ).trim();
-  }, [activityId, searchParams]);
+  }, [activityId, category, searchParams]);
 
   const task = useMemo(() => resolveActivity(lookupRef), [lookupRef, resolveActivity]);
 
   useDocumentTitle(task ? runtime.stripEmojis(task.title) : 'รายละเอียดกิจกรรม');
+
+  // Normalize URL to canonical 3-part path /activity/<type>/<id> once task is resolved
+  useEffect(() => {
+    if (!task) return;
+    const canonicalPath = buildActivityPath(task);
+    if (location.pathname !== canonicalPath) {
+      navigate(`${canonicalPath}${location.search || ''}${location.hash || ''}`, { replace: true });
+    }
+  }, [location.hash, location.pathname, location.search, navigate, task]);
 
   useEffect(() => {
     let active = true;
@@ -136,7 +149,7 @@ export const ActivityDetailPage: React.FC = () => {
               variant="secondary"
               block
               className="checkin-retry-btn"
-              onClick={() => navigate('/activities')}
+              onClick={() => navigate('/activity')}
             >
               ดูกิจกรรมทั้งหมด
             </Button>
@@ -231,6 +244,8 @@ export const ActivityDetailPage: React.FC = () => {
         return <CommentEngine key={task.id} task={task} />;
       case 'form':
         return <FormEngine key={task.id} task={task} />;
+      case 'inquiry':
+        return <InquiryEngine key={task.id} task={task} />;
       case 'checkin':
         return <CheckinEngine key={task.id} task={task} />;
       case 'registration':

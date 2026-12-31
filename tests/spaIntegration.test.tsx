@@ -428,16 +428,21 @@ describe('SPA Integration Suite (M5)', () => {
 
   describe('1. Legacy URL Redirects, Consolidation & 10,000-Cycle State Invariant', () => {
     it.each([
-      ['/shop.html', '/activities/booking-shirt'],
-      ['/shop', '/activities/booking-shirt'],
-      ['/shop?catalog=1', '/activities?type=product'],
-      ['/booking.html', '/activities/booking-shirt'],
-      ['/booking?mode=reupload', '/activities/booking-shirt?mode=reupload'],
+      ['/shop.html', '/activity/shop/booking-shirt'],
+      ['/shop', '/activity/shop/booking-shirt'],
+      ['/shop?catalog=1', '/activity/shop'],
+      ['/booking.html', '/activity/shop/booking-shirt'],
+      ['/booking?mode=reupload', '/activity/shop/booking-shirt?mode=reupload'],
       ['/index.html', '/'],
-      ['/activity.html?id=poll-day', '/activities/poll-day'],
-      ['/activity.html?a=poll26', '/activities/poll26'],
-      ['/activity.html', '/activities'],
-      ['/forms.html', '/forms'],
+      ['/activity.html?id=poll-day', '/activity/vote/poll-day'],
+      ['/activity.html?a=poll26', '/activity/vote/poll-day'],
+      ['/activity.html', '/activity'],
+      ['/activities', '/activity'],
+      ['/activities/form-branch', '/activity/form/form-branch'],
+      ['/forms', '/activity/form'],
+      ['/forms.html', '/activity/form'],
+      ['/activity/poll', '/activity/vote'],
+      ['/activity/registration', '/activity/register'],
       ['/history.html', '/history'],
       ['/unknown-legacy-page.xyz', '/']
     ])('redirects %s -> %s seamlessly', async (fromPath, expectedPath) => {
@@ -446,6 +451,33 @@ describe('SPA Integration Suite (M5)', () => {
       await waitFor(() => {
         expect(screen.getByTestId('location-probe').textContent).toBe(expectedPath);
       });
+    });
+
+    it('renders unified inquiry activity under /activity/inquiry and submits to inquiries collection', async () => {
+      setLoggedInStudent();
+      const { unmount } = renderSpa(['/activity/inquiry']);
+      await waitFor(() => {
+        expect(screen.getByTestId('location-probe').textContent).toBe('/activity/inquiry');
+        expect(screen.getByText('ส่งข้อความสอบถาม')).toBeTruthy();
+      });
+      unmount();
+
+      renderSpa(['/activity/inquiry/de06-inquiry']);
+      await waitFor(() => {
+        expect(document.getElementById('inquiryForm')).not.toBeNull();
+      });
+      fireEvent.change(document.getElementById('inquiryMessage') as HTMLTextAreaElement, {
+        target: { value: 'ทดสอบส่งคำถามผ่านกิจกรรมสอบถาม' }
+      });
+      fireEvent.change(document.getElementById('inquiryContact') as HTMLInputElement, {
+        target: { value: '0899999999' }
+      });
+      fireEvent.click(document.getElementById('btnSubmitInquiry') as HTMLButtonElement);
+      await waitFor(() => {
+        expect(document.getElementById('inquiryMsg')?.textContent).toContain('ส่งข้อความสอบถามแล้ว');
+      });
+      const savedInquiries = Object.values(mockDbState.store.inquiries) as Array<{ message?: string }>;
+      expect(savedInquiries.some(r => r.message === 'ทดสอบส่งคำถามผ่านกิจกรรมสอบถาม')).toBe(true);
     });
 
     it('redirects /admin.html?tab=bookings and /admin.html?tab=inquiries to AdminPage with correct response panel', async () => {

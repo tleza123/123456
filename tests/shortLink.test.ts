@@ -88,25 +88,35 @@ describe('shortLink.ts & configService.ts (ported 100% from tests/short_link.js)
   });
 
   it('6. getSafeNextPath() & translateLegacyTargetToSpaPath() sanitize params and translate legacy URLs', () => {
-    expect(getSafeNextPath('?a=K7M2P9&fbclid=IwAR123&openExternalBrowser=1')).toBe('/activities/k7m2p9');
+    expect(getSafeNextPath('?a=K7M2P9&fbclid=IwAR123&openExternalBrowser=1')).toBe('/activity/item/k7m2p9');
     expect(getSafeNextPath('?a=//evil.com')).toBe('');
     expect(getSafeNextPath('?a=<script>alert(1)</script>')).toBe('');
-    expect(getSafeNextPath('?next=activity.html%3Fa%3Dk7m2p9')).toBe('/activities/k7m2p9');
-    expect(getSafeNextPath('?activity=act-form-123')).toBe('/activities/act-form-123');
-    expect(getSafeNextPath('?form=act-form-123')).toBe('/activities/act-form-123');
+    expect(getSafeNextPath('?next=activity.html%3Fa%3Dk7m2p9')).toBe('/activity/item/k7m2p9');
+    expect(getSafeNextPath('?activity=act-form-123')).toBe('/activity/item/act-form-123');
+    expect(getSafeNextPath('?form=act-form-123')).toBe('/activity/item/act-form-123');
+
+    // Resolves canonical /activity/<type>/<id> when allTasks is provided
+    const sampleList: Activity[] = [
+      { id: 'act-form-legacy-1234', title: 'Legacy Form', type: 'form', active: true },
+      { id: 'act-reg-new-9999', shortCode: 'k7m2p9', title: 'New Reg', type: 'registration', active: true }
+    ];
+    expect(getSafeNextPath('?a=K7M2P9', '', sampleList)).toBe('/activity/register/act-reg-new-9999');
+    expect(getSafeNextPath('?activity=act-form-legacy-1234', '', sampleList)).toBe('/activity/form/act-form-legacy-1234');
 
     // Reject open redirects / protocol-relative / javascript: URLs
     expect(getSafeNextPath('?next=//evil.com')).toBe('');
     expect(getSafeNextPath('?next=https://evil.com')).toBe('');
     expect(getSafeNextPath('?next=javascript:alert(1)')).toBe('');
 
-    // Legacy HTML pages map cleanly to SPA routes
-    expect(translateLegacyTargetToSpaPath('booking.html')).toBe('/activities/booking-shirt');
-    expect(translateLegacyTargetToSpaPath('shop.html?catalog=1')).toBe('/activities?type=product');
-    expect(translateLegacyTargetToSpaPath('forms.html')).toBe('/forms');
+    // Legacy HTML pages map cleanly to 3-part SPA routes
+    expect(translateLegacyTargetToSpaPath('booking.html')).toBe('/activity/shop/booking-shirt');
+    expect(translateLegacyTargetToSpaPath('shop.html?catalog=1')).toBe('/activity/shop');
+    expect(translateLegacyTargetToSpaPath('forms.html')).toBe('/activity/form');
     expect(translateLegacyTargetToSpaPath('history.html')).toBe('/history');
-    expect(sectionToSpaPath('upload-section')).toBe('/activities/booking-shirt?mode=reupload');
-    expect(sectionToSpaPath('dynamic-act-poll-1')).toBe('/activities/act-poll-1');
+    expect(translateLegacyTargetToSpaPath('/activities/act-reg-new-9999', sampleList)).toBe('/activity/register/act-reg-new-9999');
+    expect(translateLegacyTargetToSpaPath('/activity/poll')).toBe('/activity/vote');
+    expect(sectionToSpaPath('upload-section')).toBe('/activity/shop/booking-shirt?mode=reupload');
+    expect(sectionToSpaPath('dynamic-act-poll-1')).toBe('/activity/item/act-poll-1');
   });
 
   it('7. resolveActivity() supports DE Shop fallback when no booking activity exists in allTasks', () => {

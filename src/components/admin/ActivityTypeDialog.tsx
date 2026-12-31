@@ -4,6 +4,7 @@ import {
   Bell,
   Code2,
   FileText,
+  HelpCircle,
   Link2,
   MapPin,
   MessageSquare,
@@ -42,6 +43,12 @@ const CHOICES: Array<{
     title: 'แบบฟอร์ม',
     desc: 'คำถามและรับสมัคร',
     icon: <FileText size={18} strokeWidth={1.75} />
+  },
+  {
+    type: 'inquiry',
+    title: 'สอบถาม',
+    desc: 'รับคำถามและข้อเสนอแนะ',
+    icon: <HelpCircle size={18} strokeWidth={1.75} />
   },
   {
     type: 'comment',

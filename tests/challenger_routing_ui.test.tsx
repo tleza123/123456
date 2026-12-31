@@ -401,17 +401,19 @@ describe('Gate 2 Challenger: Routing, Legacy Redirects, Activity Consolidation &
 
   describe('1. Routing, Legacy Redirects & DE Shop Consolidation', () => {
     it.each([
-      ['/shop.html', '/activities/booking-shirt'],
-      ['/shop', '/activities/booking-shirt'],
-      ['/shop/', '/activities/booking-shirt'],
-      ['/shop?catalog=1', '/activities?type=product'],
-      ['/booking.html', '/activities/booking-shirt'],
-      ['/booking?mode=reupload', '/activities/booking-shirt?mode=reupload'],
+      ['/shop.html', '/activity/shop/booking-shirt'],
+      ['/shop', '/activity/shop/booking-shirt'],
+      ['/shop/', '/activity/shop/booking-shirt'],
+      ['/shop?catalog=1', '/activity/shop'],
+      ['/booking.html', '/activity/shop/booking-shirt'],
+      ['/booking?mode=reupload', '/activity/shop/booking-shirt?mode=reupload'],
       ['/index.html', '/'],
-      ['/activity.html?id=poll-locked', '/activities/poll-locked'],
-      ['/activity.html?a=pol26', '/activities/pol26'],
-      ['/activity.html', '/activities'],
-      ['/forms.html', '/forms'],
+      ['/activity.html?id=poll-locked', '/activity/vote/poll-locked'],
+      ['/activity.html?a=pol26', '/activity/vote/poll-locked'],
+      ['/activity.html', '/activity'],
+      ['/activities', '/activity'],
+      ['/forms', '/activity/form'],
+      ['/forms.html', '/activity/form'],
       ['/history.html', '/history'],
       ['/unknown-route', '/']
     ])('redirects legacy route %s -> %s', async (fromPath, expectedPath) => {
@@ -442,19 +444,19 @@ describe('Gate 2 Challenger: Routing, Legacy Redirects, Activity Consolidation &
       expect(getSafeNextPath('?next=//evil.com')).toBe('');
       expect(getSafeNextPath('?next=https://evil.com')).toBe('');
       expect(translateLegacyTargetToSpaPath('///evil.com')).toBe('');
-      expect(getSafeNextPath('?next=booking.html')).toBe('/activities/booking-shirt');
-      expect(getSafeNextPath('?a=pol26')).toBe('/activities/pol26');
+      expect(getSafeNextPath('?next=booking.html')).toBe('/activity/shop/booking-shirt');
+      expect(getSafeNextPath('?a=pol26')).toBe('/activity/item/pol26');
 
       setLoggedInStudent();
       const { unmount } = renderSpa(['/?a=pol26']);
       await waitFor(() => {
-        expect(screen.getByTestId('location-probe').textContent).toBe('/activities/pol26');
+        expect(screen.getByTestId('location-probe').textContent).toBe('/activity/vote/poll-locked');
       });
       unmount();
 
       const { unmount: u2 } = renderSpa(['/?next=booking.html']);
       await waitFor(() => {
-        expect(screen.getByTestId('location-probe').textContent).toBe('/activities/booking-shirt');
+        expect(screen.getByTestId('location-probe').textContent).toBe('/activity/shop/booking-shirt');
       });
       u2();
 
@@ -472,12 +474,12 @@ describe('Gate 2 Challenger: Routing, Legacy Redirects, Activity Consolidation &
 
       const { unmount } = renderSpa(['/shop']);
       await waitFor(() => {
-        expect(screen.getByTestId('location-probe').textContent).toBe('/activities/booking-shirt');
+        expect(screen.getByTestId('location-probe').textContent).toBe('/activity/shop/booking-shirt');
         expect(document.getElementById('de-shop-booking-engine')).not.toBeNull();
       });
       unmount();
 
-      renderSpa(['/activities']);
+      renderSpa(['/activity']);
       await waitFor(() => {
         expect(screen.getByText('จองเสื้อช็อป DE 06')).toBeTruthy();
       });
@@ -489,7 +491,7 @@ describe('Gate 2 Challenger: Routing, Legacy Redirects, Activity Consolidation &
 
       renderSpa(['/shop']);
       await waitFor(() => {
-        expect(screen.getByTestId('location-probe').textContent).toBe('/activities/booking-shirt');
+        expect(screen.getByTestId('location-probe').textContent).toBe('/activity/shop/booking-shirt');
         expect(screen.getByText('กิจกรรมนี้ปิดรับแล้ว')).toBeTruthy();
       });
       expect(document.getElementById('de-shop-booking-engine')).toBeNull();
@@ -547,7 +549,7 @@ describe('Gate 2 Challenger: Routing, Legacy Redirects, Activity Consolidation &
 
       renderSpa([`/?a=${shortCode}`]);
       await waitFor(() => {
-        expect(screen.getByTestId('location-probe').textContent).toBe(`/activities/${shortCode}`);
+        expect(screen.getByTestId('location-probe').textContent).toBe('/activity/shop/booking-shirt');
         expect(document.getElementById('de-shop-booking-engine')).not.toBeNull();
       });
     });
@@ -902,18 +904,20 @@ describe('Gate 2 Challenger: Routing, Legacy Redirects, Activity Consolidation &
       setLoggedInStudent();
       const routesToCheck = [
         '/',
-        '/activities',
-        '/forms',
+        '/activity',
+        '/activity/form',
+        '/activity/inquiry',
+        '/activity/inquiry/de06-inquiry',
         '/history',
-        '/activities/booking-shirt',
-        '/activities/prod-1',
-        '/activities/poll-locked',
-        '/activities/form-quota',
-        '/activities/comment-restricted',
-        '/activities/checkin-strict',
-        '/activities/ann-1',
-        '/activities/link-1',
-        '/activities/html-1'
+        '/activity/shop/booking-shirt',
+        '/activity/shop/prod-1',
+        '/activity/vote/poll-locked',
+        '/activity/form/form-quota',
+        '/activity/comment/comment-restricted',
+        '/activity/checkin/checkin-strict',
+        '/activity/announcement/ann-1',
+        '/activity/link/link-1',
+        '/activity/html/html-1'
       ];
 
       await time.sync();

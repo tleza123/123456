@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   FileText,
+  HelpCircle,
   Link2,
   MapPin,
   MessageSquare,
@@ -40,6 +41,7 @@ const TYPE_LABELS: Record<string, string> = {
   comment: 'กระดานความคิดเห็น',
   announcement: 'ประกาศ',
   form: 'แบบสอบถาม',
+  inquiry: 'สอบถาม',
   booking: 'ระบบจองเสื้อช็อป',
   product: 'การขายสินค้า',
   checkin: 'เช็คชื่อในพื้นที่',
@@ -68,6 +70,11 @@ const ACTIVITY_TYPE_OPTIONS: VisualSelectOption<ActivityType>[] = [
     value: 'form',
     label: 'แบบสอบถาม',
     preview: <FileText size={16} strokeWidth={1.75} aria-hidden="true" />
+  },
+  {
+    value: 'inquiry',
+    label: 'ส่งข้อความสอบถาม',
+    preview: <HelpCircle size={16} strokeWidth={1.75} aria-hidden="true" />
   },
   {
     value: 'product',
@@ -1027,6 +1034,31 @@ export const ActivityEditorCard: React.FC<ActivityEditorCardProps> = ({
           <div style={{ color: '#065f46', fontSize: '0.875rem', fontWeight: 400 }}>
             เชื่อมไปยังหน้าจองเสื้อช็อป DE 06
           </div>
+        </div>
+      );
+    }
+
+    if (currentType === 'inquiry') {
+      const topicsText = Array.isArray(activity.inquiryTopics)
+        ? activity.inquiryTopics.join('\n')
+        : String(activity.inquiryTopics || '');
+      return (
+        <div className="type-options-box">
+          <label style={{ color: 'var(--main-blue)', fontSize: '0.875rem' }}>
+            หัวข้อสำหรับเลือกสอบถาม
+          </label>
+          <textarea
+            value={topicsText}
+            style={{ fontFamily: 'inherit', minHeight: '6rem' }}
+            placeholder="พิมพ์หัวข้อบรรทัดละ 1 รายการ"
+            onChange={e => {
+              const list = e.target.value
+                .split(/\r?\n/)
+                .map(s => s.trim())
+                .filter(Boolean);
+              onUpdate(index, { inquiryTopics: list });
+            }}
+          />
         </div>
       );
     }

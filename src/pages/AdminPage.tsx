@@ -481,6 +481,15 @@ export const AdminPage: React.FC = () => {
           branchTargets: {}
         }
       ];
+    } else if (actType === 'inquiry') {
+      base.title = 'ส่งข้อความสอบถาม';
+      base.desc = 'สอบถามข้อสงสัยหรือแจ้งปัญหาการใช้งานระบบ';
+      base.inquiryTopics = [
+        'เสื้อช็อปและการชำระเงิน',
+        'กิจกรรมและโพลล์',
+        'ปัญหาการใช้งานระบบ',
+        'ข้อเสนอแนะทั่วไป'
+      ];
     } else if (actType === 'comment') {
       base.title = 'พูดคุยแลกเปลี่ยน';
     } else if (actType === 'product') {

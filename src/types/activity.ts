@@ -96,9 +96,10 @@ export interface ActivityBase {
   regCheckinStart?: string;
   regCheckinEnd?: string;
   regCheckinRequireGeo?: boolean;
-  // Link / HTML fields
+  // Link / HTML / Inquiry fields
   targetUrl?: string;
   htmlCode?: string;
+  inquiryTopics?: string[] | string;
   [key: string]: unknown;
 }
 

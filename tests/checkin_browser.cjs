@@ -287,10 +287,10 @@ async function setupPage(browser, payload) {
       studentId: ''
     });
     await guestPage.goto(`${srv.base}/activity.html?id=checkin-ontime`);
-    await guestPage.waitForURL(/\?next=%2Factivities%2Fcheckin-ontime/);
+    await guestPage.waitForURL(/\?next=%2Factivity%2F(?:checkin|item)%2Fcheckin-ontime/);
     await guestPage.locator('#studentId').fill('66000001');
     await Promise.all([
-      guestPage.waitForURL(/\/activities\/checkin-ontime$/),
+      guestPage.waitForURL(/\/activity\/checkin\/checkin-ontime$/),
       guestPage.locator('#btnLogin').click()
     ]);
     await guestPage.waitForSelector('#checkin-loc-btn-checkin-ontime');
@@ -335,7 +335,7 @@ async function setupPage(browser, payload) {
     assert((await homePage.locator('#homeStudentName').innerText()).includes('วิชัย ตั้งใจ'));
 
     await Promise.all([
-      homePage.waitForURL(/\/activities\/checkin-ontime$/),
+      homePage.waitForURL(/\/activity\/checkin\/checkin-ontime$/),
       homePage.locator('.task-card').filter({ hasText: 'เช็คชื่อเข้าเรียนสัปดาห์ที่ 5' }).locator('button').click()
     ]);
     await homePage.waitForSelector('#checkin-loc-btn-checkin-ontime');

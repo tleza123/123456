@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Search } from 'lucide-react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ActivityIcon } from '../components/common/ActivityIcon';
 import { CountdownTimer } from '../components/common/CountdownTimer';
 import { SafeImage } from '../components/common/SafeImage';
@@ -10,55 +10,53 @@ import { Button } from '../components/ui/Button';
 import { SkeletonList } from '../components/ui/Skeleton';
 import { useConfig } from '../contexts/ConfigContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import {
+  buildActivityPath,
+  buildCategoryPath,
+  getCategoryTitle,
+  matchesActivityCategory,
+  normalizeActivitySlug,
+  type ActivityCategoryKey
+} from '../lib/activityRoutes';
 import { geo } from '../lib/geo';
 import { PRICE_PER_SHIRT } from '../lib/pricing';
 import { openExternal, runtime } from '../lib/runtime';
 import {
   activityIsOpen,
   DEFAULT_DE_SHOP_ACTIVITY,
+  DEFAULT_INQUIRY_ACTIVITY,
   getActivityTypeLabel
 } from '../services/configService';
 import type { Activity } from '../types/activity';
 
-type CategoryKey =
-  | 'all'
-  | 'commerce'
-  | 'poll'
-  | 'form'
-  | 'checkin'
-  | 'registration'
-  | 'comment'
-  | 'announcement'
-  | 'other';
-
-const CATEGORIES: Array<{ key: CategoryKey; label: string }> = [
+const CATEGORIES: Array<{ key: ActivityCategoryKey; label: string }> = [
   { key: 'all', label: 'ทั้งหมด' },
-  { key: 'commerce', label: 'สินค้าและสั่งจอง' },
-  { key: 'poll', label: 'โหวต' },
+  { key: 'shop', label: 'สินค้าและสั่งจอง' },
+  { key: 'vote', label: 'โหวต' },
   { key: 'form', label: 'แบบฟอร์ม' },
   { key: 'checkin', label: 'เช็คชื่อ' },
-  { key: 'registration', label: 'ลงทะเบียน' },
+  { key: 'register', label: 'ลงทะเบียน' },
   { key: 'comment', label: 'พูดคุย' },
   { key: 'announcement', label: 'ประกาศ' },
+  { key: 'inquiry', label: 'สอบถาม' },
   { key: 'other', label: 'อื่นๆ' }
 ];
 
-function mapParamToCategory(raw: string | null): CategoryKey {
-  if (!raw) return 'all';
-  const v = raw.trim().toLowerCase();
-  if (v === 'product' || v === 'booking' || v === 'shop' || v === 'commerce') return 'commerce';
-  if (v === 'poll' || v === 'form' || v === 'checkin' || v === 'registration' || v === 'comment' || v === 'announcement') {
-    return v;
+function resolveActiveCategory(
+  routeCategory: string | undefined,
+  queryType: string | null
+): ActivityCategoryKey {
+  if (routeCategory) {
+    const slug = normalizeActivitySlug(routeCategory);
+    if (slug) return slug;
   }
-  if (v === 'link' || v === 'html' || v === 'other') return 'other';
+  if (queryType) {
+    const lower = queryType.trim().toLowerCase();
+    if (lower === 'other') return 'other';
+    const slug = normalizeActivitySlug(lower);
+    if (slug) return slug;
+  }
   return 'all';
-}
-
-function matchesCategory(task: Activity, cat: CategoryKey): boolean {
-  if (cat === 'all') return true;
-  if (cat === 'commerce') return task.type === 'booking' || task.type === 'product' || task.type === 'shop';
-  if (cat === 'other') return task.type === 'link' || task.type === 'html' || task.type === 'inquiry';
-  return task.type === cat;
 }
 
 function getPriceTag(task: Activity): string {
@@ -86,6 +84,8 @@ function getCtaText(type: string): string {
       return 'เปิดพูดคุย';
     case 'form':
       return 'ทำแบบฟอร์ม';
+    case 'inquiry':
+      return 'ส่งคำถาม';
     case 'checkin':
       return 'เช็คชื่อ';
     case 'registration':
@@ -97,30 +97,26 @@ function getCtaText(type: string): string {
 
 export const ActivitiesPage: React.FC = () => {
   const { allTasks, loading } = useConfig();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { category: routeCategory } = useParams<{ category?: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  useDocumentTitle('กิจกรรมและสินค้า');
-
-  const category = mapParamToCategory(searchParams.get('type'));
+  const category = resolveActiveCategory(routeCategory, searchParams.get('type'));
   const [query, setQuery] = useState('');
 
-  const handleCategoryChange = (next: CategoryKey) => {
-    if (next === 'all') {
-      const nextParams = new URLSearchParams(searchParams);
-      nextParams.delete('type');
-      setSearchParams(nextParams, { replace: true });
-    } else if (next === 'commerce') {
-      setSearchParams({ type: 'product' }, { replace: true });
-    } else {
-      setSearchParams({ type: next }, { replace: true });
-    }
+  useDocumentTitle(category === 'all' ? 'กิจกรรม DE 06' : `กิจกรรม · ${getCategoryTitle(category)}`);
+
+  const handleCategoryChange = (next: ActivityCategoryKey) => {
+    navigate(buildCategoryPath(next), { replace: true });
   };
 
   const catalogTasks = useMemo(() => {
     const open = allTasks.filter(t => activityIsOpen(t));
     const hasBooking = allTasks.some(t => t && t.type === 'booking');
-    const combined = hasBooking ? open : [...open, DEFAULT_DE_SHOP_ACTIVITY];
+    const hasInquiry = allTasks.some(t => t && t.type === 'inquiry');
+    const combined = [...open];
+    if (!hasBooking) combined.push(DEFAULT_DE_SHOP_ACTIVITY);
+    if (!hasInquiry) combined.push(DEFAULT_INQUIRY_ACTIVITY);
     combined.sort((a, b) => {
       const oA = Number(a.order) || 9999;
       const oB = Number(b.order) || 9999;
@@ -135,7 +131,7 @@ export const ActivitiesPage: React.FC = () => {
   const filteredTasks = useMemo(() => {
     const q = query.trim().toLowerCase();
     return catalogTasks.filter(task => {
-      if (!matchesCategory(task, category)) return false;
+      if (!matchesActivityCategory(task, category)) return false;
       if (!q) return true;
       const title = runtime.stripEmojis(task.title || '').toLowerCase();
       const desc = runtime.stripEmojis(task.desc || '').toLowerCase();
@@ -149,20 +145,19 @@ export const ActivitiesPage: React.FC = () => {
       openExternal(task.targetUrl, task.openNewTab !== false);
       return;
     }
-    if (task.type === 'inquiry') {
-      navigate('/forms');
-      return;
-    }
-    navigate(`/activities/${encodeURIComponent(task.id)}`);
+    navigate(buildActivityPath(task));
   };
+
+  const pageHeading =
+    category === 'all' ? 'กิจกรรม DE 06' : `กิจกรรม · ${getCategoryTitle(category)}`;
 
   return (
     <PageContainer>
       <TopBar showBack backTo="/" />
 
       <div className="page-header">
-        <h1>กิจกรรมและสินค้า DE 06</h1>
-        <p className="page-subtitle">รวมกิจกรรม โหวต แบบฟอร์ม เช็คชื่อ ลงทะเบียน และสั่งจองสินค้าในรุ่น</p>
+        <h1>{pageHeading}</h1>
+        <p className="page-subtitle">รวมกิจกรรม โหวต แบบฟอร์ม เช็คชื่อ ลงทะเบียน สอบถาม และสั่งจองสินค้าในรุ่น</p>
       </div>
 
       <div className="activities-filter-bar">
@@ -179,18 +174,23 @@ export const ActivitiesPage: React.FC = () => {
         </div>
 
         <div className="activities-category-tabs" role="tablist" aria-label="หมวดหมู่กิจกรรม">
-          {CATEGORIES.map(cat => (
-            <button
-              key={cat.key}
-              type="button"
-              role="tab"
-              aria-selected={category === cat.key}
-              className={`activities-category-tab${category === cat.key ? ' active' : ''}`}
-              onClick={() => handleCategoryChange(cat.key)}
-            >
-              {cat.label}
-            </button>
-          ))}
+          {CATEGORIES.map(cat => {
+            const isSelected =
+              category === cat.key ||
+              (cat.key === 'other' && (category === 'link' || category === 'html'));
+            return (
+              <button
+                key={cat.key}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                className={`activities-category-tab${isSelected ? ' active' : ''}`}
+                onClick={() => handleCategoryChange(cat.key)}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 

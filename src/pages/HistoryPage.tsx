@@ -114,7 +114,7 @@ export const HistoryPage: React.FC = () => {
   }, [fetchHistory]);
 
   const handleGoToReupload = () => {
-    navigate(`/activities/${encodeURIComponent(deShopActivityId)}?mode=reupload`);
+    navigate(`/activity/shop/${encodeURIComponent(deShopActivityId)}?mode=reupload`);
   };
 
   const visibleRows = rows.slice(0, visibleCount);

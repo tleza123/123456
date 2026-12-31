@@ -19,6 +19,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useConfig } from '../contexts/ConfigContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { useServerTime } from '../hooks/useServerTime';
+import { buildActivityPath } from '../lib/activityRoutes';
 import { geo } from '../lib/geo';
 import { openExternal, runtime } from '../lib/runtime';
 import { savePushSubscription } from '../services/activityService';
@@ -313,11 +314,7 @@ export const HomePage: React.FC = () => {
         openExternal(task.targetUrl, task.openNewTab !== false);
         return;
       }
-      if (task.type === 'inquiry') {
-        navigate('/forms');
-        return;
-      }
-      navigate(`/activities/${encodeURIComponent(task.id)}`);
+      navigate(buildActivityPath(task));
     },
     [navigate]
   );

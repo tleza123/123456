@@ -75,26 +75,28 @@ function normalizeNotificationUrl(rawUrl) {
     if (p === '/index.html') {
       parsed.pathname = '/';
     } else if (p === '/shop.html' || p === '/shop') {
-      parsed.pathname = '/shop';
+      parsed.pathname = '/activity/shop';
     } else if (p === '/booking.html' || p === '/booking') {
-      parsed.pathname = '/booking';
-    } else if (p === '/forms.html') {
-      parsed.pathname = '/forms';
+      parsed.pathname = '/activity/shop';
+    } else if (p === '/forms.html' || p === '/forms') {
+      parsed.pathname = '/activity/form';
     } else if (p === '/history.html') {
       parsed.pathname = '/history';
     } else if (p === '/admin.html') {
       parsed.pathname = '/admin';
+    } else if (p === '/activities') {
+      parsed.pathname = '/activity';
     } else if (p === '/activity.html') {
       const id = parsed.searchParams.get('id') || parsed.searchParams.get('activity') || parsed.searchParams.get('form');
       const code = parsed.searchParams.get('a');
       if (id) {
-        parsed.pathname = '/activities/' + encodeURIComponent(id);
+        parsed.pathname = '/activity/item/' + encodeURIComponent(id);
         parsed.search = '';
       } else if (code) {
-        parsed.pathname = '/activities/' + encodeURIComponent(code);
+        parsed.pathname = '/activity/item/' + encodeURIComponent(code);
         parsed.search = '';
       } else {
-        parsed.pathname = '/activities';
+        parsed.pathname = '/activity';
       }
     }
     targetUrl = parsed.href;

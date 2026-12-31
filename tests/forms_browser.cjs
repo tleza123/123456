@@ -127,11 +127,11 @@ async function makePage(browser, payload) {
     const { page: guest, errors: guestErrs } = await makePage(browser, { data: createFixture(), studentId: '' });
     await guest.goto(`${srv.base}/?activity=form-pro`);
     await guest.locator('#studentId').fill('66000001');
-    await Promise.all([guest.waitForURL(/\/activities\/form-pro$/), guest.locator('#btnLogin').click()]);
+    await Promise.all([guest.waitForURL(/\/activity\/form\/form-pro$/), guest.locator('#btnLogin').click()]);
     await guest.waitForSelector('#custom-form-form-pro');
 
     await guest.goto(`${srv.base}/?form=form-pro`);
-    await guest.waitForURL(/\/activities\/form-pro$/);
+    await guest.waitForURL(/\/activity\/form\/form-pro$/);
     await guest.waitForSelector('#custom-form-form-pro');
 
     // 2. Complete all 3 sections & all 11 question types
@@ -236,7 +236,7 @@ async function makePage(browser, payload) {
     await shortGuest.goto(`${srv.base}/?a=${expectedFormCode.toUpperCase()}&fbclid=IwAR_test&openExternalBrowser=1`);
     await shortGuest.locator('#studentId').fill('66000001');
     await Promise.all([
-      shortGuest.waitForURL(new RegExp(`/activities/${expectedFormCode}$`)),
+      shortGuest.waitForURL(/\/activity\/form\/form-pro$/),
       shortGuest.locator('#btnLogin').click()
     ]);
     await shortGuest.waitForSelector('#custom-form-form-pro');

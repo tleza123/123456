@@ -1,12 +1,16 @@
 import React, { Suspense } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from './contexts/AuthContext';
 import { useConfig } from './contexts/ConfigContext';
+import {
+  buildActivityPath,
+  isCanonicalActivitySlug,
+  normalizeActivitySlug
+} from './lib/activityRoutes';
 import { runtime } from './lib/runtime';
 import { shortLink } from './lib/shortLink';
 import ActivitiesPage from './pages/ActivitiesPage';
 import ActivityDetailPage from './pages/ActivityDetailPage';
-import FormsPage from './pages/FormsPage';
 import HistoryPage from './pages/HistoryPage';
 import HomePage from './pages/HomePage';
 
@@ -58,19 +62,40 @@ const LegacyRedirectFallback: React.FC = () => (
   </div>
 );
 
+const ActivityCategoryRoute: React.FC = () => {
+  const { category } = useParams<{ category: string }>();
+  const location = useLocation();
+  const raw = String(category || '').trim();
+  const normalized = normalizeActivitySlug(raw);
+
+  if (normalized) {
+    if (!isCanonicalActivitySlug(raw) || raw !== normalized) {
+      return (
+        <Navigate
+          to={`/activity/${normalized}${location.search || ''}${location.hash || ''}`}
+          replace
+        />
+      );
+    }
+    return <ActivitiesPage />;
+  }
+
+  return <ActivityDetailPage />;
+};
+
 const LegacyShopRedirect: React.FC = () => {
   const { loading, configFreshLoaded, allTasks, deShopActivityId } = useConfig();
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   if (params.get('catalog') === '1') {
-    return <Navigate to="/activities?type=product" replace />;
+    return <Navigate to="/activity/shop" replace />;
   }
   if (loading && !configFreshLoaded && allTasks.length === 0) {
     return <LegacyRedirectFallback />;
   }
   return (
     <Navigate
-      to={`/activities/${encodeURIComponent(deShopActivityId)}${location.search || ''}${location.hash || ''}`}
+      to={`/activity/shop/${encodeURIComponent(deShopActivityId)}${location.search || ''}${location.hash || ''}`}
       replace
     />
   );
@@ -84,29 +109,73 @@ const LegacyBookingRedirect: React.FC = () => {
   }
   return (
     <Navigate
-      to={`/activities/${encodeURIComponent(deShopActivityId)}${location.search || ''}${location.hash || ''}`}
+      to={`/activity/shop/${encodeURIComponent(deShopActivityId)}${location.search || ''}${location.hash || ''}`}
+      replace
+    />
+  );
+};
+
+const LegacyActivitiesListRedirect: React.FC = () => {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  const slug = normalizeActivitySlug(params.get('type'));
+  if (slug) {
+    return <Navigate to={`/activity/${slug}${location.hash || ''}`} replace />;
+  }
+  return <Navigate to={`/activity${location.search || ''}${location.hash || ''}`} replace />;
+};
+
+const LegacyActivitiesDetailRedirect: React.FC = () => {
+  const { activityId } = useParams<{ activityId: string }>();
+  const { loading, configFreshLoaded, allTasks, resolveActivity } = useConfig();
+  const location = useLocation();
+  const raw = String(activityId || '').trim();
+  if (!raw) return <Navigate to="/activity" replace />;
+
+  const matched = resolveActivity(raw);
+  if (matched) {
+    return (
+      <Navigate
+        to={`${buildActivityPath(matched)}${location.search || ''}${location.hash || ''}`}
+        replace
+      />
+    );
+  }
+  if (loading && !configFreshLoaded && allTasks.length === 0) {
+    return <LegacyRedirectFallback />;
+  }
+  return (
+    <Navigate
+      to={`/activity/item/${encodeURIComponent(raw)}${location.search || ''}${location.hash || ''}`}
       replace
     />
   );
 };
 
 const LegacyActivityHtmlRedirect: React.FC = () => {
+  const { loading, configFreshLoaded, allTasks, resolveActivity } = useConfig();
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   const rawId = String(params.get('id') || params.get('activity') || params.get('form') || '').trim();
-  if (rawId && !/[\/\\\r\n]/.test(rawId)) {
-    return <Navigate to={`/activities/${encodeURIComponent(rawId)}${location.hash || ''}`} replace />;
-  }
   const code = shortLink.normalize(params.get('a'));
-  if (code) {
-    return <Navigate to={`/activities/${encodeURIComponent(code)}${location.hash || ''}`} replace />;
+  const targetRef = rawId && !/[\/\\\r\n]/.test(rawId) ? rawId : code;
+
+  if (!targetRef) {
+    return <Navigate to="/activity" replace />;
   }
-  return <Navigate to="/activities" replace />;
+  const matched = resolveActivity(targetRef);
+  if (matched) {
+    return <Navigate to={`${buildActivityPath(matched)}${location.hash || ''}`} replace />;
+  }
+  if (loading && !configFreshLoaded && allTasks.length === 0) {
+    return <LegacyRedirectFallback />;
+  }
+  return <Navigate to={`/activity/item/${encodeURIComponent(targetRef)}${location.hash || ''}`} replace />;
 };
 
 const LegacyFormsRedirect: React.FC = () => {
   const location = useLocation();
-  return <Navigate to={`/forms${location.search || ''}${location.hash || ''}`} replace />;
+  return <Navigate to={`/activity/form${location.search || ''}${location.hash || ''}`} replace />;
 };
 
 const LegacyHistoryRedirect: React.FC = () => {
@@ -124,8 +193,9 @@ export const AppRoutes: React.FC = () => (
     <Route path="/" element={<HomePage />} />
     <Route path="/index.html" element={<LegacyIndexRedirect />} />
 
+    {/* Canonical 3-part Activity Routes: /activity -> /activity/:category -> /activity/:category/:activityId */}
     <Route
-      path="/activities"
+      path="/activity"
       element={
         <RequireStudentSession>
           <ActivitiesPage />
@@ -133,7 +203,7 @@ export const AppRoutes: React.FC = () => (
       }
     />
     <Route
-      path="/activities/:activityId"
+      path="/activity/item/:activityId"
       element={
         <RequireStudentSession>
           <ActivityDetailPage />
@@ -141,13 +211,22 @@ export const AppRoutes: React.FC = () => (
       }
     />
     <Route
-      path="/forms"
+      path="/activity/:category"
       element={
         <RequireStudentSession>
-          <FormsPage />
+          <ActivityCategoryRoute />
         </RequireStudentSession>
       }
     />
+    <Route
+      path="/activity/:category/:activityId"
+      element={
+        <RequireStudentSession>
+          <ActivityDetailPage />
+        </RequireStudentSession>
+      }
+    />
+
     <Route
       path="/history"
       element={
@@ -167,6 +246,16 @@ export const AppRoutes: React.FC = () => (
     />
 
     {/* Legacy URL Redirects & Consolidation */}
+    <Route path="/activities" element={<LegacyActivitiesListRedirect />} />
+    <Route path="/activities/" element={<LegacyActivitiesListRedirect />} />
+    <Route
+      path="/activities/:activityId"
+      element={
+        <RequireStudentSession>
+          <LegacyActivitiesDetailRedirect />
+        </RequireStudentSession>
+      }
+    />
     <Route path="/shop" element={<LegacyShopRedirect />} />
     <Route path="/shop/" element={<LegacyShopRedirect />} />
     <Route path="/shop.html" element={<LegacyShopRedirect />} />
@@ -174,6 +263,8 @@ export const AppRoutes: React.FC = () => (
     <Route path="/booking/" element={<LegacyBookingRedirect />} />
     <Route path="/booking.html" element={<LegacyBookingRedirect />} />
     <Route path="/activity.html" element={<LegacyActivityHtmlRedirect />} />
+    <Route path="/forms" element={<LegacyFormsRedirect />} />
+    <Route path="/forms/" element={<LegacyFormsRedirect />} />
     <Route path="/forms.html" element={<LegacyFormsRedirect />} />
     <Route path="/history.html" element={<LegacyHistoryRedirect />} />
     <Route path="/admin.html" element={<LegacyAdminRedirect />} />

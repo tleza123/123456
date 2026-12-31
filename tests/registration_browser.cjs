@@ -345,7 +345,7 @@ async function setupPage(browser, payload) {
     await shareGuest.goto(sharedUrl);
     await shareGuest.locator('#studentId').fill('66000001');
     await Promise.all([
-      shareGuest.waitForURL(new RegExp(`/activities/${expectedRegCode}$`)),
+      shareGuest.waitForURL(/\/activity\/register\/reg-main$/),
       shareGuest.locator('#btnLogin').click()
     ]);
     await shareGuest.waitForSelector('#btn-reg-submit-reg-main');

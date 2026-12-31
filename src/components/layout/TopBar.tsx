@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Clock,
-  FileText,
   Home,
   LayoutGrid,
   LogOut,
@@ -25,12 +24,11 @@ export interface TopBarProps {
 const NAV_ITEMS = [
   { to: '/', label: 'หน้าหลัก', icon: Home, match: (p: string) => p === '/' },
   {
-    to: '/activities',
+    to: '/activity',
     label: 'กิจกรรม',
     icon: LayoutGrid,
-    match: (p: string) => p === '/activities' || p.startsWith('/activities/')
+    match: (p: string) => p === '/activity' || p.startsWith('/activity/')
   },
-  { to: '/forms', label: 'แบบฟอร์ม', icon: FileText, match: (p: string) => p === '/forms' },
   { to: '/history', label: 'ประวัติ', icon: Clock, match: (p: string) => p === '/history' }
 ] as const;
 

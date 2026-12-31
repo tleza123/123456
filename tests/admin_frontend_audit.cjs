@@ -202,7 +202,7 @@ module.exports = async function auditAdminFrontend(browser, base, original) {
       assert(await home.locator('.home-banner.banner-urgent').count());
 
       await Promise.all([
-        home.waitForURL(/\/activities\/booking-shirt/),
+        home.waitForURL(/\/activity\/shop\/booking-shirt/),
         home.locator('.home-banner button').click()
       ]);
       await home.waitForSelector('#de-shop-booking-engine');
@@ -222,7 +222,7 @@ module.exports = async function auditAdminFrontend(browser, base, original) {
           continue;
         }
         await Promise.all([
-          home.waitForURL(new RegExp('/activities/' + added[type].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))),
+          home.waitForURL(new RegExp('/activity/[a-z]+/' + added[type].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))),
           card.locator('button').click()
         ]);
         await home.waitForSelector(`#dynamic-${added[type]}.active`);
