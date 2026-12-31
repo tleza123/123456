@@ -1,4 +1,7 @@
 .cache/
+dist/
+playwright-report/
+test-results/
 tests/reports/*.png
 tests/reports/*.zip
 tests/reports/*-trace.json

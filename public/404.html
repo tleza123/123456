@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>DIGITAL ENTREPRENEUR 06</title>
+  <script>
+    (function () {
+      try {
+        var pathname = String(window.location.pathname || '/');
+        if (window.location.origin !== (window.location.protocol + '//' + window.location.host)) return;
+        if (pathname.charAt(0) !== '/' || (pathname.length > 1 && !/^\/[^\/\\]/.test(pathname))) pathname = '/';
+        var fullPath = pathname + (window.location.search || '') + (window.location.hash || '');
+        var stored = false;
+        try {
+          window.sessionStorage.setItem('de06_spa_redirect', fullPath);
+          stored = window.sessionStorage.getItem('de06_spa_redirect') === fullPath;
+        } catch (e) {}
+        if (stored) {
+          window.location.replace('/');
+        } else {
+          window.location.replace('/?__spa_route=' + encodeURIComponent(fullPath));
+        }
+      } catch (e) {
+        window.location.replace('/');
+      }
+    })();
+  </script>
+</head>
+<body></body>
+</html>

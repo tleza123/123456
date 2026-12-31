@@ -7,6 +7,15 @@
         "rule": "overused-font",
         "value": "inter",
         "createdAt": "2026-12-12T12:57:48.635Z"
+      },
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "*.html"
+        ],
+        "createdAt": "2026-12-16T19:59:24.646Z",
+        "reason": "audit triage: .ui-nav-progress-bar is a 3px indeterminate page-navigation loading bar (hidden at rest), not a scrolling content marquee"
       }
     ]
   }
