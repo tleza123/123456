@@ -1631,6 +1631,41 @@ body.is-admin .task-card-admin.is-hidden-activity {
   background: var(--ui-surface-subtle, #f8fafc);
   border: 1px dashed var(--ui-border-default, #cbd5e1);
 }
+body.is-admin .activities-archive-bar {
+  margin-top: 1.25rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-md, 0.75rem);
+  border: 1px dashed var(--ui-border-default, #cbd5e1);
+  background: var(--ui-surface-subtle, #f8fafc);
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+body.is-admin .activities-archive-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ui-text-secondary, #526173);
+  line-height: 1.5;
+}
+body.is-admin .activities-archive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+body.is-admin .activities-archive-actions .ui-btn {
+  min-height: 2.75rem;
+}
+@media (max-width: 639px) {
+  body.is-admin .activities-archive-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  body.is-admin .activities-archive-actions .ui-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
 body.is-admin .form-builder-settings {
   background: var(--ui-surface, #ffffff);
   border: 1px solid var(--ui-border-subtle, #dce2e8);

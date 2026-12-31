@@ -637,4 +637,59 @@ describe('Admin Findings F1-F3 Regression Suite', () => {
     fireEvent.click(document.getElementById('btnSyncSheetTab')!);
     expect(sheetSyncCalls.filter(c => c.action === 'replaceActivitySheet')).toHaveLength(0);
   });
+
+  it('ResponsesTab lists DE 06 shop shirt and inquiry as regular activities without optgroup ระบบหลัก', async () => {
+    setMasterAdminSession();
+    renderAdminAt('/admin?tab=responses');
+
+    await waitFor(() => {
+      expect(document.querySelector('#responseActivitySelect option[value="__bookings__"]')).not.toBeNull();
+      expect(document.querySelector('#responseActivitySelect option[value="__inquiries__"]')).not.toBeNull();
+    });
+
+    const selectEl = document.getElementById('responseActivitySelect') as HTMLSelectElement;
+    expect(selectEl.querySelectorAll('optgroup').length).toBe(0);
+    expect(selectEl.textContent || '').not.toContain('ระบบหลัก');
+
+    const bookingOpt = selectEl.querySelector('option[value="__bookings__"]');
+    const inquiryOpt = selectEl.querySelector('option[value="__inquiries__"]');
+    expect(bookingOpt?.textContent).toContain('ขายเสื้อช็อป DE 06');
+    expect(inquiryOpt?.textContent).toContain('ข้อความสอบถาม');
+  });
+
+  it('ActivitiesManager supports 1-click archived DE 06 shop shirt and inquiry activities with expired endDate', async () => {
+    setMasterAdminSession();
+    renderAdminAt('/admin?tab=activities');
+
+    await waitFor(() => {
+      expect(document.getElementById('archivedActivitiesBar')).not.toBeNull();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /เพิ่มขายเสื้อช็อป DE 06/ }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /เพิ่มขายเสื้อช็อป DE 06/ })).toBeNull();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /เพิ่มข้อความสอบถาม/ }));
+    await waitFor(() => {
+      expect(document.getElementById('archivedActivitiesBar')).toBeNull();
+    });
+
+    fireEvent.click(document.getElementById('btnSaveAllChanges')!);
+    await waitFor(() => {
+      expect(document.getElementById('globalMsg')?.textContent).toContain('บันทึกข้อมูลสำเร็จ');
+    });
+
+    const savedBooking = mockDbState.store.activities['booking-shirt'];
+    const savedInquiry = mockDbState.store.activities['de06-inquiry'];
+    expect(savedBooking).toBeTruthy();
+    expect(savedBooking.type).toBe('booking');
+    expect(savedBooking.active).toBe(false);
+    expect(savedBooking.endDate).toBe('2026-10-31T23:59');
+
+    expect(savedInquiry).toBeTruthy();
+    expect(savedInquiry.type).toBe('inquiry');
+    expect(savedInquiry.active).toBe(false);
+    expect(savedInquiry.endDate).toBe('2026-10-31T23:59');
+  });
 });

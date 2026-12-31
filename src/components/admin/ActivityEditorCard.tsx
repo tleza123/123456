@@ -42,7 +42,7 @@ const TYPE_LABELS: Record<string, string> = {
   announcement: 'ประกาศ',
   form: 'แบบสอบถาม',
   inquiry: 'สอบถาม',
-  booking: 'ระบบจองเสื้อช็อป',
+  booking: 'การขายสินค้า',
   product: 'การขายสินค้า',
   checkin: 'เช็คชื่อในพื้นที่',
   registration: 'ลงทะเบียนและเช็คอิน',
@@ -152,7 +152,7 @@ export const ActivityEditorCard: React.FC<ActivityEditorCardProps> = ({
 
   useEffect(() => {
     if (!focusTitleOnMount) return;
-    cardRef.current?.scrollIntoView({
+    cardRef.current?.scrollIntoView?.({
       behavior:
         typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
           ? 'auto'
@@ -169,15 +169,19 @@ export const ActivityEditorCard: React.FC<ActivityEditorCardProps> = ({
   }, [focusTitleOnMount]);
 
   const isHidden = activity.active === false;
+  const endMs = geo.parseTime(activity.endDate);
+  const isExpired = endMs !== null && endMs <= Date.now();
   const currentType: ActivityType = (activity.type as ActivityType) || 'announcement';
   const canShare =
     isSaved &&
     [
       'form',
+      'inquiry',
       'checkin',
       'registration',
       'poll',
       'comment',
+      'booking',
       'product',
       'announcement',
       'link',
@@ -1032,7 +1036,7 @@ export const ActivityEditorCard: React.FC<ActivityEditorCardProps> = ({
           style={{ background: '#f0fdf4', borderColor: '#bbf7d0' }}
         >
           <div style={{ color: '#065f46', fontSize: '0.875rem', fontWeight: 400 }}>
-            เชื่อมไปยังหน้าจองเสื้อช็อป DE 06
+            กิจกรรมขายเสื้อช็อป DE 06 · ใช้ข้อมูลสั่งซื้อและประวัติเดิมร่วมกัน
           </div>
         </div>
       );
@@ -1086,7 +1090,7 @@ export const ActivityEditorCard: React.FC<ActivityEditorCardProps> = ({
           ...ACTIVITY_TYPE_OPTIONS.slice(0, 6),
           {
             value: 'booking' as ActivityType,
-            label: 'จองเสื้อช็อปเดิม',
+            label: 'ขายเสื้อช็อป DE 06',
             preview: <ShoppingBag size={16} strokeWidth={1.75} aria-hidden="true" />
           },
           ...ACTIVITY_TYPE_OPTIONS.slice(6)
@@ -1105,8 +1109,10 @@ export const ActivityEditorCard: React.FC<ActivityEditorCardProps> = ({
             กิจกรรมที่ {index + 1}: {activity.title || 'ไม่มีชื่อ'}
           </span>
           <span className="task-type-badge">{TYPE_LABELS[currentType] || currentType}</span>
-          <span className={`admin-badge ${!isHidden ? 'is-green' : 'is-neutral'}`}>
-            {!isHidden ? 'เปิดดำเนินการ' : 'ซ่อนอยู่'}
+          <span
+            className={`admin-badge ${!isHidden && !isExpired ? 'is-green' : 'is-neutral'}`}
+          >
+            {isExpired ? 'หมดเวลาแล้ว' : !isHidden ? 'เปิดดำเนินการ' : 'ซ่อนอยู่'}
           </span>
         </div>
 

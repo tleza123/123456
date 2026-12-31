@@ -14,6 +14,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { historyTime } from '../lib/historyParser';
 import { runtime } from '../lib/runtime';
 import { loadStudentUsageHistory } from '../services/activityService';
+import { isActivityOpenNow } from '../services/configService';
 import type { HistoryAttachment, HistoryRow } from '../types/history';
 
 const PAGE_SIZE = 20;
@@ -117,6 +118,9 @@ export const HistoryPage: React.FC = () => {
     navigate(`/activity/shop/${encodeURIComponent(deShopActivityId)}?mode=reupload`);
   };
 
+  const bookingActivity = allTasks.find(t => t && t.type === 'booking') || null;
+  const canReuploadDeShopSlip = bookingActivity ? isActivityOpenNow(bookingActivity) : true;
+
   const visibleRows = rows.slice(0, visibleCount);
 
   return (
@@ -180,7 +184,7 @@ export const HistoryPage: React.FC = () => {
                       ) : (
                         <p>ยังไม่มีสลิปแนบ</p>
                       )}
-                      {row.canManageSlips && (
+                      {row.canManageSlips && canReuploadDeShopSlip && (
                         <div className="history-action-row">
                           <Button
                             variant="secondary"

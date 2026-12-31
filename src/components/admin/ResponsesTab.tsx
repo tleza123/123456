@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ExternalLink, Menu, RefreshCw } from 'lucide-react';
+import { geo } from '../../lib/geo';
 import { formEngine } from '../../lib/formEngine';
 import { registration } from '../../lib/registration';
 import {
@@ -139,6 +140,16 @@ export const ResponsesTab: React.FC<ResponsesTabProps> = ({
   const activitiesRef = useRef(activities);
   activitiesRef.current = activities;
 
+  const savedBookingActivity = useMemo(
+    () => activities.find(act => act.type === 'booking' && savedIds.has(act.id)) || null,
+    [activities, savedIds]
+  );
+
+  const savedInquiryActivity = useMemo(
+    () => activities.find(act => act.type === 'inquiry' && savedIds.has(act.id)) || null,
+    [activities, savedIds]
+  );
+
   const savedResponseActivities = useMemo(
     () =>
       activities.filter(
@@ -153,6 +164,17 @@ export const ResponsesTab: React.FC<ResponsesTabProps> = ({
     () => activities.find(a => a.id === selectedId) || null,
     [activities, selectedId]
   );
+
+  const isBookingSelection = selectedId === '__bookings__' || selectedActivity?.type === 'booking';
+  const isInquirySelection = selectedId === '__inquiries__' || selectedActivity?.type === 'inquiry';
+
+  const formatActivityStatusSuffix = (act: Activity | null): string => {
+    if (!act) return '';
+    const endMs = geo.parseTime(act.endDate);
+    if (endMs !== null && endMs <= Date.now()) return ' · หมดเวลาแล้ว';
+    if (act.active === false) return ' · ซ่อนอยู่';
+    return '';
+  };
 
   const studentsMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -180,14 +202,20 @@ export const ResponsesTab: React.FC<ResponsesTabProps> = ({
   const loadSelectedActivity = useCallback(
     async (forceRefresh = false) => {
       if (!active || !adminAuth.isAuthenticated) return;
-      if (!selectedId || selectedId === '__bookings__' || selectedId === '__inquiries__') {
+      const act = activitiesRef.current.find(a => a.id === selectedId);
+      if (
+        !selectedId ||
+        selectedId === '__bookings__' ||
+        selectedId === '__inquiries__' ||
+        act?.type === 'booking' ||
+        act?.type === 'inquiry'
+      ) {
         setPayload(null);
         setErrorMsg('');
         setLoading(false);
         return;
       }
 
-      const act = activitiesRef.current.find(a => a.id === selectedId);
       if (!act) {
         setPayload(null);
         return;
@@ -642,24 +670,32 @@ export const ResponsesTab: React.FC<ResponsesTabProps> = ({
   }, [selectedId]);
 
   useEffect(() => {
-    if (selectedId !== '__inquiries__' || !active || !adminAuth.isAuthenticated) {
+    if (!isInquirySelection || !active || !adminAuth.isAuthenticated) {
       setInquiriesReady(false);
     }
     if (!active || !adminAuth.isAuthenticated) return;
-    if (selectedId === '__bookings__' && rosterRef.current.length === 0) {
+    if (isBookingSelection && rosterRef.current.length === 0) {
       void getRoster();
     }
     void loadSelectedActivity(false);
-  }, [active, adminAuth.isAuthenticated, selectedId, loadSelectedActivity, getRoster]);
+  }, [
+    active,
+    adminAuth.isAuthenticated,
+    isBookingSelection,
+    isInquirySelection,
+    selectedId,
+    loadSelectedActivity,
+    getRoster
+  ]);
 
   const handleRefreshCurrent = async () => {
     if (!adminAuth.isAuthenticated) return;
-    if (selectedId === '__bookings__') {
+    if (isBookingSelection) {
       runtime.invalidate('admin:bookings:');
       setBookingsRefreshSignal(s => s + 1);
       return;
     }
-    if (selectedId === '__inquiries__') {
+    if (isInquirySelection) {
       setInquiriesReady(false);
       setInquiriesRefreshSignal(s => s + 1);
       return;
@@ -671,27 +707,44 @@ export const ResponsesTab: React.FC<ResponsesTabProps> = ({
   const openSheetTabHref = useMemo(() => {
     if (!selectedId) return '';
     let url = '';
-    if (selectedId === '__bookings__' || selectedId === '__inquiries__') {
-      const tabInfo = config.SHEET_TABS && config.SHEET_TABS[selectedId];
-      url = (tabInfo && tabInfo.sheetUrl) || config.MASTER_SHEET_URL || '';
+    if (isBookingSelection || isInquirySelection) {
+      const sheetKey = isBookingSelection ? '__bookings__' : '__inquiries__';
+      const tabInfo = config.SHEET_TABS && config.SHEET_TABS[sheetKey];
+      url =
+        (tabInfo && tabInfo.sheetUrl) ||
+        (selectedActivity && selectedActivity.sheetUrl) ||
+        config.MASTER_SHEET_URL ||
+        '';
     } else {
       url = (selectedActivity && selectedActivity.sheetUrl) || config.MASTER_SHEET_URL || '';
     }
     return url ? runtime.safeUrl(url) : '';
-  }, [config.MASTER_SHEET_URL, config.SHEET_TABS, selectedActivity, selectedId]);
+  }, [
+    config.MASTER_SHEET_URL,
+    config.SHEET_TABS,
+    isBookingSelection,
+    isInquirySelection,
+    selectedActivity,
+    selectedId
+  ]);
 
   const handleSyncSheet = async () => {
     if (!adminAuth.isAuthenticated) return;
     if (!selectedId) {
-      onToast('กรุณาเลือกข้อมูลหรือกิจกรรมก่อนซิงค์', 'error');
+      onToast('กรุณาเลือกกิจกรรมก่อนซิงค์', 'error');
       return;
     }
 
     let tabName = '';
     let headers: string[] = [];
     let rows: (string | number)[][] = [];
+    const syncActivityId = isBookingSelection
+      ? '__bookings__'
+      : isInquirySelection
+        ? '__inquiries__'
+        : selectedId;
 
-    if (selectedId === '__bookings__') {
+    if (isBookingSelection) {
       if (!bookingsExport.complete) {
         onToast('กรุณารอให้ข้อมูลการจองโหลดครบก่อนซิงค์', 'error');
         return;
@@ -699,7 +752,7 @@ export const ResponsesTab: React.FC<ResponsesTabProps> = ({
       tabName = 'การจองเสื้อช็อป';
       headers = bookingsExport.headers;
       rows = bookingsExport.rows;
-    } else if (selectedId === '__inquiries__') {
+    } else if (isInquirySelection) {
       if (!inquiriesReady) {
         onToast('กรุณารอให้ข้อมูลข้อความสอบถามโหลดเสร็จก่อนซิงค์', 'error');
         return;
@@ -729,7 +782,7 @@ export const ResponsesTab: React.FC<ResponsesTabProps> = ({
 
     try {
       const res = await sheets.syncTab(API_URL, 'replaceActivitySheet', {
-        activityId: selectedId,
+        activityId: syncActivityId,
         tabName: sheets.sanitizeTabName(tabName),
         headers,
         rows
@@ -747,10 +800,10 @@ export const ResponsesTab: React.FC<ResponsesTabProps> = ({
       const resolvedTabName = String(res.tabName || tabName);
       const db = await getDb();
 
-      if (selectedId === '__bookings__' || selectedId === '__inquiries__') {
+      if (isBookingSelection || isInquirySelection) {
         const nextTabs = {
           ...(config.SHEET_TABS || {}),
-          [selectedId]: {
+          [syncActivityId]: {
             tabName: resolvedTabName,
             gid: (res.gid as number | null | undefined) ?? null,
             sheetUrl: returnedUrl
@@ -861,9 +914,15 @@ export const ResponsesTab: React.FC<ResponsesTabProps> = ({
     }
   };
 
-  const showBookings = selectedId === '__bookings__';
-  const showInquiries = selectedId === '__inquiries__';
+  const showBookings = isBookingSelection;
+  const showInquiries = isInquirySelection;
   const showGeneric = !showBookings && !showInquiries;
+  const bookingsOptionLabel = savedBookingActivity
+    ? `${savedBookingActivity.title}${formatActivityStatusSuffix(savedBookingActivity)}`
+    : 'ขายเสื้อช็อป DE 06 · หมดเวลาแล้ว';
+  const inquiriesOptionLabel = savedInquiryActivity
+    ? `${savedInquiryActivity.title}${formatActivityStatusSuffix(savedInquiryActivity)}`
+    : 'ข้อความสอบถาม · ปิดรับแล้ว';
 
   return (
     <div className="box">
@@ -912,27 +971,27 @@ export const ResponsesTab: React.FC<ResponsesTabProps> = ({
         </div>
       </div>
 
-      <label htmlFor="responseActivitySelect">เลือกข้อมูลหรือกิจกรรม</label>
+      <label htmlFor="responseActivitySelect">เลือกกิจกรรม</label>
       <select
         id="responseActivitySelect"
-        value={selectedId}
+        value={
+          isBookingSelection
+            ? '__bookings__'
+            : isInquirySelection
+              ? '__inquiries__'
+              : selectedId
+        }
         onChange={e => onSelectId(e.target.value)}
       >
         <option value="">เลือกกิจกรรม</option>
-        <optgroup label="ระบบหลัก">
-          <option value="__bookings__">การจองเสื้อช็อป</option>
-          <option value="__inquiries__">ข้อความสอบถาม</option>
-        </optgroup>
-        {savedResponseActivities.length > 0 && (
-          <optgroup label="กิจกรรมที่สร้างไว้">
-            {savedResponseActivities.map(act => (
-              <option key={act.id} value={act.id}>
-                {act.title}
-                {act.active === false ? ' · ซ่อนอยู่' : ''}
-              </option>
-            ))}
-          </optgroup>
-        )}
+        {savedResponseActivities.map(act => (
+          <option key={act.id} value={act.id}>
+            {act.title}
+            {formatActivityStatusSuffix(act)}
+          </option>
+        ))}
+        <option value="__bookings__">{bookingsOptionLabel}</option>
+        <option value="__inquiries__">{inquiriesOptionLabel}</option>
       </select>
 
       <p id="sheetSyncStatus" className="data-status" aria-live="polite">

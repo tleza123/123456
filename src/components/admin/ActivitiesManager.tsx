@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus } from 'lucide-react';
+import { HelpCircle, Plus, ShoppingBag } from 'lucide-react';
 import type { Activity, ActivityType } from '../../types/activity';
 import { Button } from '../ui/Button';
 import { ActivityEditorCard } from './ActivityEditorCard';
@@ -11,6 +11,7 @@ export interface ActivitiesManagerProps {
   justAddedId: string;
   saveStatusText: string;
   onOpenChooser: () => void;
+  onAddArchivedActivity?: (kind: 'booking' | 'inquiry') => void;
   onStartEditing: (id: string) => void;
   onUpdate: (index: number, patch: Partial<Activity>) => void;
   onChangeType: (index: number, nextType: ActivityType) => void;
@@ -30,6 +31,7 @@ export const ActivitiesManager: React.FC<ActivitiesManagerProps> = ({
   justAddedId,
   saveStatusText,
   onOpenChooser,
+  onAddArchivedActivity,
   onStartEditing,
   onUpdate,
   onChangeType,
@@ -43,6 +45,10 @@ export const ActivitiesManager: React.FC<ActivitiesManagerProps> = ({
 }) => {
   const firstHiddenIdx = activities.findIndex(a => a && a.active === false);
   const hiddenCount = activities.filter(a => a && a.active === false).length;
+  const hasBookingActivity = activities.some(a => a && a.type === 'booking');
+  const hasInquiryActivity = activities.some(a => a && a.type === 'inquiry');
+  const showArchivedQuickAdd =
+    Boolean(onAddArchivedActivity) && (!hasBookingActivity || !hasInquiryActivity);
 
   return (
     <div className="box">
@@ -112,6 +118,36 @@ export const ActivitiesManager: React.FC<ActivitiesManagerProps> = ({
           })
         )}
       </div>
+
+      {showArchivedQuickAdd && onAddArchivedActivity && (
+        <div className="activities-archive-bar" id="archivedActivitiesBar">
+          <div className="activities-archive-title">กิจกรรมเดิมที่ยังไม่ได้เพิ่มในรายการ</div>
+          <div className="activities-archive-actions">
+            {!hasBookingActivity && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={<ShoppingBag size={16} strokeWidth={1.75} aria-hidden="true" />}
+                onClick={() => onAddArchivedActivity('booking')}
+              >
+                เพิ่มขายเสื้อช็อป DE 06
+              </Button>
+            )}
+            {!hasInquiryActivity && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={<HelpCircle size={16} strokeWidth={1.75} aria-hidden="true" />}
+                onClick={() => onAddArchivedActivity('inquiry')}
+              >
+                เพิ่มข้อความสอบถาม
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

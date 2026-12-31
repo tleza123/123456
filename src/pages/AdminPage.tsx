@@ -575,6 +575,60 @@ export const AdminPage: React.FC = () => {
     });
   };
 
+  const handleAddArchivedActivity = (kind: 'booking' | 'inquiry') => {
+    if (draftActivities.some(a => a && a.type === kind)) return;
+    const isBooking = kind === 'booking';
+    const id = isBooking ? 'booking-shirt' : 'de06-inquiry';
+    const archivedEndDate = '2026-10-31T23:59';
+    const item: Activity = isBooking
+      ? {
+          id,
+          shortCode: shortLink.fromId(id),
+          icon: '',
+          title: 'ขายเสื้อช็อป DE 06',
+          desc: 'สั่งจองและชำระเงินเสื้อช็อปสาขาวิชา DE 06',
+          imageUrl: '',
+          endDate: archivedEndDate,
+          active: false,
+          type: 'booking',
+          action: "goToSection('booking-section')",
+          order: draftActivities.length + 1
+        }
+      : {
+          id,
+          shortCode: shortLink.fromId(id),
+          icon: '',
+          title: 'ข้อความสอบถาม',
+          desc: 'สอบถามข้อสงสัยหรือแจ้งปัญหาการใช้งานระบบ',
+          imageUrl: '',
+          endDate: archivedEndDate,
+          active: false,
+          type: 'inquiry',
+          inquiryTopics: [
+            'เสื้อช็อปและการชำระเงิน',
+            'กิจกรรมและโพลล์',
+            'ปัญหาการใช้งานระบบ',
+            'ข้อเสนอแนะทั่วไป'
+          ],
+          action: `goToSection('dynamic-${id}')`,
+          order: draftActivities.length + 1
+        };
+
+    setEditingActivityId(id);
+    setJustAddedId(id);
+    markDirty();
+    setDraftActivities(prev => [...prev, item].map((a, idx) => ({ ...a, order: idx + 1 })));
+    showGlobalToast(`เพิ่ม ${item.title} เป็นกิจกรรมที่หมดเวลาแล้ว กดบันทึกข้อมูลทั้งหมดเพื่อยืนยัน`, 'success');
+
+    void recordAuditLog({
+      action: 'เพิ่มกิจกรรม',
+      details: `เพิ่มกิจกรรมเดิมที่ปิดรับแล้ว: ${item.title}`,
+      adminId: adminAuth.adminId,
+      adminName: adminAuth.adminName,
+      role: adminAuth.role
+    });
+  };
+
   const handleToggleHideActivity = (index: number) => {
     const act = draftActivities[index];
     if (!act) return;
@@ -914,6 +968,7 @@ export const AdminPage: React.FC = () => {
                   justAddedId={justAddedId}
                   saveStatusText={activitySaveStatusText}
                   onOpenChooser={() => setChooserOpen(true)}
+                  onAddArchivedActivity={handleAddArchivedActivity}
                   onStartEditing={id => setEditingActivityId(id)}
                   onUpdate={updateActivityAt}
                   onChangeType={changeActivityTypeAt}

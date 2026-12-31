@@ -156,19 +156,24 @@ export const AnnouncementPushTab: React.FC<AnnouncementPushTabProps> = ({
     }
   };
 
-  const renderTargetOptions = (selectedVal: string, emptyLabel: string) => (
-    <>
-      <option value="">{emptyLabel}</option>
-      <option value="booking-section">หน้าจองเสื้อช็อป</option>
-      {activities
-        .filter(act => act.type !== 'booking' || selectedVal === `dynamic-${act.id}`)
-        .map(act => (
-          <option key={act.id} value={`dynamic-${act.id}`}>
-            {act.title}
-          </option>
-        ))}
-    </>
-  );
+  const renderTargetOptions = (selectedVal: string, emptyLabel: string) => {
+    const bookingAct = activities.find(act => act.type === 'booking');
+    return (
+      <>
+        <option value="">{emptyLabel}</option>
+        <option value="booking-section">
+          {bookingAct ? bookingAct.title : 'ขายเสื้อช็อป DE 06'}
+        </option>
+        {activities
+          .filter(act => act.type !== 'booking' || selectedVal === `dynamic-${act.id}`)
+          .map(act => (
+            <option key={act.id} value={`dynamic-${act.id}`}>
+              {act.title}
+            </option>
+          ))}
+      </>
+    );
+  };
 
   return (
     <>
