@@ -72,20 +72,14 @@ function normalizeNotificationUrl(rawUrl) {
     const parsed = new URL(String(rawUrl || '/'), self.location.origin);
     if (parsed.origin !== self.location.origin) return targetUrl;
     const p = parsed.pathname.toLowerCase();
-    if (p === '/index.html') {
+    if (p === '/index.html' || p === '/activities' || p === '/activity' || p === '/forms.html' || p === '/forms') {
       parsed.pathname = '/';
-    } else if (p === '/shop.html' || p === '/shop') {
-      parsed.pathname = '/activity/shop';
-    } else if (p === '/booking.html' || p === '/booking') {
-      parsed.pathname = '/activity/shop';
-    } else if (p === '/forms.html' || p === '/forms') {
-      parsed.pathname = '/activity/form';
+    } else if (p === '/shop.html' || p === '/shop' || p === '/booking.html' || p === '/booking') {
+      parsed.pathname = '/shop';
     } else if (p === '/history.html') {
       parsed.pathname = '/history';
     } else if (p === '/admin.html') {
       parsed.pathname = '/admin';
-    } else if (p === '/activities') {
-      parsed.pathname = '/activity';
     } else if (p === '/activity.html') {
       const id = parsed.searchParams.get('id') || parsed.searchParams.get('activity') || parsed.searchParams.get('form');
       const code = parsed.searchParams.get('a');
@@ -96,7 +90,7 @@ function normalizeNotificationUrl(rawUrl) {
         parsed.pathname = '/activity/item/' + encodeURIComponent(code);
         parsed.search = '';
       } else {
-        parsed.pathname = '/activity';
+        parsed.pathname = '/';
       }
     }
     targetUrl = parsed.href;

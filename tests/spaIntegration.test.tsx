@@ -430,19 +430,20 @@ describe('SPA Integration Suite (M5)', () => {
     it.each([
       ['/shop.html', '/activity/shop/booking-shirt'],
       ['/shop', '/activity/shop/booking-shirt'],
-      ['/shop?catalog=1', '/activity/shop'],
+      ['/shop?catalog=1', '/'],
       ['/booking.html', '/activity/shop/booking-shirt'],
       ['/booking?mode=reupload', '/activity/shop/booking-shirt?mode=reupload'],
       ['/index.html', '/'],
       ['/activity.html?id=poll-day', '/activity/vote/poll-day'],
       ['/activity.html?a=poll26', '/activity/vote/poll-day'],
-      ['/activity.html', '/activity'],
-      ['/activities', '/activity'],
+      ['/activity.html', '/'],
+      ['/activities', '/'],
+      ['/activity', '/'],
       ['/activities/form-branch', '/activity/form/form-branch'],
-      ['/forms', '/activity/form'],
-      ['/forms.html', '/activity/form'],
-      ['/activity/poll', '/activity/vote'],
-      ['/activity/registration', '/activity/register'],
+      ['/forms', '/'],
+      ['/forms.html', '/'],
+      ['/activity/poll', '/'],
+      ['/activity/registration', '/'],
       ['/history.html', '/history'],
       ['/unknown-legacy-page.xyz', '/']
     ])('redirects %s -> %s seamlessly', async (fromPath, expectedPath) => {
@@ -453,15 +454,8 @@ describe('SPA Integration Suite (M5)', () => {
       });
     });
 
-    it('renders unified inquiry activity under /activity/inquiry and submits to inquiries collection', async () => {
+    it('renders unified inquiry activity under /activity/inquiry/de06-inquiry and submits to inquiries collection', async () => {
       setLoggedInStudent();
-      const { unmount } = renderSpa(['/activity/inquiry']);
-      await waitFor(() => {
-        expect(screen.getByTestId('location-probe').textContent).toBe('/activity/inquiry');
-        expect(screen.getByText('ส่งข้อความสอบถาม')).toBeTruthy();
-      });
-      unmount();
-
       renderSpa(['/activity/inquiry/de06-inquiry']);
       await waitFor(() => {
         expect(document.getElementById('inquiryForm')).not.toBeNull();

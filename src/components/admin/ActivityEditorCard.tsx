@@ -1083,13 +1083,13 @@ export const ActivityEditorCard: React.FC<ActivityEditorCardProps> = ({
   const typeSelectOptions =
     currentType === 'booking'
       ? [
-          ...ACTIVITY_TYPE_OPTIONS.slice(0, 5),
+          ...ACTIVITY_TYPE_OPTIONS.slice(0, 6),
           {
             value: 'booking' as ActivityType,
             label: 'จองเสื้อช็อปเดิม',
             preview: <ShoppingBag size={16} strokeWidth={1.75} aria-hidden="true" />
           },
-          ...ACTIVITY_TYPE_OPTIONS.slice(5)
+          ...ACTIVITY_TYPE_OPTIONS.slice(6)
         ]
       : ACTIVITY_TYPE_OPTIONS;
 

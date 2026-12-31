@@ -2,9 +2,8 @@ import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
+  ChevronRight,
   Clock,
-  Home,
-  LayoutGrid,
   LogOut,
   User
 } from 'lucide-react';
@@ -21,17 +20,6 @@ export interface TopBarProps {
   className?: string;
 }
 
-const NAV_ITEMS = [
-  { to: '/', label: 'หน้าหลัก', icon: Home, match: (p: string) => p === '/' },
-  {
-    to: '/activity',
-    label: 'กิจกรรม',
-    icon: LayoutGrid,
-    match: (p: string) => p === '/activity' || p.startsWith('/activity/')
-  },
-  { to: '/history', label: 'ประวัติ', icon: Clock, match: (p: string) => p === '/history' }
-] as const;
-
 export const TopBar: React.FC<TopBarProps> = ({
   showBack = false,
   backTo = '/',
@@ -43,6 +31,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   const { studentId, studentName, logoutStudent } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const isHistoryPage = location.pathname === '/history';
 
   const handleBack = () => {
     if (backTo) {
@@ -101,23 +91,15 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
       </div>
 
-      {!hideNavLinks && studentId && (
-        <nav className="spa-topbar-nav" aria-label="เมนูหลัก">
-          {NAV_ITEMS.map(item => {
-            const IconComp = item.icon;
-            const active = item.match(location.pathname);
-            return (
-              <Link
-                key={item.to}
-                to={item.to}
-                className={`spa-nav-link${active ? ' is-active' : ''}`}
-                aria-current={active ? 'page' : undefined}
-              >
-                <IconComp size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+      {!hideNavLinks && studentId && !isHistoryPage && (
+        <nav className="spa-topbar-history-wrap" aria-label="ประวัติการใช้งาน">
+          <Link to="/history" className="spa-history-bar">
+            <span className="spa-history-bar-label">
+              <Clock size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span>ประวัติการใช้งาน</span>
+            </span>
+            <ChevronRight size={16} strokeWidth={1.75} className="spa-history-bar-arrow" aria-hidden="true" />
+          </Link>
         </nav>
       )}
     </header>

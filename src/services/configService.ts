@@ -422,7 +422,7 @@ export function sectionToSpaPath(
   if (id === 'upload-section') return `/activity/shop/${deShopId}?mode=reupload`;
   if (id === 'done-section') return `/activity/shop/${deShopId}#done`;
   if (id === 'shop-section') return `/activity/shop/${deShopId}`;
-  if (id === 'forms-section') return '/activity/form';
+  if (id === 'forms-section') return '/';
   if (id === 'check-booking-section') return '/history';
   if (id.startsWith('dynamic-')) {
     return resolveActivityPathByRef(id.slice('dynamic-'.length), allTasks);
@@ -461,14 +461,14 @@ export function translateLegacyTargetToSpaPath(
       return p === '/' ? trimmed : '/';
     }
     if (p === '/shop' || p === '/shop/' || p === '/shop.html') {
-      if (url.searchParams.get('catalog') === '1') return '/activity/shop';
+      if (url.searchParams.get('catalog') === '1') return '/';
       return `/activity/shop/${deShopId}${qs}${hs}`;
     }
     if (p === '/booking' || p === '/booking/' || p === '/booking.html') {
       return `/activity/shop/${deShopId}${qs}${hs}`;
     }
     if (p === '/forms' || p === '/forms/' || p === '/forms.html') {
-      return `/activity/form${qs}${hs}`;
+      return '/';
     }
     if (p === '/history' || p === '/history.html') return `/history${qs}${hs}`;
     if (p === '/admin' || p === '/admin.html') return `/admin${qs}${hs}`;
@@ -477,31 +477,25 @@ export function translateLegacyTargetToSpaPath(
       if (id && !/[\/\\\r\n]/.test(id)) return `${resolveActivityPathByRef(id.trim(), allTasks)}${hs}`;
       const code = shortLink.normalize(url.searchParams.get('a'));
       if (code) return `${resolveActivityPathByRef(code, allTasks)}${hs}`;
-      return '/activity';
+      return '/';
     }
     if (p === '/activities' || p === '/activities/') {
-      const slug = normalizeActivitySlug(url.searchParams.get('type'));
-      if (slug) return `/activity/${slug}${hs}`;
-      return `/activity${qs}${hs}`;
+      return '/';
     }
     if (p.startsWith('/activities/')) {
       const legacyId = decodeURIComponent(url.pathname.slice('/activities/'.length)).trim();
       if (legacyId && !/[\/\\\r\n]/.test(legacyId)) {
         return `${resolveActivityPathByRef(legacyId, allTasks)}${qs}${hs}`;
       }
-      return '/activity';
+      return '/';
     }
     if (p === '/activity' || p === '/activity/') {
-      const slug = normalizeActivitySlug(url.searchParams.get('type'));
-      if (slug) return `/activity/${slug}${hs}`;
-      return `/activity${qs}${hs}`;
+      return '/';
     }
     if (p.startsWith('/activity/')) {
       const segments = url.pathname.split('/').filter(Boolean);
-      // segments[0] === 'activity'
       if (segments.length === 2) {
-        const aliasSlug = normalizeActivitySlug(segments[1]);
-        if (aliasSlug) return `/activity/${aliasSlug}${qs}${hs}`;
+        if (normalizeActivitySlug(segments[1])) return '/';
         return `${url.pathname}${qs}${hs}`;
       }
       if (segments.length >= 3) {

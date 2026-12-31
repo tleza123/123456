@@ -108,13 +108,13 @@ describe('shortLink.ts & configService.ts (ported 100% from tests/short_link.js)
     expect(getSafeNextPath('?next=https://evil.com')).toBe('');
     expect(getSafeNextPath('?next=javascript:alert(1)')).toBe('');
 
-    // Legacy HTML pages map cleanly to 3-part SPA routes
+    // Legacy HTML pages map cleanly to SPA routes (Home + History + /activity/<type>/<id>)
     expect(translateLegacyTargetToSpaPath('booking.html')).toBe('/activity/shop/booking-shirt');
-    expect(translateLegacyTargetToSpaPath('shop.html?catalog=1')).toBe('/activity/shop');
-    expect(translateLegacyTargetToSpaPath('forms.html')).toBe('/activity/form');
+    expect(translateLegacyTargetToSpaPath('shop.html?catalog=1')).toBe('/');
+    expect(translateLegacyTargetToSpaPath('forms.html')).toBe('/');
     expect(translateLegacyTargetToSpaPath('history.html')).toBe('/history');
     expect(translateLegacyTargetToSpaPath('/activities/act-reg-new-9999', sampleList)).toBe('/activity/register/act-reg-new-9999');
-    expect(translateLegacyTargetToSpaPath('/activity/poll')).toBe('/activity/vote');
+    expect(translateLegacyTargetToSpaPath('/activity/poll')).toBe('/');
     expect(sectionToSpaPath('upload-section')).toBe('/activity/shop/booking-shirt?mode=reupload');
     expect(sectionToSpaPath('dynamic-act-poll-1')).toBe('/activity/item/act-poll-1');
   });

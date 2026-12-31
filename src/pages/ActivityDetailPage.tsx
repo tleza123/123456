@@ -149,9 +149,9 @@ export const ActivityDetailPage: React.FC = () => {
               variant="secondary"
               block
               className="checkin-retry-btn"
-              onClick={() => navigate('/activity')}
+              onClick={() => navigate('/')}
             >
-              ดูกิจกรรมทั้งหมด
+              กลับหน้าหลัก
             </Button>
           </div>
         </div>

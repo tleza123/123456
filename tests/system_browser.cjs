@@ -92,13 +92,14 @@ const fixture = {
       const legacyRoutes = [
         ['/shop.html', /\/activity\/shop\/booking-shirt$/],
         ['/shop', /\/activity\/shop\/booking-shirt$/],
-        ['/shop?catalog=1', /\/activity\/shop$/],
+        ['/shop?catalog=1', /\/$/],
         ['/booking.html', /\/activity\/shop\/booking-shirt$/],
         ['/booking?mode=reupload', /\/activity\/shop\/booking-shirt\?mode=reupload$/],
         ['/activity.html?id=poll', /\/activity\/vote\/poll$/],
-        ['/forms.html', /\/activity\/form$/],
-        ['/forms', /\/activity\/form$/],
-        ['/activity/inquiry', /\/activity\/inquiry$/],
+        ['/forms.html', /\/$/],
+        ['/forms', /\/$/],
+        ['/activities', /\/$/],
+        ['/activity/inquiry/de06-inquiry', /\/activity\/inquiry\/de06-inquiry$/],
         ['/history.html', /\/history$/],
         ['/activities/booking-shirt', /\/activity\/shop\/booking-shirt$/]
       ];
