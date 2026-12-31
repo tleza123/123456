@@ -453,16 +453,22 @@
   }
   .spa-topbar-extra-actions {
     width: 100%;
-    justify-content: flex-end;
+    display: flex;
+    gap: 0.5rem;
+  }
+  .spa-topbar-extra-actions > * {
+    flex: 1 1 0;
+    width: 100%;
   }
   .spa-user-row {
     width: 100%;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.5rem;
     align-items: stretch;
   }
   .spa-student-pill {
+    grid-column: 1 / span 2;
     width: 100%;
     min-width: 0;
     padding: 0.5rem 0.75rem;
@@ -471,11 +477,19 @@
   .spa-student-name {
     max-width: none;
   }
-  .spa-user-row .btn-logout {
-    width: auto;
-    padding: 0.5rem 0.75rem;
+  .spa-topbar .spa-user-row .ui-btn.btn-logout {
+    grid-column: 3;
+    width: 100%;
+    min-width: 0;
+    padding: 0.5rem 0.375rem;
     font-size: 0.8125rem;
+    gap: 0.25rem;
     white-space: nowrap;
+  }
+  .spa-topbar .spa-user-row .ui-btn.btn-logout svg {
+    width: 0.9375rem;
+    height: 0.9375rem;
+    flex-shrink: 0;
   }
   .spa-topbar-nav {
     display: grid;
@@ -494,6 +508,30 @@
     width: 0.9375rem;
     height: 0.9375rem;
     flex-shrink: 0;
+  }
+}
+@media (max-width: 374px) {
+  .spa-topbar .spa-user-row .ui-btn.btn-logout,
+  .spa-topbar .spa-topbar-nav .spa-nav-link {
+    padding: 0.5rem 0.25rem;
+    font-size: 0.75rem;
+    gap: 0.1875rem;
+  }
+  .spa-topbar .spa-user-row .ui-btn.btn-logout svg,
+  .spa-topbar .spa-topbar-nav .spa-nav-link svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+}
+@media (max-width: 359px) {
+  .spa-topbar .spa-user-row .ui-btn.btn-logout {
+    padding: 0.5rem 0.125rem;
+    font-size: 0.6875rem;
+    gap: 0.125rem;
+  }
+  .spa-topbar .spa-user-row .ui-btn.btn-logout svg {
+    width: 0.75rem;
+    height: 0.75rem;
   }
 }
 
