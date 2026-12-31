@@ -79,12 +79,14 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
 
         <div className="spa-topbar-user">
-          {actions}
+          {actions && <div className="spa-topbar-extra-actions">{actions}</div>}
           {studentId && (
-            <>
+            <div className="spa-user-row">
               <div className="spa-student-pill" title={`${studentName} ${studentId}`}>
                 <User size={16} strokeWidth={1.75} aria-hidden="true" />
-                <span className="spa-student-name">{studentName || studentId}</span>
+                <span id="homeStudentName" className="spa-student-name">
+                  {studentName || studentId}
+                </span>
               </div>
               <Button
                 variant="secondary"
@@ -95,7 +97,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               >
                 ออกจากระบบ
               </Button>
-            </>
+            </div>
           )}
         </div>
       </div>

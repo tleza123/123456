@@ -411,15 +411,6 @@ export const HomePage: React.FC = () => {
           ) : null}
         </div>
 
-        <div className="home-header">
-          <div className="home-header-info">
-            <h1 className="home-header-title">
-              ยินดีต้อนรับ, <span id="homeStudentName">{studentName || studentId}</span>
-            </h1>
-            <p className="home-header-subtitle">สาขาวิชา DE 06</p>
-          </div>
-        </div>
-
         {showAnnouncement && ann && (
           <div id="home-announcement-container">
             <div className={`home-banner ${bannerTypeClass}`}>
@@ -504,7 +495,7 @@ export const HomePage: React.FC = () => {
         )}
 
         <div className="home-section-heading" id="activitiesHeadingWrapper">
-          <h2 className="home-section-heading-row">
+          <h1 className="home-section-heading-row">
             <span className="home-section-heading-title">
               <Calendar size={18} strokeWidth={1.75} aria-hidden="true" />
               <span>กิจกรรมที่เปิดอยู่</span>
@@ -512,7 +503,7 @@ export const HomePage: React.FC = () => {
             <span id="active-tasks-count" className="home-section-count">
               {loading && allTasks.length === 0 ? '' : `${activeTasks.length} รายการ`}
             </span>
-          </h2>
+          </h1>
         </div>
 
         {loading && allTasks.length === 0 ? (
