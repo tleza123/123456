@@ -85,6 +85,59 @@ export const uiMotion = {
     el.classList.remove(cls);
     void el.offsetWidth;
     el.classList.add(cls);
+  },
+  // Class lives only for the length of its motion, so later re-renders do not replay it.
+  once(el: HTMLElement | null | undefined, cls: string, ms: number): void {
+    if (!el || uiMotion.reduced()) return;
+    uiMotion.pulse(el, cls);
+    const tagged = el as HTMLElement & { _uiOnceTimer?: ReturnType<typeof setTimeout> };
+    if (tagged._uiOnceTimer) clearTimeout(tagged._uiOnceTimer);
+    tagged._uiOnceTimer = setTimeout(() => el.classList.remove(cls), ms);
+  },
+  // Fade a row out, then let the caller render the real state.
+  leave(el: HTMLElement | null | undefined, done: () => void): void {
+    if (!el || uiMotion.reduced()) {
+      done();
+      return;
+    }
+    el.classList.add('ui-row-out');
+    setTimeout(done, 150);
+  },
+  // Move a text-free pill from the previous segment to the next one.
+  slidePill(from: HTMLElement | null | undefined, to: HTMLElement | null | undefined): void {
+    const bar = to?.parentElement;
+    if (
+      !from ||
+      !bar ||
+      from === to ||
+      from.parentElement !== bar ||
+      !to.offsetWidth ||
+      typeof to.animate !== 'function' ||
+      uiMotion.reduced()
+    ) {
+      return;
+    }
+    bar.querySelectorAll('.ui-slide-pill').forEach(node => node.remove());
+    const pill = document.createElement('span');
+    pill.className = 'ui-slide-pill';
+    pill.setAttribute('aria-hidden', 'true');
+    pill.style.cssText =
+      `left:${to.offsetLeft}px;top:${to.offsetTop}px;width:${to.offsetWidth}px;height:${to.offsetHeight}px;transform-origin:0 0;`;
+    bar.prepend(pill);
+    bar.classList.add('is-sliding');
+    const motion = pill.animate(
+      [
+        {
+          transform: `translate(${from.offsetLeft - to.offsetLeft}px,${from.offsetTop - to.offsetTop}px) scale(${from.offsetWidth / to.offsetWidth},${from.offsetHeight / to.offsetHeight})`
+        },
+        { transform: 'none' }
+      ],
+      { duration: 250, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+    );
+    motion.onfinish = () => {
+      pill.remove();
+      if (!bar.querySelector('.ui-slide-pill')) bar.classList.remove('is-sliding');
+    };
   }
 };
 
@@ -386,14 +439,13 @@ export const runtime = {
       next.disabled = (page + 1) * size >= rows.length;
       label.textContent = `หน้า ${page + 1} / ${Math.ceil(rows.length / size)}`;
     }
-    previous.onclick = () => {
-      page--;
+    const turn = (step: number) => {
+      page += step;
       render();
+      uiMotion.once(body, step > 0 ? 'ui-step-next' : 'ui-step-prev', 300);
     };
-    next.onclick = () => {
-      page++;
-      render();
-    };
+    previous.onclick = () => turn(-1);
+    next.onclick = () => turn(1);
     pager.append(previous, label, next);
     container.appendChild(pager);
     render();
@@ -580,6 +632,62 @@ export function attachGlobalRuntime(): void {
     navProgress.stop();
   });
   if (typeof document !== 'undefined') {
+    // Tooltip for icon buttons: takes over the native title only while a mouse rests on the control.
+    type TooltipHost = HTMLElement & { _uiTitle?: string };
+    let tipHost: TooltipHost | null = null;
+    let tipTimer: ReturnType<typeof setTimeout> | null = null;
+    let tipEl: HTMLDivElement | null = null;
+    const hideTip = () => {
+      if (tipTimer) clearTimeout(tipTimer);
+      tipTimer = null;
+      if (tipEl) {
+        tipEl.remove();
+        tipEl = null;
+      }
+      if (tipHost) {
+        if (!tipHost.hasAttribute('title') && tipHost._uiTitle) {
+          tipHost.setAttribute('title', tipHost._uiTitle);
+        }
+        tipHost = null;
+      }
+    };
+    document.addEventListener('pointerover', event => {
+      if (event.pointerType !== 'mouse' || !(event.target instanceof Element)) return;
+      const host = event.target.closest<TooltipHost>('button[title][aria-label], a[title][aria-label]');
+      if (tipHost && tipHost.contains(event.target)) return;
+      hideTip();
+      const text = host?.getAttribute('title')?.trim();
+      if (!host || !text) return;
+      tipHost = host;
+      host._uiTitle = text;
+      host.removeAttribute('title');
+      tipTimer = setTimeout(() => {
+        if (!host.isConnected) {
+          hideTip();
+          return;
+        }
+        tipEl = document.createElement('div');
+        tipEl.className = 'ui-tooltip';
+        tipEl.setAttribute('aria-hidden', 'true');
+        tipEl.textContent = text;
+        document.body.appendChild(tipEl);
+        const box = host.getBoundingClientRect();
+        const gap = 8;
+        const top = box.top - tipEl.offsetHeight - gap;
+        tipEl.style.top = `${top < gap ? box.bottom + gap : top}px`;
+        tipEl.style.left = `${Math.max(
+          gap,
+          Math.min(
+            document.documentElement.clientWidth - tipEl.offsetWidth - gap,
+            box.left + (box.width - tipEl.offsetWidth) / 2
+          )
+        )}px`;
+      }, 180);
+    });
+    document.addEventListener('pointerdown', hideTip);
+    document.addEventListener('scroll', hideTip, { capture: true, passive: true });
+    document.documentElement?.addEventListener?.('pointerleave', hideTip);
+
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && canSyncTime() && time.needsResync(60000)) {
         void time.sync();

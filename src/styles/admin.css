@@ -145,7 +145,6 @@ body.is-admin .btn-site-link {
   justify-content: center;
   gap: 0.375rem;
   white-space: nowrap;
-  box-shadow: var(--ui-shadow-xs);
   transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui);
 }
 body.is-admin .btn-site-link:hover {
@@ -237,10 +236,9 @@ body.is-admin .nav-tab-indicator {
   border-radius: var(--radius-sm, 0.5rem);
   background: var(--ui-surface, #ffffff);
   border: 1px solid var(--ui-border-subtle, #dce2e8);
-  box-shadow: var(--ui-shadow-xs);
   pointer-events: none;
   opacity: 0;
-  transition: transform var(--dur-base, 220ms) var(--ease-ui), opacity var(--dur-fast, 150ms) var(--ease-ui);
+  transition: transform var(--dur-base, 250ms) var(--ease-ui), opacity var(--dur-fast, 150ms) var(--ease-ui);
 }
 body.is-admin .nav-tab-indicator.is-ready {
   opacity: 1;
@@ -266,21 +264,20 @@ body.is-admin .nav-tab {
   display: inline-flex;
   align-items: center;
   gap: 0.4375rem;
-  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), transform var(--dur-fast, 150ms) var(--ease-ui);
+  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui);
 }
 body.is-admin .nav-tab:hover {
   background: var(--ui-surface-subtle, #f8fafc);
   color: var(--ui-text-accent, #133e87);
 }
-body.is-admin .nav-tab:active:not(:disabled) {
-  transform: translateY(0.0625rem);
+body.is-admin .nav-tab:active:not(:disabled):not(.active) {
+  background: var(--ui-surface-muted, #f1f5f9);
 }
 body.is-admin .nav-tab.active {
   background: var(--ui-surface, #ffffff);
   color: var(--ui-text-accent, #133e87);
   border-color: var(--ui-border-subtle, #dce2e8);
   font-weight: 600;
-  box-shadow: var(--ui-shadow-xs);
 }
 body.is-admin .nav-tabs.has-indicator .nav-tab.active, body.is-admin .nav-tabs.has-indicator .nav-tab.active:hover {
   background: transparent;
@@ -288,12 +285,18 @@ body.is-admin .nav-tabs.has-indicator .nav-tab.active, body.is-admin .nav-tabs.h
   box-shadow: none;
 }
 
+body.is-admin #adminPanel {
+  animation: uiFadeIn var(--dur-base, 250ms) var(--ease-ui);
+}
+body.is-admin .admin-login-box {
+  animation: uiViewIn var(--dur-base, 250ms) var(--ease-ui);
+}
 body.is-admin .tab-pane {
   display: none;
 }
 body.is-admin .tab-pane.active {
   display: block;
-  animation: uiViewIn var(--dur-base, 220ms) var(--ease-ui);
+  animation: uiViewIn var(--dur-base, 250ms) var(--ease-ui);
 }
 body.is-admin .tab-pane.active.is-dir-next {
   animation-name: uiSlideNextIn;
@@ -768,7 +771,7 @@ body.is-admin .floating-save-row > span.is-dirty {
 }
 body.is-admin .floating-save-btn {
   padding: 0.625rem 1.375rem;
-  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), transform var(--dur-fast, 150ms) var(--ease-ui), opacity var(--dur-fast, 150ms) var(--ease-ui);
+  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), opacity var(--dur-fast, 150ms) var(--ease-ui);
 }
 body.is-admin .floating-save-btn[data-save-state="loading"] {
   background: var(--ui-action-primary, #133e87);
@@ -786,7 +789,7 @@ body.is-admin .floating-save-btn[data-save-state="error"] {
   background: var(--ui-action-danger-hover, #b91c1c);
   border-color: var(--ui-action-danger-hover, #b91c1c);
   color: var(--ui-action-on-primary, #ffffff);
-  animation: uiErrorShake 260ms var(--ease-ui);
+  animation: uiErrorShake 280ms var(--ease-ui);
 }
 body.is-admin .floating-save-msg {
   width: 100%;
@@ -812,7 +815,7 @@ body.is-admin .msg-box {
   animation: uiPanelIn var(--dur-fast, 150ms) var(--ease-ui);
 }
 body.is-admin .msg-box.is-leaving {
-  animation: uiToastOut var(--dur-exit, 140ms) var(--ease-exit) forwards;
+  animation: uiToastOut var(--dur-exit, 150ms) var(--ease-exit) forwards;
 }
 body.is-admin .msg-success {
   background: var(--ui-surface-success, #ecfdf5);
@@ -861,7 +864,6 @@ body.is-admin .am-btn {
   gap: 0.375rem;
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: var(--ui-shadow-xs);
 }
 body.is-admin .am-btn:hover {
   background: var(--ui-surface-subtle, #f8fafc);
@@ -899,7 +901,7 @@ body.is-admin .am-wrap.am-left .am-menu {
 }
 body.is-admin .am-wrap.is-open .am-menu {
   display: flex;
-  animation: uiPanelIn var(--dur-fast, 150ms) var(--ease-ui);
+  animation: uiMenuIn var(--dur-fast, 150ms) var(--ease-ui);
 }
 body.is-admin .am-wrap.is-closing .am-menu {
   display: flex;
@@ -1016,7 +1018,7 @@ body.is-admin .bento-kpi-fill {
   height: 100%;
   background: var(--ui-action-primary, #133e87);
   border-radius: var(--radius-pill, 999rem);
-  transition: transform var(--dur-base, 220ms) var(--ease-ui);
+  transition: transform var(--dur-base, 250ms) var(--ease-ui);
 }
 
 /* Tables */
@@ -1130,7 +1132,6 @@ body.is-admin .upload-btn-label {
   min-height: var(--spacing-touch, 2.9375rem);
   border-radius: var(--radius-sm, 0.5rem);
   border: 1px solid var(--ui-border-default, #cbd5e1);
-  box-shadow: var(--ui-shadow-xs);
   transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui);
 }
 body.is-admin .upload-btn-label:hover {
@@ -1214,6 +1215,7 @@ body.is-admin .size-summary-title {
   gap: 0.5rem;
 }
 body.is-admin .size-filter-tabs {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   max-width: 100%;
@@ -1224,6 +1226,8 @@ body.is-admin .size-filter-tabs {
   gap: 0.25rem;
 }
 body.is-admin .size-filter-tab {
+  position: relative;
+  z-index: 1;
   border: 1px solid transparent;
   background: transparent;
   padding: 0.4375rem 0.875rem;
@@ -1243,7 +1247,12 @@ body.is-admin .size-filter-tab.active, body.is-admin .size-filter-tab.active:hov
   border-color: var(--ui-border-subtle, #dce2e8);
   color: var(--ui-text-accent, #133e87);
   font-weight: 600;
-  box-shadow: var(--ui-shadow-xs);
+}
+body.is-admin .size-filter-tabs.is-sliding .size-filter-tab.active,
+body.is-admin .size-filter-tabs.is-sliding .size-filter-tab.active:hover {
+  background: transparent;
+  border-color: transparent;
+  transition: color var(--dur-fast, 150ms) var(--ease-ui);
 }
 body.is-admin .size-grid {
   display: grid;
@@ -1366,8 +1375,8 @@ body.is-admin .activity-type-grid button {
   border-radius: var(--radius-md, 0.75rem);
   font-weight: 600;
   min-width: 0;
-  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui), box-shadow var(--dur-fast, 150ms) var(--ease-ui), transform var(--dur-fast, 150ms) var(--ease-ui);
-  animation: uiPanelIn var(--dur-base, 220ms) var(--ease-ui) both;
+  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui);
+  animation: uiPanelIn var(--dur-base, 250ms) var(--ease-ui) both;
 }
 body.is-admin .activity-type-grid button:nth-child(1) { animation-delay: 0ms; }
 body.is-admin .activity-type-grid button:nth-child(2) { animation-delay: 25ms; }
@@ -1379,15 +1388,13 @@ body.is-admin .activity-type-grid button:hover {
   background: var(--ui-surface-accent, #f0f6fc);
   border-color: var(--ui-border-accent, #cbd9eb);
   color: var(--ui-text-accent, #133e87);
-  box-shadow: var(--ui-shadow-xs);
 }
 body.is-admin .activity-type-grid button:hover .activity-type-icon {
   border-color: var(--ui-border-accent, #cbd9eb);
   transform: translateY(-0.0625rem);
 }
 body.is-admin .activity-type-grid button:active {
-  transform: translateY(0.0625rem);
-  box-shadow: none;
+  background: var(--ui-surface-accent-hover, #dbeafe);
 }
 body.is-admin .activity-type-text {
   display: flex;
@@ -1439,7 +1446,7 @@ body.is-admin .activity-editor-body {
   max-width: 100%;
 }
 body.is-admin .activity-editor[open] > .activity-editor-body {
-  animation: uiPanelIn var(--dur-base, 220ms) var(--ease-ui);
+  animation: uiPanelIn var(--dur-base, 250ms) var(--ease-ui);
 }
 body.is-admin .activity-editor label, body.is-admin .activity-editor .upload-btn-label {
   font-size: 0.875rem;
@@ -1926,7 +1933,7 @@ body.is-admin .vp-wrap.is-open .vp-menu {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  animation: uiPanelIn var(--dur-fast, 150ms) var(--ease-ui);
+  animation: uiMenuIn var(--dur-fast, 150ms) var(--ease-ui);
 }
 body.is-admin .vp-wrap.is-closing .vp-menu {
   display: flex;
@@ -2169,16 +2176,9 @@ body.is-admin .field-stepper-wrap {
 
 }
 
-/* Operate-mode micro-interactions: crisp tactile press & color/border feedback (no bounce, no hover lift on dense controls) */
+/* Operate-mode micro-interactions: crisp flat 2D press & color/border feedback */
 body.is-admin .btn-site-link, body.is-admin .btn-topbar-danger, body.is-admin .am-btn, body.is-admin .am-item, body.is-admin .vp-trigger, body.is-admin .vp-opt, body.is-admin .size-filter-tab {
-  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui), box-shadow var(--dur-fast, 150ms) var(--ease-ui), transform var(--dur-press, 95ms) var(--ease-ui);
-}
-body.is-admin .btn-site-link:active:not(:disabled), body.is-admin .btn-topbar-danger:active:not(:disabled), body.is-admin .am-btn:active:not(:disabled), body.is-admin .vp-trigger:active:not(:disabled), body.is-admin .size-filter-tab:active:not(:disabled) {
-  transform: translateY(0.09375rem);
-  box-shadow: var(--ui-shadow-key-pressed, inset 0 0.0625rem 0.125rem rgba(15, 23, 42, 0.14));
-}
-body.is-admin .floating-save-btn[data-save-state="loading"]:active {
-  transform: none;
+  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui), box-shadow var(--dur-fast, 150ms) var(--ease-ui);
 }
 body.is-admin .floating-save-row > span {
   transition: color var(--dur-fast, 150ms) var(--ease-ui);
@@ -2204,18 +2204,14 @@ body.is-admin .btn-topbar-danger:active:not(:disabled) {
 body.is-admin .am-btn:active:not(:disabled), body.is-admin .upload-btn-label:active {
   background: var(--ui-surface-muted, #f1f5f9);
 }
-body.is-admin .upload-btn-label:active {
-  transform: translateY(0.09375rem);
-  box-shadow: var(--ui-shadow-key-pressed, inset 0 0.0625rem 0.125rem rgba(15, 23, 42, 0.14));
-}
 body.is-admin .admin-alert-banner {
-  animation: uiPanelIn var(--dur-base, 220ms) var(--ease-ui);
+  animation: uiPanelIn var(--dur-base, 250ms) var(--ease-ui);
 }
 body.is-admin .admin-badge {
   transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), color var(--dur-fast, 150ms) var(--ease-ui);
 }
 body.is-admin .upload-btn-label {
-  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), box-shadow var(--dur-fast, 150ms) var(--ease-ui), transform var(--dur-press, 95ms) var(--ease-ui);
+  transition: background-color var(--dur-fast, 150ms) var(--ease-ui), border-color var(--dur-fast, 150ms) var(--ease-ui), box-shadow var(--dur-fast, 150ms) var(--ease-ui);
 }
 body.is-admin .upload-btn-label svg {
   transition: transform var(--dur-fast, 150ms) var(--ease-ui);
@@ -2229,7 +2225,7 @@ body.is-admin .upload-btn-label svg {
 }
 @media (prefers-reduced-motion: reduce) {
 
-  body.is-admin .btn-site-link:active:not(:disabled), body.is-admin .btn-topbar-danger:active:not(:disabled), body.is-admin .am-btn:active:not(:disabled), body.is-admin .vp-trigger:active:not(:disabled), body.is-admin .size-filter-tab:active:not(:disabled), body.is-admin .upload-btn-label:active, body.is-admin .upload-btn-label:hover svg {
+  body.is-admin .upload-btn-label:hover svg {
     transform: none;
   }
 
